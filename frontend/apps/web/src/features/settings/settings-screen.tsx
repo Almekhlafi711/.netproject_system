@@ -1,10 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useAction } from "../../lib/use-action";
-import { Check, Eye, EyeOff, HardDrive, KeyRound, Keyboard, Monitor, Moon, Palette, ShieldCheck, Sun, Trash2, UserRound, X } from "lucide-react";
+import { Check, Eye, EyeOff, KeyRound, Keyboard, Monitor, Moon, Palette, ShieldCheck, Sun, UserRound, X } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { fmtDateTime } from "../../lib/format";
-import { clearSnapshot } from "../../lib/offline";
 import { useTheme, type ThemeChoice } from "../../lib/theme";
 import { Shortcuts } from "../../workspace/shortcuts";
 import { Section } from "../../components/ui/detail";
@@ -53,14 +51,6 @@ export function SettingsScreen() {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(() => {
-    try {
-      const raw = localStorage.getItem("smartrep.offline.v1");
-      return raw ? (JSON.parse(raw) as { savedAt: number }).savedAt : null;
-    } catch {
-      return null;
-    }
-  });
 
   const rules = passwordRules(next, current);
   const valid = rules.every((r) => r.ok) && next === confirm && !!current;
@@ -143,14 +133,6 @@ export function SettingsScreen() {
         </Section>
 
         <div className="space-y-5">
-          <Section card icon={<HardDrive className="size-5" />} title="البيانات على هذا الجهاز" hint="آخر نسخة من الشاشات التي فتحتها، لعرضها قراءة فقط عند انقطاع الاتصال. تُمحى عند تسجيل الخروج.">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm">{savedAt ? <>آخر حفظ: <b className="tabular-nums">{fmtDateTime(savedAt)}</b></> : <span className="text-muted">لا نسخة محفوظة.</span>}</p>
-              <Button variant="danger" icon={<Trash2 className="size-4" />} disabled={!savedAt}
-                onClick={() => { clearSnapshot(); setSavedAt(null); toast.success("مُسحت البيانات المحفوظة على هذا الجهاز"); }}>مسح</Button>
-            </div>
-          </Section>
-
           <Section card icon={<Keyboard className="size-5" />} title="اختصارات لوحة المفاتيح">
             <ul className="divide-y divide-line text-sm">
               {(Object.keys(shortcutNames) as (keyof typeof Shortcuts)[]).map((k) => (

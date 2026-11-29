@@ -108,3 +108,72 @@
 - **المحاكي** (`Tools/SmartRep.CompanySimulator`) يحل محل `SmartRep.MockErp`: ينفّذ العقد كاملاً ببيانات شركة توزيع
   واقعية، فتصل البيانات الأساسية إلى منصتنا في التطوير **بالطريق نفسه الذي ستصل به في الإنتاج**، لا بزرع مباشر في القاعدة.
 - عند معرفة نظام الشركة الحقيقي: يُكتب محوّل له فقط.
+
+## 8. التنفيذ (المرحلة 0.3: إطار التكامل)
+
+الإطار جاهز ومختبر، ولا يوجد فيه بعد أي مسار بيانات حقيقي: المسارات تُضاف مع كل وحدة في مرورنا عليها.
+
+### المكونات
+
+| المكون | المكان | الدور |
+|---|---|---|
+| `IExternallyOwned` | `SharedKernel/Domain` | علامة جدول النسخة؛ تضيف القاعدة أعمدة الربط وفهرسها الفريد آلياً |
+| `SourceSystems` | `SharedKernel/Integration` | أسماء الأنظمة الخمسة (لا نصوص حرة) |
+| `ExternalRecord`، `IReplicaApplier<T>`، `ReplicaTally` | `Application.Abstractions/Integration` | عقد ما بين وحدة التكامل والوحدة المالكة للنسخة |
+| `IOutboundQueue` | `Application.Abstractions/Integration` | الوحدة المالكة للمستند تضعه في طابور الإرسال (آمن للتكرار) |
+| `ICompanySystemsClient` + `HttpCompanySystemsClient` | وحدة التكامل | المنفذ والمحوّل HTTP بمرونة قياسية |
+| `SyncFeedCatalog` | `Integration.Application/Sync` | كل مسارات المزامنة في مكان واحد بترتيبها |
+| `SyncOrchestrator` + `SyncWatermark` | `Integration.Application/Sync` | تشغيل المسار صفحة صفحة وحساب نقطة المزامنة |
+| `OutboundQueue` + `OutboundDispatcher` | `Integration.Application/Outbound` | الطابور والإرسال وإعادة المحاولة |
+| `IntegrationJobs` | `Integration.Infrastructure/Jobs` | مهام Hangfire: مسار لكل نوع بجدوله، والمرسِل كل دقيقة، نسخة واحدة لكل مهمة |
+| الجداول | `erp.SyncStates`، `erp.SyncRuns`، `erp.SyncRecordErrors`، `erp.OutboundDocuments` | الحالة والسجل والأخطاء والطابور |
+| `SmartRep.CompanySimulator` | `src/Tools` | محاكي الأنظمة الخمسة: الترقيم بالمؤشر (`ChangeFeed`) والاستلام بمنع التكرار (`Inbox`)، ويحتفظ بمسارات `/erp/v1` السابقة حتى وحدة المبيعات |
+
+### نقاط الإدارة (`/api/v1/integration`)
+
+| النقطة | الصلاحية | الغرض |
+|---|---|---|
+| `GET systems` | `integration.sync.read` | حالة الاتصال بالأنظمة الخمسة |
+| `GET sync` | `integration.sync.read` | كل المسارات بحالتها ونقطة وصولها |
+| `GET sync/runs` | `integration.sync.read` | سجل التشغيلات بأعدادها |
+| `GET sync/errors` | `integration.sync.read` | السجلات المرفوضة وأسبابها |
+| `POST sync/run` | `integration.connectors.manage` | تشغيل فوري في الخلفية لمسار أو للكل |
+| `PUT sync/{feed}/enabled` | `integration.connectors.manage` | تفعيل أو إيقاف مسار |
+| `POST sync/{feed}/reset` | `integration.connectors.manage` | مزامنة كاملة من البداية |
+| `GET outbound` | `integration.sync.read` | طابور الإرسال بأعداد كل حالة |
+| `POST outbound/{id}/retry` | `integration.connectors.manage` | إعادة مستند مرفوض أو متوقف |
+
+الصلاحيتان لمسؤول التقنية وحده في الأدوار الافتراضية؛ الأدوار التجارية والمسؤول الإداري لا يرون التكامل ولا يشغّلونه (مختبر).
+
+### الإعداد
+
+```json
+"CompanySystems": {
+  "hr":         { "BaseUrl": "https://<host>/hr/v1/",         "ApiKey": "<من مخزن الأسرار>" },
+  "accounting": { "BaseUrl": "https://<host>/accounting/v1/", "ApiKey": "..." },
+  "inventory":  { "BaseUrl": "https://<host>/inventory/v1/",  "ApiKey": "..." },
+  "crm":        { "BaseUrl": "https://<host>/crm/v1/",        "ApiKey": "..." },
+  "sales":      { "BaseUrl": "https://<host>/sales/v1/",      "ApiKey": "..." }
+}
+```
+
+النظام بلا عنوان مطلق صالح يُعد «غير مضبوط»: لا يُزامَن منه ولا يُرسل إليه، والمستندات تنتظره في الطابور دون احتساب محاولات.
+في التطوير تشير الأنظمة الخمسة إلى المحاكي: `dotnet run --project backend/src/Tools/SmartRep.CompanySimulator` (المنفذ 5201).
+
+### إضافة مسار مزامنة جديد (في كل وحدة)
+
+1. سجل العقد في `Application.Abstractions/Integration/Contracts/` يرث `ExternalRecord` بحقول النظام المصدر.
+2. المورد في المحاكي: `ChangeFeed.Page(...)` على بيانات واقعية.
+3. الكيان في الوحدة المالكة يطبّق `IExternallyOwned`، ثم Migration (أعمدة الربط وفهرسها آليان).
+4. منفّذ `IReplicaApplier<TRecord>` في الوحدة المالكة بالقواعد الخمس الموثقة على الواجهة، ويُسجَّل في وحدتها.
+5. سطر في `SyncFeedCatalog.All` بالاسم والنظام والمورد والترتيب والجدول.
+6. اختبارات: إعادة الدفعة، والترتيب، والتعطيل، وعدم المساس بالحقول المحلية.
+
+### ما أثبتته الاختبارات
+
+- **الوحدة (20):** نقطة المزامنة في كل الحالات (أول مزامنة، التداخل، عدم الرجوع، السجل الفاشل)، ودورة المستند الصادر
+  (القبول، الرفض، جدول الإعادة حتى التوقف، الإعادة اليدوية)، وعقد المحاكي (ترقيم يعيد كل سجل مرة واحدة بالضبط مع تشارك
+  الأوقات، والاستلام بالمفتاح نفسه يعيد المرجع نفسه).
+- **التكامل (6) على قاعدة حقيقية:** مزامنة كاملة بثلاث صفحات مع سجل التشغيل، والتقاط سجل متأخر بنافذة التداخل، وحجز
+  النقطة قبل السجل الفاشل ثم تطبيقه بعد تصحيحه، وثبات النقطة عند الانقطاع، والطابور يضيف المستند مرة واحدة ويعالج كل
+  نتيجة، وحصر الصلاحيات في مسؤول التقنية.

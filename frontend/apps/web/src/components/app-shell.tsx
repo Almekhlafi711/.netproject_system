@@ -20,7 +20,6 @@ import { WorkspaceProvider, useWorkspace, type Tab } from "../workspace/workspac
 import { CommandPalette, openCommandPalette } from "./command-palette";
 import { initials as initialsOf } from "../features/messages/messages-api";
 import { NavTree } from "./nav-tree";
-import { OfflineBanner } from "./offline-banner";
 import { TabBar } from "./tab-bar";
 
 const HOME_TAB: Tab = { key: "home", screen: "home", title: "الرئيسية" };
@@ -251,7 +250,6 @@ function Shell() {
           </div>
         </div>
       </header>
-      <OfflineBanner />
 
       <div className="flex min-h-0 flex-1">
         {/* ===== القائمة الجانبية ===== */}

@@ -26,6 +26,9 @@ public sealed class AuditTrailInterceptor(
     private static readonly HashSet<string> IgnoredProperties = new(StringComparer.Ordinal)
     {
         "RowVersion", "ConcurrencyStamp", nameof(IAuditable.ModifiedAtUtc), nameof(IAuditable.ModifiedBy),
+
+        // توقيتات المزامنة بيانات تشغيلية: التغيير الحقيقي القادم من نظام الشركة يُسجَّل بحقوله نفسها
+        nameof(IExternallyOwned.SyncedAtUtc), nameof(IExternallyOwned.SourceModifiedAtUtc),
     };
 
     // حقول حساسة: نسجّل أنها تغيّرت، لكن لا نكتب قيمتها أبداً في السجل

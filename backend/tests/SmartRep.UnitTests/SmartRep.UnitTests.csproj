@@ -7,6 +7,9 @@
     <ProjectReference Include="..\..\src\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\Modules\Organization\SmartRep.Organization.Domain\SmartRep.Organization.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Governance\SmartRep.Governance.Domain\SmartRep.Governance.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Integration\SmartRep.Integration.Domain\SmartRep.Integration.Domain.csproj" />
+    <!-- عقد المحاكي (الترقيم ومنع التكرار) يُختبر هنا لأنه المرجع الذي يُقاس عليه محوّل النظام الحقيقي -->
+    <ProjectReference Include="..\..\src\Tools\SmartRep.CompanySimulator\SmartRep.CompanySimulator.csproj" />
     <ProjectReference Include="..\..\src\Modules\Customers\SmartRep.Customers.Domain\SmartRep.Customers.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Catalog\SmartRep.Catalog.Domain\SmartRep.Catalog.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Sales\SmartRep.Sales.Domain\SmartRep.Sales.Domain.csproj" />

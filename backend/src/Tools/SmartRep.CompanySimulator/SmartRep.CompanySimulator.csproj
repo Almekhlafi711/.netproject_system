@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    محاكي أنظمة الشركة الخمسة (ADR-0004، والفرضية 5 في الوثيقة: «محاكاة نظام ERP بخدمة تجريبية ملتزمة بعقد تكامل
+    محدد، تُستبدل بالنظام الفعلي لاحقاً»). مقصود ألا يعتمد على أي مشروع من مشاريع المنصة، لأنه يمثل نظاماً خارجياً.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Scalar.AspNetCore" />
+  </ItemGroup>
+</Project>

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { AuthResponse, UserProfile } from "@smartrep/shared";
 import { api, getDeviceId, onSessionChange, setSession } from "./api";
-import { clearSnapshot, offlineUser, probeServer, useOffline } from "./offline";
+import { probeServer, useOffline } from "./connection";
 
 interface AuthState {
   user: UserProfile | null;
@@ -23,28 +23,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => onSessionChange((auth) => setUser(auth?.user ?? null)), []);
 
   // عند فتح الصفحة: نحاول تجديداً صامتاً عبر Cookie التجديد، فلا يعيد المستخدم الدخول مع كل تحديث للصفحة.
-  // إن تعذر لأن الخادم غير متاح (لا لأن الجلسة انتهت) نفتح قراءة فقط بآخر نسخة محفوظة لآخر مستخدم (FR-41).
-  const [readOnlySession, setReadOnlySession] = useState(false);
+  // لا جلسة دون الخادم (ADR-0005): إن كان غير متاح يحجب ConnectionGate المنصة حتى يعود.
+  // فشل التجديد قد يعني انتهاء الجلسة أو انقطاع الخادم؛ الفحص يفرّق بينهما فيظهر الحاجب بدل شاشة الدخول عند الانقطاع.
   useEffect(() => {
     (async () => {
-      const renewed = await api.refreshSession();
-      if (!renewed && !(await probeServer())) {
-        const cached = offlineUser();
-        if (cached) {
-          setUser(cached);
-          setReadOnlySession(true);
-        }
-      }
+      if (!(await api.refreshSession())) await probeServer();
     })().finally(() => setIsRestoring(false));
   }, []);
 
-  // عاد الاتصال بعد فتح قراءة فقط: نجدد الجلسة فعلياً، فإن كانت انتهت يعود المستخدم لشاشة الدخول
-  const { offline } = useOffline();
+  // عاد الاتصال ولا مستخدم: ربما تعذر التجديد عند فتح الصفحة بسبب الانقطاع لا لانتهاء الجلسة، فنعيده من الخادم
+  const offline = useOffline();
   useEffect(() => {
-    if (!readOnlySession || offline) return;
-    setReadOnlySession(false);
-    void api.refreshSession().then((ok) => !ok && setSession(null));
-  }, [readOnlySession, offline]);
+    if (offline || user || isRestoring) return;
+    void api.refreshSession();
+  }, [offline, user, isRestoring]);
 
   const login = useCallback(async (userName: string, password: string) => {
     const auth = await api.post<AuthResponse>("/api/v1/auth/login", {
@@ -70,8 +62,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.post("/api/v1/auth/logout", {}).catch(() => undefined);
-    // الخروج الصريح يمحو النسخة المحلية: لا تبقى بيانات العمل على جهاز قد يستخدمه غيره
-    clearSnapshot();
     setSession(null);
   }, []);
 

@@ -52,5 +52,6 @@ public static class IntegrationEndpoints
             .WithSummary("إلغاء نهائي بسببه");
 
         ExternalEndpoints.Map(api);
+        CompanySystemsEndpoints.Map(api);
     }
 }

@@ -92,7 +92,7 @@
     <Project Path="src/Modules/Sales/SmartRep.Sales.Presentation/SmartRep.Sales.Presentation.csproj" />
   </Folder>
   <Folder Name="/src/Tools/">
-    <Project Path="src/Tools/SmartRep.MockErp/SmartRep.MockErp.csproj" />
+    <Project Path="src/Tools/SmartRep.CompanySimulator/SmartRep.CompanySimulator.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SmartRep.ArchitectureTests/SmartRep.ArchitectureTests.csproj" />

@@ -39,6 +39,13 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         // ERP غير متاح في الاختبارات (منفذ مغلق): الدفع يفشل دائماً فتبقى الدفعات معلّقة، ويُختبر السحب بالمفتاح بثبات
         builder.UseSetting("Erp:BaseUrl", "http://127.0.0.1:9/");
 
+        // أنظمة الشركة غير مضبوطة في الخادم المشترك: لا مزامنة ولا إرسال حقيقي يتسابق مع الاختبارات. اختبارات التكامل
+        // مع أنظمة الشركة تبني خادماً مستقلاً بمحوّل وهمي (CompanySystemsTests)
+        foreach (var system in new[] { "hr", "accounting", "inventory", "crm", "sales" })
+        {
+            builder.UseSetting($"CompanySystems:{system}:BaseUrl", string.Empty);
+        }
+
         // سجلات أهدأ أثناء الاختبار: نخفي نصوص SQL ونُبقي التحذيرات والأخطاء
         builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
     }

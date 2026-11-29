@@ -127,6 +127,9 @@ public static class Permissions
     {
         public const string Manage = "integration.connectors.manage";
         public const string ClientsManage = "integration.clients.manage";
+
+        /// <summary>متابعة المزامنة مع أنظمة الشركة وطابور الإرسال ونتائجهما (قراءة فقط).</summary>
+        public const string SyncRead = "integration.sync.read";
     }
 
     /// <summary>القائمة الكاملة مع الأسماء العربية. تُزرع في القاعدة وتُعرض في شاشة إدارة الأدوار.</summary>
@@ -202,6 +205,7 @@ public static class Permissions
 
         new(Integration.Manage, "integration", "إدارة موصّلات التكامل"),
         new(Integration.ClientsManage, "integration", "إدارة عملاء الـ API الخارجيين"),
+        new(Integration.SyncRead, "integration", "متابعة المزامنة مع أنظمة الشركة وطابور الإرسال"),
     ];
 
     /// <summary>
@@ -268,7 +272,7 @@ public static class Permissions
             ],
             [Roles.ItAdmin] =
             [
-                Integration.Manage, Integration.ClientsManage, Governance.PoliciesManage, Notifications.Messages,
+                Integration.Manage, Integration.ClientsManage, Integration.SyncRead, Governance.PoliciesManage, Notifications.Messages,
             ],
         };
 
@@ -282,6 +286,7 @@ public static class Permissions
         ("2026-10:closing-approve:finance-manager", Roles.FinanceManager, Field.ClosingApprove),
         ("2026-10:closing-approve:general-manager", Roles.GeneralManager, Field.ClosingApprove),
         ("2026-11:credit-note:sales-manager", Roles.SalesManager, Sales.CreditNoteIssue),
+        ("2026-11:sync-read:it-admin", Roles.ItAdmin, Integration.SyncRead),
     ];
 
     /// <summary>

@@ -4,10 +4,15 @@ using SmartRep.Application.Abstractions.Security;
 using SmartRep.Infrastructure.Common.Persistence;
 using SmartRep.Integration.Application.Abstractions;
 using SmartRep.Integration.Domain;
+using SmartRep.Integration.Domain.Outbound;
+using SmartRep.Integration.Domain.Sync;
 
 namespace SmartRep.Integration.Infrastructure.Persistence;
 
-/// <summary>قاعدة بيانات وحدة Integration (schema: erp): دفعات التصدير إلى ERP وسجلها، وعملاء الـ API الخارجيون.</summary>
+/// <summary>
+/// قاعدة بيانات وحدة Integration (schema: erp): مزامنة البيانات الواردة من أنظمة الشركة وسجلها، وطابور المستندات
+/// الصادرة إليها (ADR-0004)، وعملاء الـ API الخارجيون، ودفعات التصدير الليلي السابقة.
+/// </summary>
 public sealed class IntegrationDbContext(DbContextOptions<IntegrationDbContext> options, ICurrentUser currentUser)
     : ModuleDbContext(options, currentUser), IIntegrationDbContext
 {
@@ -18,6 +23,14 @@ public sealed class IntegrationDbContext(DbContextOptions<IntegrationDbContext> 
     public DbSet<ErpExportBatch> Batches => Set<ErpExportBatch>();
 
     public DbSet<ApiClient> ApiClients => Set<ApiClient>();
+
+    public DbSet<SyncState> SyncStates => Set<SyncState>();
+
+    public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
+
+    public DbSet<SyncRecordError> SyncRecordErrors => Set<SyncRecordError>();
+
+    public DbSet<OutboundDocument> OutboundDocuments => Set<OutboundDocument>();
 }
 
 internal sealed class ErpExportBatchConfiguration : IEntityTypeConfiguration<ErpExportBatch>

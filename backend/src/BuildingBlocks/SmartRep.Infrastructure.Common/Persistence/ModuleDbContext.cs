@@ -1,10 +1,12 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using SmartRep.Application.Abstractions.Auditing;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Infrastructure.Common.Persistence.Outbox;
 using SmartRep.SharedKernel.Domain;
+using SmartRep.SharedKernel.Integration;
 
 namespace SmartRep.Infrastructure.Common.Persistence;
 
@@ -170,6 +172,30 @@ public static class ModuleModel
                 var body = Expression.Not(Expression.Property(parameter, nameof(ISoftDeletable.IsDeleted)));
                 modelBuilder.Entity(clrType).HasQueryFilter(QueryFilters.SoftDelete, Expression.Lambda(body, parameter));
             }
+
+            if (typeof(IExternallyOwned).IsAssignableFrom(clrType))
+            {
+                ConfigureExternallyOwned(modelBuilder, entityType);
+            }
         }
+    }
+
+    /// <summary>
+    /// أعمدة الربط بأنظمة الشركة (ADR-0004): أطوال ثابتة، وفهرس فريد يمنع تكرار السجل نفسه مهما أُعيدت دفعة المزامنة.
+    /// الفهرس مرشَّح بالسجلات المربوطة فقط، فالسجلات المحلية القديمة (بلا معرّف خارجي) لا تتعارض.
+    /// </summary>
+    private static void ConfigureExternallyOwned(ModelBuilder modelBuilder, IMutableEntityType entityType)
+    {
+        var builder = modelBuilder.Entity(entityType.ClrType);
+        builder.Property(nameof(IExternallyOwned.ExternalId)).HasMaxLength(ExternalOwnership.ExternalIdMaxLength).IsUnicode(false);
+        builder.Property(nameof(IExternallyOwned.SourceSystem)).HasMaxLength(SourceSystems.MaxLength).IsUnicode(false);
+
+        string[] keys = entityType.FindProperty("CompanyId") is null
+            ? [nameof(IExternallyOwned.SourceSystem), nameof(IExternallyOwned.ExternalId)]
+            : ["CompanyId", nameof(IExternallyOwned.SourceSystem), nameof(IExternallyOwned.ExternalId)];
+        builder.HasIndex(keys)
+            .IsUnique()
+            .HasFilter($"[{nameof(IExternallyOwned.ExternalId)}] IS NOT NULL")
+            .HasDatabaseName($"UX_{entityType.GetTableName()}_External");
     }
 }

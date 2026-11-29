@@ -1,5 +1,5 @@
 import { ApiError, createHttpClient, type AuthResponse } from "@smartrep/shared";
-import { isOffline, OFFLINE_MESSAGE, reportNetwork } from "./offline";
+import { isOffline, NO_CONNECTION_MESSAGE, reportNetwork } from "./connection";
 
 /**
  * حالة الجلسة في الويب:
@@ -54,11 +54,11 @@ const http = createHttpClient({
 const unreachable = (e: unknown) => e instanceof TypeError || (e instanceof ApiError && [502, 503, 504].includes(e.status));
 
 /**
- * كل طلب يمر بحارس الاتصال (FR-41): الكتابة تُرفض فوراً في وضع القراءة فقط برسالة واضحة بدل أن تعلق،
- * ونتيجة كل طلب تُبلغ حالة الاتصال فيدخل التطبيق وضع القراءة فقط أو يخرج منه تلقائياً.
+ * كل طلب يمر بحارس الاتصال (ADR-0005): نتيجة كل طلب تُبلغ حالة الاتصال، فيُحجب التطبيق كله عند الانقطاع ويعود
+ * تلقائياً بعده. والكتابة تُرفض فوراً دون اتصال (طبقة ثانية خلف الحاجب): لا تُخزَّن عملية لتُرسل لاحقاً.
  */
 async function guarded<T>(write: boolean, call: () => Promise<T>): Promise<T> {
-  if (write && isOffline()) throw new ApiError({ status: 0, title: "لا اتصال", detail: OFFLINE_MESSAGE, code: "FR-41.Offline" });
+  if (write && isOffline()) throw new ApiError({ status: 0, title: "لا اتصال", detail: NO_CONNECTION_MESSAGE, code: "Connection.Unavailable" });
   try {
     const result = await call();
     reportNetwork(true);
