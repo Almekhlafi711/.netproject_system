@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- نطاق وحدة Sales: الفواتير والتحصيل والمرتجعات والإشعارات الدائنة والذمم (FR-09..FR-12, FR-15). يُبنى في الدورة S5. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- نطاق وحدة Notifications: الإشعارات والمراسلات الداخلية وملاحظات المشرف (SignalR) (FR-39). يُبنى في الدورة S3. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,104 @@
+# معمارية المنصة الذكية لإدارة وتتبع المناديب وتحليل الربحية
+
+> المرجع: [وثيقة المتطلبات](requirements/Final_Documentation.pdf). الرموز `FR-xx` و`NFR-xx` و`BR-xx` في الكود والتوثيق تشير إلى الأقسام 3.3.2 و3.3.3 و3.3.4 منها.
+
+## 1. الصورة العامة
+
+```
+┌──────────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
+│  تطبيق الويب (React) │   │ تطبيق المندوب (Expo) │   │ أنظمة خارجية (ERP…)  │
+│  الإدارة والمشرفون   │   │  Android / iOS       │   │  OAuth Client Creds  │
+└──────────┬───────────┘   └──────────┬───────────┘   └──────────┬───────────┘
+           │  HTTPS + JWT              │ HTTPS + JWT              │
+           └───────────────┬───────────┴──────────────────────────┘
+                           ▼
+          ┌─────────────────────────────────────────┐
+          │        SmartRep.Api  (ASP.NET Core 10)    │
+          │  Rate limit → Auth → Permission → Scope  │
+          │ ┌────────┬────────┬────────┬───────────┐ │
+          │ │Identity│  Org   │  Gov   │ … 9 وحدات │ │  ← Modular Monolith
+          │ └────────┴────────┴────────┴───────────┘ │
+          │  Outbox workers · Hangfire jobs · SignalR │
+          └────────────────────┬────────────────────┘
+                               ▼
+                  ┌─────────────────────────┐
+                  │   SQL Server 2022       │
+                  │ schema لكل وحدة + RLS   │
+                  │ Ledger لسجل التدقيق     │
+                  └─────────────────────────┘
+```
+
+## 2. لماذا Modular Monolith؟
+
+تطبيق واحد يُنشر مرة واحدة، لكنه مقسّم داخلياً إلى **وحدات (Modules) مستقلة**، ولكل وحدة:
+
+- **schema خاص بها** في قاعدة البيانات (`org`، `identity`، `gov`، `sales`، …).
+- **DbContext خاص بها**، فلا تستطيع وحدة قراءة جداول وحدة أخرى.
+- **أربع طبقات** (Clean Architecture).
+
+النتيجة: سهولة التطوير والنشر كأي تطبيق عادي، مع حدود واضحة تسمح بفصل أي وحدة لاحقاً إلى خدمة مستقلة (Microservice) دون إعادة كتابتها. اختبارات المعمارية (`tests/SmartRep.ArchitectureTests`) تمنع كسر هذه الحدود. التفاصيل في [ADR-0001](adr/0001-modular-monolith.md).
+
+## 3. الطبقات داخل كل وحدة
+
+| الطبقة | المشروع | المحتوى | يعتمد على |
+|---|---|---|---|
+| Domain | `SmartRep.X.Domain` | الكيانات، قواعد العمل، أحداث النطاق، الأخطاء | SharedKernel فقط |
+| Application | `SmartRep.X.Application` | الأوامر والاستعلامات (CQRS)، المحققات، الـ DTOs | Domain + Abstractions |
+| Presentation | `SmartRep.X.Presentation` | نقاط الـ API (Minimal APIs) + الصلاحيات | Application |
+| Infrastructure | `SmartRep.X.Infrastructure` | DbContext، إعدادات الجداول، الـ Migrations، تسجيل الوحدة | الكل |
+
+**اتجاه الاعتماد دائماً نحو الداخل:** النطاق لا يعرف قاعدة البيانات ولا HTTP، فتُختبر قواعد العمل بسرعة دون أي بنية تحتية.
+
+## 4. رحلة طلب واحد (مثال: إنشاء فرع)
+
+```
+POST /api/v1/org/branches
+ │
+ ├─ SecurityHeadersMiddleware      رؤوس الأمان
+ ├─ Authentication (JWT)           التوقيع + الصلاحية الزمنية + بصمة الأمان (NFR-05)
+ ├─ Authorization                  RequirePermission("org.structure.manage")  ← 403
+ ├─ RateLimiter                    حد الطلبات لكل مستخدم                      ← 429
+ ├─ Endpoint (BranchEndpoints)     يحوّل الطلب إلى CreateBranchCommand
+ ├─ LoggingDecorator               يسجل الاسم والمدة والنتيجة
+ ├─ ValidationDecorator            FluentValidation                          ← 400
+ ├─ CreateBranchHandler            قواعد العمل + فحص التكرار                  ← 409
+ └─ SaveChanges
+     ├─ AuditableEntityInterceptor  CreatedBy / CreatedAt
+     ├─ AuditTrailInterceptor       سطر في gov.AuditLogs (نفس المعاملة)        FR-37
+     ├─ InsertOutboxMessages        BranchCreatedDomainEvent ← org.OutboxMessages
+     └─ SessionContextInterceptor   SESSION_CONTEXT لـ Row-Level Security    NFR-06
+ ← 201 Created + Location
+```
+
+بعدها بثوانٍ يلتقط `OutboxBackgroundService` الحدث ويستدعي معالجيه في الخلفية.
+
+## 5. الأمان
+
+| التهديد | الحماية | المكان |
+|---|---|---|
+| تخمين كلمات المرور | قفل الحساب بعد 5 محاولات، حد 10 طلبات دخول/دقيقة لكل IP، رسالة موحدة لا تكشف وجود المستخدم، زمن استجابة متساوٍ | `Login.cs`، `SecurityExtensions.cs` |
+| سرقة التوكن | توكن وصول 15 دقيقة، توكن تجديد مجزّأ (SHA-256) ودوّار مع كشف إعادة الاستخدام ومربوط بالجهاز | `RefreshSession.cs`، `RefreshToken.cs` |
+| XSS يسرق الجلسة (الويب) | توكن التجديد في Cookie بخاصية HttpOnly + Secure + SameSite=Strict، وتوكن الوصول في الذاكرة فقط | `AuthEndpoints.cs` |
+| بقاء صلاحية مستخدم موقوف | بصمة الأمان تُفحص مع كل طلب (مع تخزين مؤقت لدقيقتين، ويُبطل فوراً عند التغيير) | `TokenStampValidator.cs` |
+| الوصول لبيانات خارج النطاق | مرشحات EF Core على كل استعلام، ومعها Row-Level Security في SQL Server كدفاع ثانٍ | `OrganizationDbContext.cs`، `SessionContextInterceptor.cs` |
+| تجاوز الصلاحيات | صلاحية لكل Endpoint، وسياسة افتراضية تتطلب تسجيل الدخول (Secure by default) | `PermissionAuthorization.cs` |
+| تضارب المصالح | فصل المهام: BR-02، BR-03، والأزواج المتعارضة (FR-35) | `AccessPolicyGuard.cs`، `Permissions.cs` |
+| العبث بسجل التدقيق | جدول Ledger للإضافة فقط، وإخفاء الحقول الحساسة | `AuditTrailInterceptor.cs` |
+| تكرار العمليات بعد انقطاع الشبكة | ترويسة `Idempotency-Key` مع فهرس فريد | `Idempotency.cs`، `IdempotencyStore.cs` |
+| حقن SQL | EF Core بمعاملات دائماً، و FormattableString في SQL الخام | `DocumentNumbering.cs` |
+| تسرب تفاصيل الأخطاء | ProblemDetails عام للأخطاء غير المتوقعة، والتفاصيل في السجلات فقط | `GlobalExceptionHandler.cs` |
+| الأسرار في الكود | user-secrets / متغيرات البيئة، والتحقق منها عند التشغيل | `JwtOptions.cs` |
+
+## 6. قاعدة البيانات
+
+- **المفاتيح:** `Guid` متسلسل بترتيب SQL Server (`SequentialGuid`) فلا يتفتت الفهرس المجمّع، و`rowversion` على كل Aggregate للتزامن المتفائل.
+- **المال:** `decimal(18,4)` مع سياسة تقريب واحدة (`Money.Round`، NFR-10).
+- **الحذف:** منطقي للبيانات المرجعية. المستندات المرحّلة لا تُحذف ولا تُعدَّل، بل تُعكس بمستند (NFR-08).
+- **الترقيم الرسمي:** `gov.DocumentSequences` بقفل `UPDLOCK/HOLDLOCK` داخل معاملة المستند (FR-09).
+- **سجل التدقيق:** `gov.AuditLogs` تملكه وحدة الحوكمة، وتكتب فيه كل الوحدات في نفس معاملتها.
+- **Outbox:** جدول `OutboxMessages` في schema كل وحدة.
+- **Hangfire:** في schema `hangfire`.
+
+## 7. إضافة وحدة أو ميزة
+
+راجع [دليل إضافة ميزة](how-to-add-feature.md).

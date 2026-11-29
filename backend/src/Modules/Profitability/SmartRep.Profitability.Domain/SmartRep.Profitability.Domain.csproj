@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- نطاق وحدة Profitability: معاملات التكلفة ومحرك التكلفة اللحظي وصافي الربح والتنبؤ والتوصيات (FR-23..FR-33). يُبنى في الدورة S7..S9. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

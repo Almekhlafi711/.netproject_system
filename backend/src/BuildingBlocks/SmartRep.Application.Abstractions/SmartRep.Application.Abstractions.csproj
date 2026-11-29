@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    عقود طبقة التطبيق المشتركة: أوامر واستعلامات CQRS، المستخدم الحالي ونطاق بياناته،
+    الصلاحيات، والأحداث. لا يحتوي تفاصيل تخزين (لا EF Core هنا).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Scrutor" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

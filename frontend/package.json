@@ -1,0 +1,21 @@
+{
+  "name": "smartrep-frontend",
+  "private": true,
+  "description": "واجهات المنصة الذكية لإدارة وتتبع المناديب: تطبيق الويب وتطبيق الهاتف والحزم المشتركة بينهما",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @smartrep/web",
+    "build:web": "npm run build -w @smartrep/web",
+    "dev:mobile": "npm run start -w @smartrep/mobile",
+    "api:generate": "npm run generate -w @smartrep/api-client",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint:web": "npm run lint -w @smartrep/web",
+    "test:web": "npm run test -w @smartrep/web"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

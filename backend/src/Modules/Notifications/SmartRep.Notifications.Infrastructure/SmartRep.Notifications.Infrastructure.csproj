@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\SmartRep.Notifications.Application\SmartRep.Notifications.Application.csproj" />
+    <ProjectReference Include="..\SmartRep.Notifications.Presentation\SmartRep.Notifications.Presentation.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.Infrastructure.Common\SmartRep.Infrastructure.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

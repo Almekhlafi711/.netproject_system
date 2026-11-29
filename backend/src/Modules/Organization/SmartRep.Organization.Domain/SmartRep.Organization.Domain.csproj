@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- طبقة النطاق: الكيانات وقواعد العمل فقط. لا تعتمد إلا على SharedKernel. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

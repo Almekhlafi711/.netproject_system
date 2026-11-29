@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- نطاق وحدة Customers: العملاء والعملاء المستهدفون والموزعون والوكلاء وإسناد العملاء (FR-02, FR-03, FR-05, FR-07). يُبنى في الدورة S1. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

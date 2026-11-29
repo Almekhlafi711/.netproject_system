@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- طبقة العرض: نقاط الـ API (Minimal APIs) للوحدة. لا منطق عمل هنا، فقط ترجمة HTTP إلى أوامر واستعلامات. -->
+  <ItemGroup>
+    <ProjectReference Include="..\SmartRep.Organization.Application\SmartRep.Organization.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.Infrastructure.Common\SmartRep.Infrastructure.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

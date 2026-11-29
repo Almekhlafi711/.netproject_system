@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- نطاق وحدة Planning: خطط السير والأهداف بالقيمة والكمية ومزيج المنتجات (FR-06, FR-08). يُبنى في الدورة S2. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

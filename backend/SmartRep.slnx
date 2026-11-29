@@ -1,0 +1,102 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="../.editorconfig" />
+    <File Path="../global.json" />
+  </Folder>
+  <Folder Name="/src/Host/">
+    <Project Path="src/Host/SmartRep.Api/SmartRep.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/SmartRep.Application.Abstractions/SmartRep.Application.Abstractions.csproj" />
+    <Project Path="src/BuildingBlocks/SmartRep.Infrastructure.Common/SmartRep.Infrastructure.Common.csproj" />
+    <Project Path="src/BuildingBlocks/SmartRep.SharedKernel/SmartRep.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Catalog/">
+    <Project Path="src/Modules/Catalog/SmartRep.Catalog.Application/SmartRep.Catalog.Application.csproj" />
+    <Project Path="src/Modules/Catalog/SmartRep.Catalog.Domain/SmartRep.Catalog.Domain.csproj" />
+    <Project Path="src/Modules/Catalog/SmartRep.Catalog.Infrastructure/SmartRep.Catalog.Infrastructure.csproj" />
+    <Project Path="src/Modules/Catalog/SmartRep.Catalog.Presentation/SmartRep.Catalog.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Customers/">
+    <Project Path="src/Modules/Customers/SmartRep.Customers.Application/SmartRep.Customers.Application.csproj" />
+    <Project Path="src/Modules/Customers/SmartRep.Customers.Domain/SmartRep.Customers.Domain.csproj" />
+    <Project Path="src/Modules/Customers/SmartRep.Customers.Infrastructure/SmartRep.Customers.Infrastructure.csproj" />
+    <Project Path="src/Modules/Customers/SmartRep.Customers.Presentation/SmartRep.Customers.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Distribution/">
+    <Project Path="src/Modules/Distribution/SmartRep.Distribution.Application/SmartRep.Distribution.Application.csproj" />
+    <Project Path="src/Modules/Distribution/SmartRep.Distribution.Domain/SmartRep.Distribution.Domain.csproj" />
+    <Project Path="src/Modules/Distribution/SmartRep.Distribution.Infrastructure/SmartRep.Distribution.Infrastructure.csproj" />
+    <Project Path="src/Modules/Distribution/SmartRep.Distribution.Presentation/SmartRep.Distribution.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Field/">
+    <Project Path="src/Modules/Field/SmartRep.Field.Application/SmartRep.Field.Application.csproj" />
+    <Project Path="src/Modules/Field/SmartRep.Field.Domain/SmartRep.Field.Domain.csproj" />
+    <Project Path="src/Modules/Field/SmartRep.Field.Infrastructure/SmartRep.Field.Infrastructure.csproj" />
+    <Project Path="src/Modules/Field/SmartRep.Field.Presentation/SmartRep.Field.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Governance/">
+    <Project Path="src/Modules/Governance/SmartRep.Governance.Application/SmartRep.Governance.Application.csproj" />
+    <Project Path="src/Modules/Governance/SmartRep.Governance.Domain/SmartRep.Governance.Domain.csproj" />
+    <Project Path="src/Modules/Governance/SmartRep.Governance.Infrastructure/SmartRep.Governance.Infrastructure.csproj" />
+    <Project Path="src/Modules/Governance/SmartRep.Governance.Presentation/SmartRep.Governance.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/SmartRep.Identity.Application/SmartRep.Identity.Application.csproj" />
+    <Project Path="src/Modules/Identity/SmartRep.Identity.Domain/SmartRep.Identity.Domain.csproj" />
+    <Project Path="src/Modules/Identity/SmartRep.Identity.Infrastructure/SmartRep.Identity.Infrastructure.csproj" />
+    <Project Path="src/Modules/Identity/SmartRep.Identity.Presentation/SmartRep.Identity.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Integration/">
+    <Project Path="src/Modules/Integration/SmartRep.Integration.Application/SmartRep.Integration.Application.csproj" />
+    <Project Path="src/Modules/Integration/SmartRep.Integration.Domain/SmartRep.Integration.Domain.csproj" />
+    <Project Path="src/Modules/Integration/SmartRep.Integration.Infrastructure/SmartRep.Integration.Infrastructure.csproj" />
+    <Project Path="src/Modules/Integration/SmartRep.Integration.Presentation/SmartRep.Integration.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Inventory/">
+    <Project Path="src/Modules/Inventory/SmartRep.Inventory.Application/SmartRep.Inventory.Application.csproj" />
+    <Project Path="src/Modules/Inventory/SmartRep.Inventory.Domain/SmartRep.Inventory.Domain.csproj" />
+    <Project Path="src/Modules/Inventory/SmartRep.Inventory.Infrastructure/SmartRep.Inventory.Infrastructure.csproj" />
+    <Project Path="src/Modules/Inventory/SmartRep.Inventory.Presentation/SmartRep.Inventory.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Notifications/">
+    <Project Path="src/Modules/Notifications/SmartRep.Notifications.Application/SmartRep.Notifications.Application.csproj" />
+    <Project Path="src/Modules/Notifications/SmartRep.Notifications.Domain/SmartRep.Notifications.Domain.csproj" />
+    <Project Path="src/Modules/Notifications/SmartRep.Notifications.Infrastructure/SmartRep.Notifications.Infrastructure.csproj" />
+    <Project Path="src/Modules/Notifications/SmartRep.Notifications.Presentation/SmartRep.Notifications.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Organization/">
+    <Project Path="src/Modules/Organization/SmartRep.Organization.Application/SmartRep.Organization.Application.csproj" />
+    <Project Path="src/Modules/Organization/SmartRep.Organization.Domain/SmartRep.Organization.Domain.csproj" />
+    <Project Path="src/Modules/Organization/SmartRep.Organization.Infrastructure/SmartRep.Organization.Infrastructure.csproj" />
+    <Project Path="src/Modules/Organization/SmartRep.Organization.Presentation/SmartRep.Organization.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Planning/">
+    <Project Path="src/Modules/Planning/SmartRep.Planning.Application/SmartRep.Planning.Application.csproj" />
+    <Project Path="src/Modules/Planning/SmartRep.Planning.Domain/SmartRep.Planning.Domain.csproj" />
+    <Project Path="src/Modules/Planning/SmartRep.Planning.Infrastructure/SmartRep.Planning.Infrastructure.csproj" />
+    <Project Path="src/Modules/Planning/SmartRep.Planning.Presentation/SmartRep.Planning.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Profitability/">
+    <Project Path="src/Modules/Profitability/SmartRep.Profitability.Application/SmartRep.Profitability.Application.csproj" />
+    <Project Path="src/Modules/Profitability/SmartRep.Profitability.Domain/SmartRep.Profitability.Domain.csproj" />
+    <Project Path="src/Modules/Profitability/SmartRep.Profitability.Infrastructure/SmartRep.Profitability.Infrastructure.csproj" />
+    <Project Path="src/Modules/Profitability/SmartRep.Profitability.Presentation/SmartRep.Profitability.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Sales/">
+    <Project Path="src/Modules/Sales/SmartRep.Sales.Application/SmartRep.Sales.Application.csproj" />
+    <Project Path="src/Modules/Sales/SmartRep.Sales.Domain/SmartRep.Sales.Domain.csproj" />
+    <Project Path="src/Modules/Sales/SmartRep.Sales.Infrastructure/SmartRep.Sales.Infrastructure.csproj" />
+    <Project Path="src/Modules/Sales/SmartRep.Sales.Presentation/SmartRep.Sales.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Tools/">
+    <Project Path="src/Tools/SmartRep.MockErp/SmartRep.MockErp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SmartRep.ArchitectureTests/SmartRep.ArchitectureTests.csproj" />
+    <Project Path="tests/SmartRep.IntegrationTests/SmartRep.IntegrationTests.csproj" />
+    <Project Path="tests/SmartRep.UnitTests/SmartRep.UnitTests.csproj" />
+  </Folder>
+</Solution>

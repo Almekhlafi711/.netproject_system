@@ -1,0 +1,34 @@
+<Project>
+  <!--
+    إعدادات مشتركة تُطبَّق تلقائياً على كل مشروع داخل مجلد backend.
+    الهدف: ألا يكرر أي مشروع هذه القيم، وأن تكون جودة الكود موحدة في كل الوحدات.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- كل تحذير يُعامَل كخطأ: يمنع تراكم الديون التقنية منذ البداية -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- توليد ملفات XML من تعليقات /// لتظهر في توثيق OpenAPI -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: لا نُلزم كل عنصر public بتعليق XML، نكتبها حيث تضيف قيمة -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+    <Company>SmartRep</Company>
+    <Product>SmartRep - المنصة الذكية لإدارة وتتبع المناديب وتحليل الربحية</Product>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!-- مشاريع الاختبار: نُخفف بعض القواعد التي لا تناسب كود الاختبار -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1515;CA2007;CA1861</NoWarn>
+  </PropertyGroup>
+</Project>

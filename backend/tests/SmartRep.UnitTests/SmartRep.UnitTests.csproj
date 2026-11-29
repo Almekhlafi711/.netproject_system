@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- اختبارات الوحدة: قواعد العمل في النطاق والتطبيق، سريعة جداً ولا تحتاج قاعدة بيانات. مجلد لكل وحدة. -->
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Organization\SmartRep.Organization.Domain\SmartRep.Organization.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Governance\SmartRep.Governance.Domain\SmartRep.Governance.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Customers\SmartRep.Customers.Domain\SmartRep.Customers.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\SmartRep.Catalog.Domain\SmartRep.Catalog.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Sales\SmartRep.Sales.Domain\SmartRep.Sales.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Field\SmartRep.Field.Domain\SmartRep.Field.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Profitability\SmartRep.Profitability.Domain\SmartRep.Profitability.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\SmartRep.Identity.Application\SmartRep.Identity.Application.csproj" />
+  </ItemGroup>
+</Project>

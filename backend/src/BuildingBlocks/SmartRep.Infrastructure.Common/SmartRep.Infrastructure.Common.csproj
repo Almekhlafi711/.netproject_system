@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    البنية التحتية المشتركة: كل ما هو تقني ومتكرر بين الوحدات
+    (EF Core interceptors، الـ Outbox، المستخدم الحالي، الصلاحيات، معالجة الأخطاء، الترقيم، عدم التكرار).
+    الوحدات تعتمد عليه، وهو لا يعرف أي وحدة.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\SmartRep.Application.Abstractions\SmartRep.Application.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" />
+    <PackageReference Include="Hangfire.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

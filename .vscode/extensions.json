@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "ms-dotnettools.csdevkit",
+    "ms-mssql.mssql",
+    "bradlc.vscode-tailwindcss",
+    "dbaeumer.vscode-eslint",
+    "expo.vscode-expo-tools",
+    "editorconfig.editorconfig",
+    "humao.rest-client"
+  ]
+}

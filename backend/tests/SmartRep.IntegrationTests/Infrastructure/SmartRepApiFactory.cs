@@ -1,0 +1,103 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+
+namespace SmartRep.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// يشغّل الـ API في الذاكرة على قاعدة اختبار مستقلة تُحذف وتُنشأ من جديد في بداية كل تشغيل للاختبارات،
+/// فتبدأ الاختبارات دائماً من حالة معروفة (الشركة، الفرع الرئيسي، الأدوار، المستخدمون التجريبيون).
+/// سلسلة الاتصال تُقرأ من متغير البيئة SMARTREP_TEST_DB، وإلا تُستخدم نسخة SQL Server المحلية.
+/// </summary>
+public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public const string AdminUser = "admin";
+    public const string Password = "Test-Passw0rd-2026";
+
+    private static readonly string ConnectionString =
+        Environment.GetEnvironmentVariable("SMARTREP_TEST_DB")
+        ?? "Server=.;Database=SmartRep_Tests;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=False";
+
+    /// <summary>سلسلة اتصال قاعدة الاختبار، لاختبارات تفحص بنية القاعدة نفسها (الأوصاف والقيود).</summary>
+    public static string DatabaseConnectionString => ConnectionString;
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        // بيئة التطوير لتفعيل زرع المستخدمين التجريبيين
+        builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:Database", ConnectionString);
+        builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-at-least-32-bytes!!");
+        builder.UseSetting("Seed:MigrateOnStartup", "true");
+        builder.UseSetting("Seed:AdminPassword", Password);
+        builder.UseSetting("Seed:DemoUsers", "true");
+        builder.UseSetting("Seed:DemoPassword", Password);
+        builder.UseSetting("Demo:SimulateField", "false");
+        builder.UseSetting("RateLimiting:AuthPermitLimit", "1000");
+
+        // ERP غير متاح في الاختبارات (منفذ مغلق): الدفع يفشل دائماً فتبقى الدفعات معلّقة، ويُختبر السحب بالمفتاح بثبات
+        builder.UseSetting("Erp:BaseUrl", "http://127.0.0.1:9/");
+
+        // سجلات أهدأ أثناء الاختبار: نخفي نصوص SQL ونُبقي التحذيرات والأخطاء
+        builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        // حذف قاعدة الاختبار القديمة إن وجدت
+        var csb = new SqlConnectionStringBuilder(ConnectionString);
+        var database = csb.InitialCatalog;
+        csb.InitialCatalog = "master";
+
+        await using var connection = new SqlConnection(csb.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            IF DB_ID(N'{database}') IS NOT NULL
+            BEGIN
+                ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                DROP DATABASE [{database}];
+            END
+            """;
+        await command.ExecuteNonQueryAsync();
+
+        // إنشاء الخادم يطبّق الـ Migrations والزرع
+        _ = Server;
+    }
+
+    public new async ValueTask DisposeAsync() => await base.DisposeAsync();
+
+    /// <summary>عميل HTTP مسجّل دخوله كمستخدم معيّن (يستخدم مسار الهاتف ليستلم توكن التجديد في الجسم).</summary>
+    public async Task<HttpClient> CreateClientForAsync(string userName)
+    {
+        var client = CreateClient();
+        var login = await LoginAsync(client, userName, Password, "android");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+        return client;
+    }
+
+    public static async Task<LoginResult> LoginAsync(HttpClient client, string userName, string password, string platform, string deviceId = "test-device")
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            userName,
+            password,
+            deviceId,
+            deviceName = "Integration Test",
+            platform,
+        });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<LoginResult>())!;
+    }
+}
+
+public sealed record LoginResult(string AccessToken, string? RefreshToken, UserInfo User);
+
+public sealed record UserInfo(Guid Id, string UserName, IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions, string ScopeLevel);
+
+[CollectionDefinition(Name)]
+public sealed class ApiCollection : ICollectionFixture<SmartRepApiFactory>
+{
+    public const string Name = "api";
+}

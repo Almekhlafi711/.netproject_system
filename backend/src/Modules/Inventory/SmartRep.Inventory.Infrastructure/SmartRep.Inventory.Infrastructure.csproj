@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\SmartRep.Inventory.Application\SmartRep.Inventory.Application.csproj" />
+    <ProjectReference Include="..\SmartRep.Inventory.Presentation\SmartRep.Inventory.Presentation.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.Infrastructure.Common\SmartRep.Infrastructure.Common.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

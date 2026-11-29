@@ -1,0 +1,56 @@
+
+
+
+
+
+
+# ===== .NET =====
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+.vs/
+*.rsuser
+TestResults/
+*.trx
+coverage*.json
+coverage*.xml
+*.coverage
+artifacts/
+publish/
+
+# الأسرار المحلية: لا تُرفع أبداً (تُستخدم dotnet user-secrets بدلاً منها)
+appsettings.*.local.json
+*.pfx
+*.p12
+.env
+.env.*
+!.env.example
+
+# السجلات المحلية
+logs/
+*.log
+
+# ===== Node / Frontend =====
+node_modules/
+dist/
+.vite/
+.expo/
+.expo-shared/
+web-build/
+*.tsbuildinfo
+npm-debug.log*
+
+# ===== IDE / OS =====
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+Thumbs.db
+.DS_Store
+
+# ===== نسخ احتياطية محلية =====
+# نسخة مضغوطة من مجلد الواجهة تبقى على الجهاز ولا تُرفع (52 ميغابايت تكرر ما في frontend/)
+frontend.zip

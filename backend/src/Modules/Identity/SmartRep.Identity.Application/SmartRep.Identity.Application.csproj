@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\SmartRep.Identity.Domain\SmartRep.Identity.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.Application.Abstractions\SmartRep.Application.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- يسمح لاختبارات الوحدة باختبار الأنواع الداخلية (مثل AccessPolicyGuard) دون جعلها عامة -->
+    <InternalsVisibleTo Include="SmartRep.UnitTests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,305 @@
+namespace SmartRep.Application.Abstractions.Security;
+
+/// <summary>وصف صلاحية واحدة: رمزها، والوحدة التي تتبعها، واسمها العربي للعرض في شاشة الصلاحيات.</summary>
+public sealed record PermissionDefinition(string Code, string Module, string ArabicName);
+
+/// <summary>
+/// فهرس صلاحيات النظام كله (FR-35). الصيغة الموحدة: <c>module.resource.action</c>.
+/// كل Endpoint يطلب صلاحية من هذا الفهرس، وكل دور مجموعة منها.
+/// إضافة ميزة جديدة = إضافة ثابت هنا + إدراجه في <see cref="All"/> + ربطه بالأدوار المناسبة.
+/// </summary>
+public static class Permissions
+{
+    public static class Organization
+    {
+        public const string Read = "org.structure.read";
+        public const string Manage = "org.structure.manage";
+
+        /// <summary>توزيع المناديب على الفرق وتكليف المشرفين بقيادتها (قرار تجاري لمدير المبيعات، لا لمسؤول النظام).</summary>
+        public const string TeamsAssign = "org.teams.assign";
+    }
+
+    public static class Identity
+    {
+        public const string UsersRead = "identity.users.read";
+        public const string UsersManage = "identity.users.manage";
+        public const string RolesManage = "identity.roles.manage";
+    }
+
+    public static class Catalog
+    {
+        public const string Read = "catalog.products.read";
+        public const string Manage = "catalog.products.manage";
+        public const string PricesManage = "catalog.prices.manage";
+    }
+
+    public static class Customers
+    {
+        public const string Read = "customers.customers.read";
+        public const string Manage = "customers.customers.manage";
+        public const string Assign = "customers.assignments.manage";
+        public const string ProspectSubmit = "customers.prospects.submit";
+        public const string ProspectReview = "customers.prospects.review";
+        public const string PartnersManage = "customers.partners.manage";
+    }
+
+    public static class Planning
+    {
+        public const string Read = "planning.plans.read";
+        public const string Manage = "planning.plans.manage";
+        public const string Approve = "planning.plans.approve";
+        public const string TargetsManage = "planning.targets.manage";
+    }
+
+    public static class Field
+    {
+        public const string Execute = "field.trips.execute";
+        public const string TrackingRead = "field.tracking.read";
+        public const string ExpensesCreate = "field.expenses.create";
+        public const string ClosingApprove = "field.closing.approve";
+        public const string CustodyRequest = "field.custody.request";
+        public const string CustodyManage = "field.custody.manage";
+    }
+
+    public static class Inventory
+    {
+        public const string Read = "inventory.stock.read";
+        public const string RequestCreate = "inventory.requests.create";
+        public const string LoadingExecute = "inventory.loading.execute";
+        public const string TransferExecute = "inventory.transfers.execute";
+        public const string ReceiptConfirm = "inventory.receipts.confirm";
+        public const string CountPerform = "inventory.counts.perform";
+        public const string AdjustmentApprove = "inventory.adjustments.approve";
+    }
+
+    public static class Sales
+    {
+        public const string InvoiceCreate = "sales.invoices.create";
+        public const string Read = "sales.documents.read";
+        public const string CollectionCreate = "sales.collections.create";
+        public const string ReturnCreate = "sales.returns.create";
+        public const string ReceivablesRead = "sales.receivables.read";
+        public const string CreditNoteIssue = "sales.creditnotes.issue";
+    }
+
+    public static class Distribution
+    {
+        public const string Read = "distribution.operations.read";
+        public const string Manage = "distribution.operations.manage";
+    }
+
+    public static class Governance
+    {
+        public const string ApprovalsDecide = "governance.approvals.decide";
+        public const string AuditRead = "governance.audit.read";
+        public const string PoliciesManage = "governance.policies.manage";
+    }
+
+    public static class Profitability
+    {
+        public const string Read = "profitability.reports.read";
+        public const string CostParametersManage = "profitability.costparams.manage";
+        public const string AlertsReceive = "profitability.alerts.receive";
+        public const string RecommendationsDecide = "profitability.recommendations.decide";
+    }
+
+    public static class Notifications
+    {
+        public const string Messages = "notify.messages.use";
+        public const string Broadcast = "notify.broadcasts.send";
+
+        /// <summary>كتابة ملاحظات الأداء لمناديب النطاق ومتابعتها وإغلاقها (FR-39 / UC-29).</summary>
+        public const string NotesWrite = "notify.notes.write";
+
+        /// <summary>الاطلاع على ملاحظات الأداء في النطاق (المندوب يرى ملاحظاته دون صلاحية).</summary>
+        public const string NotesRead = "notify.notes.read";
+    }
+
+    public static class Archive
+    {
+        public const string Read = "archive.records.read";
+        public const string Manage = "archive.records.manage";
+        public const string Review = "archive.requests.review";
+        public const string Override = "archive.records.override";
+    }
+
+    public static class Integration
+    {
+        public const string Manage = "integration.connectors.manage";
+        public const string ClientsManage = "integration.clients.manage";
+    }
+
+    /// <summary>القائمة الكاملة مع الأسماء العربية. تُزرع في القاعدة وتُعرض في شاشة إدارة الأدوار.</summary>
+    public static readonly IReadOnlyList<PermissionDefinition> All =
+    [
+        new(Organization.Read, "org", "عرض الهيكل التنظيمي"),
+        new(Organization.Manage, "org", "إدارة الفروع والمناطق والفرق"),
+        new(Organization.TeamsAssign, "org", "توزيع المناديب على الفرق وتكليف المشرفين"),
+
+        new(Identity.UsersRead, "identity", "عرض المستخدمين"),
+        new(Identity.UsersManage, "identity", "إدارة المستخدمين ونطاق بياناتهم"),
+        new(Identity.RolesManage, "identity", "إدارة الأدوار والصلاحيات"),
+
+        new(Catalog.Read, "catalog", "عرض المنتجات والأسعار"),
+        new(Catalog.Manage, "catalog", "إدارة المنتجات"),
+        new(Catalog.PricesManage, "catalog", "إدارة قوائم الأسعار والخصومات"),
+
+        new(Customers.Read, "customers", "عرض العملاء"),
+        new(Customers.Manage, "customers", "إدارة بيانات العملاء"),
+        new(Customers.Assign, "customers", "إسناد العملاء وتحويلهم"),
+        new(Customers.ProspectSubmit, "customers", "رفع عميل مستهدف"),
+        new(Customers.ProspectReview, "customers", "مراجعة العملاء المستهدفين"),
+        new(Customers.PartnersManage, "customers", "إدارة الموزعين والوكلاء"),
+
+        new(Planning.Read, "planning", "عرض خطط السير والأهداف"),
+        new(Planning.Manage, "planning", "إعداد خطط السير"),
+        new(Planning.Approve, "planning", "اعتماد خطط السير والأهداف"),
+        new(Planning.TargetsManage, "planning", "إعداد الأهداف"),
+
+        new(Field.Execute, "field", "تنفيذ الرحلة والزيارات"),
+        new(Field.TrackingRead, "field", "متابعة الفريق على الخريطة"),
+        new(Field.ExpensesCreate, "field", "تسجيل المصروفات الميدانية"),
+        new(Field.ClosingApprove, "field", "اعتماد فروق الإغلاق اليومي"),
+        new(Field.CustodyRequest, "field", "طلب عهدة (سلفة نقدية أو أصل)"),
+        new(Field.CustodyManage, "field", "تسليم العهد وتسويتها بمحاضر موثقة"),
+
+        new(Inventory.Read, "inventory", "عرض أرصدة المخزون"),
+        new(Inventory.RequestCreate, "inventory", "طلب مخزون"),
+        new(Inventory.LoadingExecute, "inventory", "تنفيذ أوامر التحميل"),
+        new(Inventory.TransferExecute, "inventory", "تحويل المخزون"),
+        new(Inventory.ReceiptConfirm, "inventory", "تأكيد استلام المخزون"),
+        new(Inventory.CountPerform, "inventory", "جرد مخزون السيارة"),
+        new(Inventory.AdjustmentApprove, "inventory", "اعتماد تسويات الجرد"),
+
+        new(Sales.InvoiceCreate, "sales", "إصدار فواتير البيع"),
+        new(Sales.Read, "sales", "عرض المستندات"),
+        new(Sales.CollectionCreate, "sales", "تسجيل التحصيل"),
+        new(Sales.ReturnCreate, "sales", "تسجيل المرتجعات"),
+        new(Sales.ReceivablesRead, "sales", "عرض الذمم وأعمار الديون"),
+        new(Sales.CreditNoteIssue, "sales", "إصدار إشعار دائن على فاتورة مرحّلة"),
+
+        new(Distribution.Read, "distribution", "عرض عمليات الموزعين والوكلاء وكشوف حساباتهم"),
+        new(Distribution.Manage, "distribution", "تسجيل طلبيات الموزعين والوكلاء وتحصيلاتهم ومرتجعاتهم وشحناتهم وحملاتهم"),
+
+        new(Governance.ApprovalsDecide, "governance", "البت في طلبات الاعتماد"),
+        new(Governance.AuditRead, "governance", "مراجعة سجل التدقيق"),
+        new(Governance.PoliciesManage, "governance", "ضبط السياسات القابلة للتهيئة"),
+
+        new(Profitability.Read, "profitability", "عرض تقارير الربحية"),
+        new(Profitability.CostParametersManage, "profitability", "ضبط معاملات التكلفة"),
+        new(Profitability.AlertsReceive, "profitability", "استقبال إنذارات الخسارة"),
+        new(Profitability.RecommendationsDecide, "profitability", "البت في التوصيات"),
+
+        new(Notifications.Messages, "notify", "المراسلات الداخلية"),
+        new(Notifications.Broadcast, "notify", "إرسال الإعلانات لفريق/فرع/الشركة"),
+        new(Notifications.NotesWrite, "notify", "كتابة ملاحظات الأداء للمناديب ومتابعتها"),
+        new(Notifications.NotesRead, "notify", "الاطلاع على ملاحظات الأداء في النطاق"),
+
+        new(Archive.Read, "archive", "عرض الأرشيف"),
+        new(Archive.Manage, "archive", "أرشفة المستندات وإرفاقها وقفلها وطلب تعديلها"),
+        new(Archive.Review, "archive", "مراجعة طلبات تعديل الأرشيف"),
+        new(Archive.Override, "archive", "تجاوز قفل الأرشيف (المدير العام)"),
+
+        new(Integration.Manage, "integration", "إدارة موصّلات التكامل"),
+        new(Integration.ClientsManage, "integration", "إدارة عملاء الـ API الخارجيين"),
+    ];
+
+    /// <summary>
+    /// الصلاحيات الافتراضية لكل دور، مستخرجة من «المهام والصلاحيات» في الجدول 1-1.
+    /// تُزرع عند أول تشغيل، ويستطيع مسؤول النظام تعديلها لاحقاً من الواجهة.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> DefaultRolePermissions =
+        new Dictionary<string, IReadOnlyList<string>>
+        {
+            [Roles.SalesRep] =
+            [
+                Catalog.Read, Customers.Read, Customers.ProspectSubmit, Planning.Read,
+                Field.Execute, Field.ExpensesCreate, Field.CustodyRequest,
+                Inventory.Read, Inventory.RequestCreate, Inventory.ReceiptConfirm, Inventory.CountPerform,
+                Sales.InvoiceCreate, Sales.Read, Sales.CollectionCreate, Sales.ReturnCreate, Sales.ReceivablesRead,
+                Notifications.Messages,
+            ],
+            [Roles.FieldSupervisor] =
+            [
+                Organization.Read, Catalog.Read, Customers.Read, Customers.Assign, Customers.ProspectReview,
+                Planning.Read, Planning.Manage, Planning.TargetsManage,
+                Field.TrackingRead, Field.ClosingApprove, Field.CustodyRequest, Inventory.Read, Inventory.AdjustmentApprove,
+                Sales.Read, Sales.ReceivablesRead, Governance.ApprovalsDecide, Profitability.Read,
+                Notifications.Messages, Notifications.Broadcast, Notifications.NotesWrite, Notifications.NotesRead, Archive.Read, Archive.Manage,
+            ],
+            [Roles.SalesManager] =
+            [
+                Organization.Read, Organization.Manage, Catalog.Read, Catalog.Manage, Catalog.PricesManage,
+                Customers.Read, Customers.Manage, Customers.Assign, Customers.ProspectReview, Customers.PartnersManage,
+                Planning.Read, Planning.Manage, Planning.Approve, Planning.TargetsManage,
+                Field.TrackingRead, Field.CustodyManage, Field.ClosingApprove, Inventory.Read, Sales.Read, Sales.ReceivablesRead, Sales.CreditNoteIssue,
+                Governance.ApprovalsDecide, Profitability.Read, Profitability.AlertsReceive,
+                Profitability.RecommendationsDecide, Organization.TeamsAssign, Distribution.Read, Distribution.Manage,
+                Notifications.Messages, Notifications.Broadcast, Notifications.NotesWrite, Notifications.NotesRead, Archive.Read, Archive.Manage, Archive.Review,
+            ],
+            [Roles.FinanceManager] =
+            [
+                Organization.Read, Catalog.Read, Customers.Read, Sales.Read, Sales.ReceivablesRead, Field.CustodyManage, Field.ClosingApprove,
+                Governance.ApprovalsDecide, Profitability.Read, Profitability.CostParametersManage, Distribution.Read,
+                Profitability.AlertsReceive,
+                Notifications.Messages, Archive.Read, Archive.Manage,
+            ],
+            [Roles.WarehouseKeeper] =
+            [
+                Catalog.Read, Inventory.Read, Inventory.LoadingExecute, Inventory.TransferExecute, Field.CustodyManage,
+                Inventory.ReceiptConfirm, Notifications.Messages, Archive.Read, Archive.Manage,
+            ],
+            [Roles.GeneralManager] =
+            [
+                Organization.Read, Catalog.Read, Customers.Read, Planning.Read, Planning.Approve,
+                Field.TrackingRead, Field.ClosingApprove, Inventory.Read, Sales.Read, Sales.ReceivablesRead,
+                Governance.ApprovalsDecide, Profitability.Read, Profitability.AlertsReceive,
+                Profitability.RecommendationsDecide, Organization.TeamsAssign, Distribution.Read,
+                Notifications.Messages, Notifications.Broadcast, Notifications.NotesRead, Archive.Read, Archive.Review, Archive.Override,
+            ],
+
+            // BR-03: الأدوار الإدارية والتقنية بلا أي صلاحية تجارية
+            // الهيكل التنظيمي ليس بيانات تجارية، فيديره مسؤول النظام (يحتاجه لإسناد المستخدمين لفروعهم)
+            [Roles.SystemAdmin] =
+            [
+                Identity.UsersRead, Identity.UsersManage, Identity.RolesManage,
+                Governance.AuditRead, Governance.PoliciesManage, Organization.Read, Organization.Manage,
+                Notifications.Messages,
+            ],
+            [Roles.ItAdmin] =
+            [
+                Integration.Manage, Integration.ClientsManage, Governance.PoliciesManage, Notifications.Messages,
+            ],
+        };
+
+    /// <summary>
+    /// منح لاحقة لصلاحيات «معروفة سابقاً» لأدوار قائمة (مثل ربط صلاحية كانت بلا أثر بقرار فعلي).
+    /// كل منح يُطبَّق مرة واحدة ويُسجَّل مفتاحه، فإن سحبه المسؤول بعدها لا يعود.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Key, string Role, string Permission)> GrantRevisions =
+    [
+        ("2026-10:closing-approve:sales-manager", Roles.SalesManager, Field.ClosingApprove),
+        ("2026-10:closing-approve:finance-manager", Roles.FinanceManager, Field.ClosingApprove),
+        ("2026-10:closing-approve:general-manager", Roles.GeneralManager, Field.ClosingApprove),
+        ("2026-11:credit-note:sales-manager", Roles.SalesManager, Sales.CreditNoteIssue),
+    ];
+
+    /// <summary>
+    /// أزواج صلاحيات متعارضة لا تُمنح لنفس المستخدم (FR-35: منع الجمع بين صلاحيات متعارضة).
+    /// مثال: من يجرد السيارة لا يعتمد تسوية فروق جرده (BR-02).
+    /// </summary>
+    public static readonly IReadOnlyList<(string First, string Second)> ConflictingPairs =
+    [
+        (Inventory.CountPerform, Inventory.AdjustmentApprove),
+        (Field.Execute, Field.ClosingApprove),
+        (Sales.InvoiceCreate, Governance.ApprovalsDecide),
+    ];
+
+    /// <summary>صلاحيات الوحدات التجارية التي يُمنع منحها للأدوار الإدارية (BR-03).</summary>
+    public static bool IsCommercial(string permission) =>
+        !permission.StartsWith("identity.", StringComparison.Ordinal)
+        && !permission.StartsWith("integration.", StringComparison.Ordinal)
+        && (!permission.StartsWith("org.", StringComparison.Ordinal) || permission is Organization.TeamsAssign)
+        && permission is not Notifications.Messages
+        && permission is not Governance.AuditRead and not Governance.PoliciesManage;
+}

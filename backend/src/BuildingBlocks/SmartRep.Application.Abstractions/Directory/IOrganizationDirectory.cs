@@ -1,0 +1,39 @@
+namespace SmartRep.Application.Abstractions.Directory;
+
+/// <summary>فرع كما تحتاجه الوحدات الأخرى (للتحقق والعرض فقط).</summary>
+public sealed record DirectoryBranch(Guid Id, Guid CompanyId, string Code, string Name);
+
+/// <summary>منطقة بيعية كما تحتاجها الوحدات الأخرى.</summary>
+public sealed record DirectoryTerritory(Guid Id, Guid BranchId, string Code, string Name);
+
+/// <summary>فريق مبيعات كما تحتاجه شاشة توزيع المناديب: منطقته ومشرفه الحالي.</summary>
+public sealed record DirectoryTeam(Guid Id, Guid CompanyId, Guid BranchId, string Code, string Name, Guid? TerritoryId, string? TerritoryName, Guid? SupervisorUserId, bool IsActive);
+
+/// <summary>
+/// دليل الهيكل التنظيمي: عقد بين الوحدات (مثل <see cref="IUserDirectory"/>).
+/// وحدة العملاء تحتاج التأكد أن الفرع والمنطقة موجودان وضمن نطاق المستخدم، وتحتاج أسماءهما للعرض،
+/// لكنها لا تقرأ جداول org مباشرة. وحدة الهيكل التنظيمي وحدها تنفّذ هذه الواجهة.
+/// كل الاستعلامات تمر بنطاق بيانات المستخدم الحالي.
+/// </summary>
+public interface IOrganizationDirectory
+{
+    Task<DirectoryBranch?> GetBranchAsync(Guid branchId, CancellationToken cancellationToken);
+
+    Task<DirectoryTerritory?> GetTerritoryAsync(Guid territoryId, CancellationToken cancellationToken);
+
+    /// <summary>أسماء مجموعة فروع ومناطق وفرق دفعة واحدة (لعرض القوائم بلا استعلام لكل صف).</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>فروع الشركة وفرقها النشطة (أسماء فقط، لقوائم الاختيار في إدارة المستخدمين).</summary>
+    Task<IReadOnlyList<DirectoryBranch>> GetCompanyBranchesAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>الشركات (للمهام الليلية التي تعمل بلا مستخدم).</summary>
+    Task<IReadOnlyList<Guid>> GetCompanyIdsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DirectoryTeam>> GetCompanyTeamsAsync(Guid companyId, CancellationToken cancellationToken);
+
+    /// <summary>فرق فرع (ضمن نطاق المستخدم الحالي).</summary>
+    Task<IReadOnlyList<DirectoryTeam>> GetTeamsAsync(Guid branchId, CancellationToken cancellationToken);
+
+    Task<DirectoryTeam?> GetTeamAsync(Guid teamId, CancellationToken cancellationToken);
+}

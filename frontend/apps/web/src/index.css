@@ -1,0 +1,551 @@
+@import "tailwindcss";
+
+/*
+  ============================================================================
+  نظام التصميم — رموز التصميم (Design tokens)
+  الهوية مستلهمة من النموذج الأولي للمشروع: أزرق مؤسسي موحد، خط Cairo، حاويات بحواف صغيرة وحدود رفيعة.
+  كل الألوان متغيرات CSS يعاد تعريفها في الوضع الداكن، والمكونات تستخدم أسماء دلالية
+  (surface، fg، muted، line، primary...) لا ألواناً مباشرة، فيتبدل الوضع كله بمتغيرات فقط.
+  ============================================================================
+*/
+
+:root {
+  --sr-canvas: #f4f6f9;
+  --sr-surface: #ffffff;
+  --sr-surface-alt: #f1f4f8;
+  --sr-surface-sunken: #e9eef4;
+  --sr-line: #dbe2ea;
+  --sr-line-strong: #c6d0db;
+  --sr-fg: #1c2733;
+  --sr-muted: #5b6b7c;
+  --sr-faint: #8a99a9;
+
+  --sr-primary: #12365c;
+  --sr-primary-hover: #1b4a7a;
+  --sr-primary-soft: #e8eff6;
+  --sr-primary-fg: #ffffff;
+  --sr-accent: #c8a24a;
+
+  --sr-success: #2f7d4f;
+  --sr-success-soft: #e9f5ee;
+  --sr-warning: #9a6a1a;
+  --sr-warning-soft: #fbf3e2;
+  --sr-danger: #b3403a;
+  --sr-danger-soft: #fbeceb;
+  --sr-info: #2f6fa8;
+  --sr-info-soft: #e9f1f9;
+
+  --sr-header: #12365c;
+  --sr-header-2: #12365c;
+
+  /* ألوان الأقسام: هوية زرقاء موحدة (القسم يُعرف بأيقونته وموضعه لا بلونه) */
+  --sr-section-home: var(--sr-primary);
+  --sr-section-org: var(--sr-primary);
+  --sr-section-comms: var(--sr-primary);
+  --sr-section-archive: var(--sr-primary);
+  --sr-section-admin: var(--sr-primary);
+  --sr-section-crm: var(--sr-primary);
+  --sr-section-catalog: var(--sr-primary);
+  --sr-section-planning: var(--sr-primary);
+  --sr-section-field: var(--sr-primary);
+  --sr-section-inventory: var(--sr-primary);
+  --sr-section-sales: var(--sr-primary);
+  --sr-section-gov: var(--sr-primary);
+  --sr-section-profit: var(--sr-primary);
+  --sr-section-dist: var(--sr-primary);
+  --sr-section-team: var(--sr-primary);
+  --sr-section-reports: var(--sr-primary);
+
+  /* مرشح بلاطات الخريطة: لا شيء في الفاتح، وعكس الألوان في الداكن */
+  --sr-map-filter: none;
+
+  --sr-shadow: 0 1px 2px rgb(18 54 92 / 0.06);
+  --sr-shadow-md: 0 1px 3px rgb(18 54 92 / 0.08), 0 1px 2px rgb(18 54 92 / 0.04);
+  --sr-shadow-lg: 0 8px 24px rgb(18 54 92 / 0.14);
+
+  --sr-chat-bg: #efe9e1;
+  --sr-bubble-mine: #dcf3e4;
+  --sr-bubble-other: #ffffff;
+
+  color-scheme: light;
+}
+
+/* الوضع الداكن: يتبع إعداد النظام إلا إذا اختار المستخدم وضعاً صراحةً */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sr-canvas: #0d1420;
+    --sr-surface: #141d2b;
+    --sr-surface-alt: #1a2536;
+    --sr-surface-sunken: #0f1724;
+    --sr-line: #263347;
+    --sr-line-strong: #33445c;
+    --sr-fg: #e6ebf2;
+    --sr-muted: #9aa8ba;
+    --sr-faint: #6c7b8f;
+    --sr-primary: #5b9bd5;
+    --sr-primary-hover: #7bb0e0;
+    --sr-primary-soft: #1a2c44;
+    --sr-primary-fg: #0d1420;
+    --sr-success: #5cc08a;
+    --sr-success-soft: #13291e;
+    --sr-warning: #e0b155;
+    --sr-warning-soft: #2c2312;
+    --sr-danger: #ec7b74;
+    --sr-danger-soft: #2f1716;
+    --sr-info: #6fa9e0;
+    --sr-info-soft: #14243a;
+    --sr-header: #0a101b;
+    --sr-header-2: #121c2e;
+    --sr-chat-bg: #0f1724;
+    --sr-bubble-mine: #1d3a2b;
+    --sr-bubble-other: #1a2536;
+    --sr-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+    --sr-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+    --sr-map-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --sr-canvas: #0d1420;
+  --sr-surface: #141d2b;
+  --sr-surface-alt: #1a2536;
+  --sr-surface-sunken: #0f1724;
+  --sr-line: #263347;
+  --sr-line-strong: #33445c;
+  --sr-fg: #e6ebf2;
+  --sr-muted: #9aa8ba;
+  --sr-faint: #6c7b8f;
+  --sr-primary: #5b9bd5;
+  --sr-primary-hover: #7bb0e0;
+  --sr-primary-soft: #1a2c44;
+  --sr-primary-fg: #0d1420;
+  --sr-success: #5cc08a;
+  --sr-success-soft: #13291e;
+  --sr-warning: #e0b155;
+  --sr-warning-soft: #2c2312;
+  --sr-danger: #ec7b74;
+  --sr-danger-soft: #2f1716;
+  --sr-info: #6fa9e0;
+  --sr-info-soft: #14243a;
+  --sr-header: #0a101b;
+  --sr-header-2: #121c2e;
+  --sr-chat-bg: #0f1724;
+  --sr-bubble-mine: #1d3a2b;
+  --sr-bubble-other: #1a2536;
+  --sr-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  --sr-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+  --sr-map-filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6);
+  color-scheme: dark;
+}
+
+/* ربط المتغيرات بأسماء Tailwind الدلالية: bg-surface، text-muted، border-line، bg-primary... */
+@theme inline {
+  --font-sans: "Cairo", system-ui, "Segoe UI", Tahoma, sans-serif;
+
+  --color-canvas: var(--sr-canvas);
+  --color-surface: var(--sr-surface);
+  --color-surface-alt: var(--sr-surface-alt);
+  --color-sunken: var(--sr-surface-sunken);
+  --color-line: var(--sr-line);
+  --color-line-strong: var(--sr-line-strong);
+  --color-fg: var(--sr-fg);
+  --color-muted: var(--sr-muted);
+  --color-faint: var(--sr-faint);
+  --color-primary: var(--sr-primary);
+  --color-primary-hover: var(--sr-primary-hover);
+  --color-primary-soft: var(--sr-primary-soft);
+  --color-primary-fg: var(--sr-primary-fg);
+  --color-accent: var(--sr-accent);
+  --color-success: var(--sr-success);
+  --color-success-soft: var(--sr-success-soft);
+  --color-warning: var(--sr-warning);
+  --color-warning-soft: var(--sr-warning-soft);
+  --color-danger: var(--sr-danger);
+  --color-danger-soft: var(--sr-danger-soft);
+  --color-info: var(--sr-info);
+  --color-info-soft: var(--sr-info-soft);
+  --color-header: var(--sr-header);
+  --color-header-2: var(--sr-header-2);
+
+  --shadow-card: var(--sr-shadow);
+  --shadow-pop: var(--sr-shadow-lg);
+}
+
+/* مقاسات الحواف: صغيرة وهادئة (بطاقات 8px، أزرار وحقول 6px) كالنموذج المرجعي */
+@theme {
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+}
+
+
+/*
+  القواعد العامة للعناصر داخل طبقة base: فتتغلب عليها أصناف Tailwind عند الحاجة
+  (مثل outline-none على حقل له حلقة تركيز خاصة، أو duration-300 على زر).
+*/
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background: var(--sr-canvas);
+    color: var(--sr-fg);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 1; /* أرقام بعرض ثابت في الجداول */
+  }
+
+  /* تركيز مرئي واضح على كل عنصر تفاعلي (وصولية لوحة المفاتيح) */
+  :focus-visible {
+    outline: 2px solid var(--sr-primary);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* شريط تمرير هادئ */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sr-line-strong) transparent;
+  }
+
+  button {
+    transition-property: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: 120ms;
+    transition-timing-function: cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+
+  /* نوافذ <dialog>: خلفية تتلاشى */
+  dialog::backdrop {
+    animation: sr-fade-in 200ms ease-out both;
+  }
+}
+
+/*
+  ============================================================================
+  نظام الحركة (Motion): حركات قصيرة (120-200ms) ومسافات صغيرة (3px) تمنح الإحساس بالاستجابة لا الزخرفة.
+  - الدخول: الشاشات والبطاقات تظهر بانزلاق خفيف، والعناصر المتتالية بتأخير متدرج (--i).
+  - التحميل: هياكل متلألئة بدل النص.
+  - كل الحركات تتوقف لمن فعّل «تقليل الحركة» في نظامه (وصولية).
+  ============================================================================
+*/
+@keyframes sr-fade-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sr-scale-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sr-slide-from-end {
+  from { opacity: 0.4; transform: translateX(-100%); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sr-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@keyframes sr-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@keyframes sr-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sr-danger) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+
+@keyframes sr-typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+@keyframes sr-float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(24px, -18px) scale(1.06); }
+}
+
+@keyframes sr-draw {
+  from { stroke-dashoffset: var(--len, 1000); }
+  to { stroke-dashoffset: 0; }
+}
+
+.animate-in {
+  animation: sr-fade-in 120ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+}
+
+/* عناصر متتالية: style={{ "--i": index }} */
+.stagger {
+  animation: sr-fade-in 200ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 25ms);
+}
+
+.animate-scale-in {
+  animation: sr-scale-in 200ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+}
+
+.animate-slide-from-end {
+  animation: sr-slide-from-end 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-pop {
+  animation: sr-pop 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-ring {
+  animation: sr-ring 1.6s ease-out infinite;
+}
+
+.animate-float {
+  animation: sr-float 14s ease-in-out infinite;
+}
+
+.animate-draw {
+  stroke-dasharray: var(--len, 1000);
+  animation: sr-draw 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.skeleton {
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--sr-surface-alt) 25%, var(--sr-surface-sunken) 50%, var(--sr-surface-alt) 75%);
+  background-size: 200% 100%;
+  animation: sr-shimmer 1.4s linear infinite;
+}
+
+.typing-dot {
+  animation: sr-typing 1.2s ease-in-out infinite;
+}
+
+@keyframes sr-shake {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(9deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+
+.bell-shake {
+  transform-origin: 50% 10%;
+  animation: sr-shake 0.8s ease-in-out both;
+}
+
+@keyframes sr-wave {
+  0%, 60%, 100% { transform: rotate(0); }
+  10%, 30% { transform: rotate(16deg); }
+  20%, 40% { transform: rotate(-8deg); }
+}
+
+/* اهتزاز أفقي قصير لرسائل الرفض (كلمة مرور خاطئة...) */
+@keyframes sr-x-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.shake {
+  animation: sr-x-shake 0.4s ease-in-out both;
+}
+
+@keyframes sr-shrink {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+
+.toast-timer {
+  animation: sr-shrink linear both;
+}
+
+/* ظهور محتوى التبويب عند التنقل إليه */
+.tab-enter {
+  animation: sr-fade-in 200ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+}
+
+/* نبض حلقة النقطة الخضراء «متصل» */
+@keyframes sr-live {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sr-success) 60%, transparent); }
+  100% { box-shadow: 0 0 0 7px transparent; }
+}
+
+.animate-live {
+  animation: sr-live 2s ease-out infinite;
+}
+
+/*
+  لوحة ملخص أعلى الشاشة (كانت شريطاً داكناً متدرجاً): سطح فاتح بحدود رفيعة وظل خفيف كبقية البطاقات، والشريط الأزرق
+  على بدايتها يميزها. أصناف «الأبيض» داخلها تُعاد إلى لون النص فيبقى تدرج الشفافية (/60، /10...) يعمل كما هو.
+*/
+.hero-panel {
+  --color-white: var(--sr-fg);
+  background: var(--sr-surface) !important;
+  color: var(--sr-fg);
+  border: 1px solid var(--sr-line);
+  border-inline-start: 4px solid var(--sr-primary);
+  border-radius: 0.5rem !important;
+  box-shadow: var(--sr-shadow) !important;
+}
+
+/* زخارف الشريط الداكن القديم (هالات ضبابية وعلامات مائية) لا مكان لها على السطح الفاتح */
+.hero-panel [class*="blur-"],
+.hero-panel > .absolute[aria-hidden],
+.hero-panel > svg.absolute {
+  display: none;
+}
+
+/* بطاقات تفاعلية: تبرز حدودها وترتفع 1px عند المرور */
+.lift {
+  transition: transform 120ms cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.lift:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--sr-shadow-md);
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ============================================================================
+   الخرائط (Leaflet): الخط العربي، ومرشح الوضع الداكن على البلاطات فقط (النقاط تبقى بألوانها)
+   ============================================================================ */
+.geo-map .leaflet-tile-pane {
+  filter: var(--sr-map-filter);
+}
+
+.geo-map .leaflet-container,
+.geo-map.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--sr-surface-alt);
+}
+
+.geo-map .leaflet-tooltip {
+  font-family: var(--font-sans);
+  border-radius: 8px;
+  border: 0;
+  box-shadow: var(--sr-shadow-lg);
+  direction: rtl;
+  text-align: right;
+}
+
+/* دبوس مرقّم لخط السير: رقم الزيارة داخل دائرة بلون غرضها */
+.map-pin {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 3px solid #fff;
+  color: #fff;
+  font: 700 12px/1 var(--font-sans);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  transition: transform 150ms ease;
+}
+
+.map-pin.is-selected {
+  transform: scale(1.25);
+}
+
+/* صورة المندوب الرمزية على خريطة الفريق: حلقة بلون حالته، ونبضة إن كان نشطاً الآن */
+.map-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: #fff;
+  color: #12365c;
+  font: 800 13px/1 var(--font-sans);
+  border: 4px solid var(--ring);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  transition: transform 200ms ease;
+}
+
+.map-avatar.is-selected {
+  transform: scale(1.2);
+}
+
+.map-avatar.is-live::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
+  border: 2px solid var(--ring);
+  animation: sr-map-pulse 1.8s ease-out infinite;
+}
+
+@keyframes sr-map-pulse {
+  from { opacity: 0.8; transform: scale(0.85); }
+  to { opacity: 0; transform: scale(1.5); }
+}
+
+/* ===== الطباعة (فواتير، سندات، كشوف حساب): يُطبع المستند المحدد وحده على A4 بألوان فاتحة دائماً ===== */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .printing-target,
+  .printing-target * {
+    visibility: visible !important;
+  }
+
+  .printing-target {
+    --sr-surface: #fff;
+    --sr-surface-alt: #f4f6f8;
+    --sr-line: #d5dbe2;
+    --sr-fg: #111;
+    --sr-muted: #444;
+    --sr-faint: #666;
+    position: absolute;
+    inset: 0 0 auto 0;
+    margin: 0 !important;
+    color: #111;
+    background: #fff;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* شريط بلا مؤشر تمرير ظاهر (شريط الوحدات) مع بقاء التمرير باللمس والعجلة */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

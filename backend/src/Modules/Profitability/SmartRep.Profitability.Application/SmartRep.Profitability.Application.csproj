@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\SmartRep.Profitability.Domain\SmartRep.Profitability.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.Application.Abstractions\SmartRep.Application.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+</Project>

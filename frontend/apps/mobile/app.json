@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "SmartRep المندوب",
+    "slug": "smartrep-mobile",
+    "scheme": "smartrep",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "extra": {
+      "supportsRTL": true
+    },
+    "ios": {
+      "bundleIdentifier": "com.smartrep.mobile",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "يستخدم التطبيق موقعك للتحقق من زيارات العملاء أثناء الرحلة.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "يتتبع التطبيق موقعك أثناء الرحلة المفتوحة فقط لاحتساب المسافات ومتابعة خط السير."
+      }
+    },
+    "android": {
+      "package": "com.smartrep.mobile",
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION"]
+    },
+    "plugins": ["expo-router", "expo-secure-store"]
+  }
+}

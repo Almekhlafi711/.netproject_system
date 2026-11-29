@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- نطاق قناة الموزعين والوكلاء: طلبياتهم وتحصيلاتهم ومرتجعاتهم وشحناتهم وحملاتهم الترويجية (FR-15). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

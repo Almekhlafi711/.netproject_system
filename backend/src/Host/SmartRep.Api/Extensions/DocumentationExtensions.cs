@@ -1,0 +1,55 @@
+using Asp.Versioning;
+using Microsoft.OpenApi;
+
+namespace SmartRep.Api.Extensions;
+
+/// <summary>توثيق الـ API (OpenAPI) وإصداراته.</summary>
+internal static class DocumentationExtensions
+{
+    public static IServiceCollection AddApiDocumentation(this IServiceCollection services)
+    {
+        // إصدارات الـ API عبر الرابط (/api/v1/...). عند تغيير غير متوافق نضيف v2 بجانب v1
+        // فلا تتعطل التطبيقات القديمة على هواتف المناديب التي لم تُحدَّث بعد
+        services.AddApiVersioning(options =>
+            {
+                options.DefaultApiVersion = new ApiVersion(1, 0);
+                options.ReportApiVersions = true;
+                options.ApiVersionReader = new UrlSegmentApiVersionReader();
+            })
+            .AddApiExplorer(options =>
+            {
+                options.GroupNameFormat = "'v'V";
+                options.SubstituteApiVersionInUrl = true;
+            })
+
+            // مستند OpenAPI مستقل لكل إصدار (v1، v2...) يُولَّد تلقائياً من مكتبة الإصدارات
+            .AddOpenApi(options => options.Document.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info = new OpenApiInfo
+                {
+                    Title = "SmartRep API",
+                    Version = document.Info?.Version ?? "v1",
+                    Description = "المنصة الذكية لإدارة وتتبع المناديب وتحليل الربحية. " +
+                                  "كل الأخطاء تُعاد بصيغة ProblemDetails (RFC 9457) مع رمز الخطأ والسبب بالعربية.",
+                };
+
+                // تعريف المصادقة بالـ Bearer token ليظهر زر «Authorize» في صفحة التوثيق
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    Description = "توكن الوصول من POST /api/v1/auth/login",
+                };
+                document.Security =
+                [
+                    new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] },
+                ];
+                return Task.CompletedTask;
+            }));
+
+        return services;
+    }
+}

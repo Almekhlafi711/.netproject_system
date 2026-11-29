@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    طبقة التطبيق: حالات الاستخدام (أوامر واستعلامات) لوحدة الهيكل التنظيمي.
+    تعتمد على EF Core (بدون مزود SQL Server) لتكتب استعلامات LINQ مباشرة على DbSet،
+    وهو نهج عملي شائع يغني عن طبقة Repository إضافية لكل كيان.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\SmartRep.Organization.Domain\SmartRep.Organization.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.Application.Abstractions\SmartRep.Application.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+</Project>

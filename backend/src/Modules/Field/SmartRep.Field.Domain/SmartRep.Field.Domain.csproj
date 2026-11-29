@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- نطاق وحدة Field: الرحلة اليومية والزيارات وتتبع GPS والمصروفات والإغلاق اليومي والعهد (FR-14, FR-16..FR-22). يُبنى في الدورة S3/S6. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\SmartRep.SharedKernel\SmartRep.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>
