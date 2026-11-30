@@ -1,3 +1,6 @@
+using SmartRep.Application.Abstractions.Integration.Contracts;
+using SmartRep.SharedKernel.Integration;
+
 namespace SmartRep.Integration.Application.Sync;
 
 /// <summary>
@@ -25,5 +28,20 @@ public static class SyncFeedCatalog
         public const int Analytics = 800;
     }
 
-    public static IReadOnlyList<SyncFeedDefinition> All { get; } = [];
+    /// <summary>أسماء المسارات الثابتة (مفاتيح الحالة والسجل والمهام).</summary>
+    public static class Names
+    {
+        public const string Company = "accounting.company";
+        public const string Branches = "accounting.branches";
+    }
+
+    /// <summary>
+    /// الوحدة 1 (ADR-0007): ملف الشركة ثم الفروع من مجال المحاسبة في الـ ERP، يومياً (02:00 و02:10 UTC = 05:00 و05:10 بتوقيت
+    /// اليمن) وعند الطلب من لوحة التكامل.
+    /// </summary>
+    public static IReadOnlyList<SyncFeedDefinition> All { get; } =
+    [
+        new SyncFeedDefinition<CompanyRecord>(Names.Company, SourceSystems.Accounting, "company", Order.Organization, "0 2 * * *"),
+        new SyncFeedDefinition<BranchRecord>(Names.Branches, SourceSystems.Accounting, "branches", Order.Organization + 10, "10 2 * * *"),
+    ];
 }

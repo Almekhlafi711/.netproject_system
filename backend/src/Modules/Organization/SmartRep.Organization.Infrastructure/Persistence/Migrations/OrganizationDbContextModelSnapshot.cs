@@ -144,6 +144,10 @@ namespace SmartRep.Organization.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CostCenterCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -155,6 +159,11 @@ namespace SmartRep.Organization.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -182,13 +191,32 @@ namespace SmartRep.Organization.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<DateTime?>("SourceModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SourceSystem")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("SyncedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId", "Code")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("Branches", "org");
+                    b.HasIndex("CompanyId", "SourceSystem", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Branches_External")
+                        .HasFilter("[ExternalId] IS NOT NULL");
+
+                    b.ToTable("Branches", "org", t =>
+                        {
+                            t.HasCheckConstraint("CK_Branches_Code", "LEN([Code]) > 0 AND [Code] NOT LIKE N'%[^A-Za-z0-9-]%'");
+                        });
                 });
 
             modelBuilder.Entity("SmartRep.Organization.Domain.Companies.Company", b =>
@@ -213,6 +241,11 @@ namespace SmartRep.Organization.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -235,6 +268,17 @@ namespace SmartRep.Organization.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<DateTime?>("SourceModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SourceSystem")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("SyncedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -245,7 +289,15 @@ namespace SmartRep.Organization.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("Companies", "org");
+                    b.HasIndex("SourceSystem", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Companies_External")
+                        .HasFilter("[ExternalId] IS NOT NULL");
+
+                    b.ToTable("Companies", "org", t =>
+                        {
+                            t.HasCheckConstraint("CK_Companies_Code", "LEN([Code]) > 0");
+                        });
                 });
 
             modelBuilder.Entity("SmartRep.Organization.Domain.Teams.Team", b =>
@@ -316,7 +368,10 @@ namespace SmartRep.Organization.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("Teams", "org");
+                    b.ToTable("Teams", "org", t =>
+                        {
+                            t.HasCheckConstraint("CK_Teams_Code", "LEN([Code]) > 0");
+                        });
                 });
 
             modelBuilder.Entity("SmartRep.Organization.Domain.Territories.Territory", b =>
@@ -381,7 +436,10 @@ namespace SmartRep.Organization.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("Territories", "org");
+                    b.ToTable("Territories", "org", t =>
+                        {
+                            t.HasCheckConstraint("CK_Territories_Code", "LEN([Code]) > 0");
+                        });
                 });
 
             modelBuilder.Entity("SmartRep.Organization.Domain.Branches.Branch", b =>

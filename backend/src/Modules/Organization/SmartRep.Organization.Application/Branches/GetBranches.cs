@@ -37,7 +37,7 @@ internal sealed class GetBranchesHandler(IOrganizationDbContext db)
             .OrderBy(b => b.Code)
             .Skip(query.Page.Skip)
             .Take(query.Page.SafePageSize)
-            .Select(b => new BranchResponse(b.Id, b.Code, b.Name, b.City, b.Address, b.Phone, b.IsActive, b.CreatedAtUtc))
+            .Select(b => new BranchResponse(b.Id, b.Code, b.Name, b.City, b.Address, b.Phone, b.CostCenterCode, b.IsActive, b.SourceSystem, b.SyncedAtUtc, b.CreatedAtUtc))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<BranchResponse>(items, query.Page.SafePage, query.Page.SafePageSize, total);
@@ -52,7 +52,7 @@ internal sealed class GetBranchByIdHandler(IOrganizationDbContext db) : IQueryHa
     {
         var branch = await db.Branches.AsNoTracking()
             .Where(b => b.Id == query.Id)
-            .Select(b => new BranchResponse(b.Id, b.Code, b.Name, b.City, b.Address, b.Phone, b.IsActive, b.CreatedAtUtc))
+            .Select(b => new BranchResponse(b.Id, b.Code, b.Name, b.City, b.Address, b.Phone, b.CostCenterCode, b.IsActive, b.SourceSystem, b.SyncedAtUtc, b.CreatedAtUtc))
             .FirstOrDefaultAsync(cancellationToken);
 
         return branch is null ? Domain.OrganizationErrors.BranchNotFound : branch;

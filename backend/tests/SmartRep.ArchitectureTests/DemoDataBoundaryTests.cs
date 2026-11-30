@@ -20,8 +20,6 @@ public sealed class DemoDataBoundaryTests
     /// </summary>
     private static readonly HashSet<string> RemainingModuleDemoSeeders =
     [
-        "SmartRep.Organization.Infrastructure.OrganizationSeeder.SeedDemoStructureAsync",
-        "SmartRep.Organization.Infrastructure.OrganizationSeeder.AssignDemoSupervisorAsync",
         "SmartRep.Catalog.Infrastructure.CatalogSeeder.SeedDemoAsync",
         "SmartRep.Customers.Infrastructure.CustomersSeeder.SeedDemoAsync",
         "SmartRep.Planning.Infrastructure.PlanningSeeder.SeedDemoAsync",

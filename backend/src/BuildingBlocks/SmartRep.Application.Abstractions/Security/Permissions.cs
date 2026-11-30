@@ -13,6 +13,11 @@ public static class Permissions
     public static class Organization
     {
         public const string Read = "org.structure.read";
+
+        /// <summary>
+        /// إدارة المناطق البيعية والفرق ضمن فرع المستخدم (القرار D5 في الوحدة 1). تنظيم قوة البيع قرار تجاري لمدير المبيعات؛
+        /// الشركة والفروع نسخة من الـ ERP لا يديرها أحد في المنصة (ADR-0007).
+        /// </summary>
         public const string Manage = "org.structure.manage";
 
         /// <summary>توزيع المناديب على الفرق وتكليف المشرفين بقيادتها (قرار تجاري لمدير المبيعات، لا لمسؤول النظام).</summary>
@@ -141,7 +146,7 @@ public static class Permissions
     public static readonly IReadOnlyList<PermissionDefinition> All =
     [
         new(Organization.Read, "org", "عرض الهيكل التنظيمي"),
-        new(Organization.Manage, "org", "إدارة الفروع والمناطق والفرق"),
+        new(Organization.Manage, "org", "إدارة المناطق البيعية والفرق"),
         new(Organization.TeamsAssign, "org", "توزيع المناديب على الفرق وتكليف المشرفين"),
 
         new(Identity.UsersRead, "identity", "عرض المستخدمين"),
@@ -271,12 +276,12 @@ public static class Permissions
                 Identity.UsersRead, Identity.PermissionsGrant,
             ],
 
-            // BR-03: الأدوار الإدارية والتقنية بلا أي صلاحية تجارية
-            // الهيكل التنظيمي ليس بيانات تجارية، فيديره مسؤول النظام (يحتاجه لإسناد المستخدمين لفروعهم)
+            // BR-03: الأدوار الإدارية والتقنية بلا أي صلاحية تجارية.
+            // مسؤول النظام يعرض الهيكل فقط ليسند المستخدمين لفروعهم وفرقهم؛ إدارة المناطق والفرق لمدير المبيعات (D5)
             [Roles.SystemAdmin] =
             [
                 Identity.UsersRead, Identity.UsersManage, Identity.PermissionsGrant,
-                Governance.AuditRead, Governance.PoliciesManage, Organization.Read, Organization.Manage,
+                Governance.AuditRead, Governance.PoliciesManage, Organization.Read,
                 Notifications.Messages,
             ],
             [Roles.ItAdmin] =
@@ -317,7 +322,7 @@ public static class Permissions
     public static bool IsCommercial(string permission) =>
         !permission.StartsWith("identity.", StringComparison.Ordinal)
         && !permission.StartsWith("integration.", StringComparison.Ordinal)
-        && (!permission.StartsWith("org.", StringComparison.Ordinal) || permission is Organization.TeamsAssign)
+        && (!permission.StartsWith("org.", StringComparison.Ordinal) || permission is Organization.TeamsAssign or Organization.Manage)
         && permission is not Notifications.Messages
         && permission is not Governance.AuditRead and not Governance.PoliciesManage;
 }

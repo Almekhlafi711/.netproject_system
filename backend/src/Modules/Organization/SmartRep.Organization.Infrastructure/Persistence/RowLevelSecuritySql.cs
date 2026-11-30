@@ -37,6 +37,26 @@ internal static class RowLevelSecuritySql
             WITH (STATE = ON);
         """;
 
+    /// <summary>
+    /// G6 (الوحدة 1): السياسة نفسها بقيود كتابة كذلك (BLOCK AFTER INSERT/UPDATE)، فلا يُكتب في القاعدة صف خارج نطاق
+    /// المستخدم حتى لو أخطأ التطبيق. المزامنة والزرع بلا مستخدم فتمرّان كما في القراءة.
+    /// </summary>
+    public const string CreatePolicyWithBlock = """
+        CREATE SECURITY POLICY org.BranchScopePolicy
+            ADD FILTER PREDICATE org.fn_BranchScope(CompanyId, Id) ON org.Branches,
+            ADD BLOCK PREDICATE org.fn_BranchScope(CompanyId, Id) ON org.Branches AFTER INSERT,
+            ADD BLOCK PREDICATE org.fn_BranchScope(CompanyId, Id) ON org.Branches AFTER UPDATE,
+            ADD FILTER PREDICATE org.fn_BranchScope(CompanyId, BranchId) ON org.Territories,
+            ADD BLOCK PREDICATE org.fn_BranchScope(CompanyId, BranchId) ON org.Territories AFTER INSERT,
+            ADD BLOCK PREDICATE org.fn_BranchScope(CompanyId, BranchId) ON org.Territories AFTER UPDATE,
+            ADD FILTER PREDICATE org.fn_BranchScope(CompanyId, BranchId) ON org.Teams,
+            ADD BLOCK PREDICATE org.fn_BranchScope(CompanyId, BranchId) ON org.Teams AFTER INSERT,
+            ADD BLOCK PREDICATE org.fn_BranchScope(CompanyId, BranchId) ON org.Teams AFTER UPDATE
+            WITH (STATE = ON);
+        """;
+
+    public const string DropPolicy = "DROP SECURITY POLICY IF EXISTS org.BranchScopePolicy;";
+
     public const string Drop = """
         DROP SECURITY POLICY IF EXISTS org.BranchScopePolicy;
         DROP FUNCTION IF EXISTS org.fn_BranchScope;

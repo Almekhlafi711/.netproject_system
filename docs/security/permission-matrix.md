@@ -13,7 +13,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | **org** | | | | | | | | | |
 | `org.structure.read` | عرض الهيكل التنظيمي |  | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |
-| `org.structure.manage` | إدارة الفروع والمناطق والفرق |  |  | ✓ |  |  |  | ✓ |  |
+| `org.structure.manage` | إدارة المناطق البيعية والفرق |  |  | ✓ |  |  |  |  |  |
 | `org.teams.assign` | توزيع المناديب على الفرق وتكليف المشرفين |  |  | ✓ |  |  | ✓ |  |  |
 | **identity** | | | | | | | | | |
 | `identity.users.read` | عرض المستخدمين |  |  |  |  |  | ✓ | ✓ |  |
@@ -83,7 +83,7 @@
 | `integration.connectors.manage` | إدارة موصّلات التكامل |  |  |  |  |  |  |  | ✓ |
 | `integration.clients.manage` | إدارة عملاء الـ API الخارجيين |  |  |  |  |  |  |  | ✓ |
 | `integration.sync.read` | متابعة المزامنة مع أنظمة الشركة وطابور الإرسال |  |  |  |  |  |  |  | ✓ |
-| **المجموع** | | 17 | 23 | 35 | 15 | 9 | 24 | 8 | 5 |
+| **المجموع** | | 17 | 23 | 35 | 15 | 9 | 24 | 7 | 5 |
 
 ## 2. فصل المهام
 
@@ -112,7 +112,7 @@
 
 ## 4. نقاط الـ API المحمية بصلاحية
 
-217 نقطة من 236. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
+213 نقطة من 232. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
 
 ### `archive`
 
@@ -319,20 +319,16 @@
 | الطريقة | المسار | الصلاحية المطلوبة | الأدوار التي تملكها أساسياً |
 |---|---|---|---|
 | GET | `/api/v1/org/branches` | `org.structure.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام، مسؤول النظام |
-| POST | `/api/v1/org/branches` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
 | GET | `/api/v1/org/branches/{id:guid}` | `org.structure.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام، مسؤول النظام |
-| PUT | `/api/v1/org/branches/{id:guid}` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
-| POST | `/api/v1/org/branches/{id:guid}/deactivate` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
 | GET | `/api/v1/org/company` | `org.structure.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام، مسؤول النظام |
-| PUT | `/api/v1/org/company/{id:guid}` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
 | GET | `/api/v1/org/teams` | `org.structure.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام، مسؤول النظام |
-| POST | `/api/v1/org/teams` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
-| PUT | `/api/v1/org/teams/{id:guid}` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
-| POST | `/api/v1/org/teams/{id:guid}/deactivate` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
+| POST | `/api/v1/org/teams` | `org.structure.manage` | مدير المبيعات |
+| PUT | `/api/v1/org/teams/{id:guid}` | `org.structure.manage` | مدير المبيعات |
+| POST | `/api/v1/org/teams/{id:guid}/deactivate` | `org.structure.manage` | مدير المبيعات |
 | GET | `/api/v1/org/territories` | `org.structure.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام، مسؤول النظام |
-| POST | `/api/v1/org/territories` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
-| PUT | `/api/v1/org/territories/{id:guid}` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
-| POST | `/api/v1/org/territories/{id:guid}/deactivate` | `org.structure.manage` | مدير المبيعات، مسؤول النظام |
+| POST | `/api/v1/org/territories` | `org.structure.manage` | مدير المبيعات |
+| PUT | `/api/v1/org/territories/{id:guid}` | `org.structure.manage` | مدير المبيعات |
+| POST | `/api/v1/org/territories/{id:guid}/deactivate` | `org.structure.manage` | مدير المبيعات |
 
 ### `planning`
 

@@ -18,6 +18,11 @@ internal sealed class UserDirectory(SmartRepIdentityDbContext db, EffectivePermi
     public Task<IReadOnlyList<DirectoryUser>> GetUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
         LoadAsync(db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)), cancellationToken);
 
+    public async Task<IReadOnlyList<DirectoryUser>> GetTeamMembersAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken) =>
+        teamIds.Count == 0
+            ? []
+            : await LoadAsync(db.Users.AsNoTracking().Where(u => u.IsActive && u.TeamId != null && teamIds.Contains(u.TeamId.Value)), cancellationToken);
+
     /// <summary>استعلامان مهما كثر المستخدمون: المستخدمون بصلاحيات أدوارهم، ثم صلاحياتهم الإضافية السارية معاً.</summary>
     private async Task<IReadOnlyList<DirectoryUser>> LoadAsync(IQueryable<Domain.Users.AppUser> users, CancellationToken cancellationToken)
     {

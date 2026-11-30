@@ -4,7 +4,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using SmartRep.DemoData;
+using SmartRep.Integration.Infrastructure.CompanySystems;
+using SmartRep.SharedKernel.Integration;
 
 namespace SmartRep.IntegrationTests.Infrastructure;
 
@@ -25,6 +28,9 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
     /// <summary>سلسلة اتصال قاعدة الاختبار، لاختبارات تفحص بنية القاعدة نفسها (الأوصاف والقيود).</summary>
     public static string DatabaseConnectionString => ConnectionString;
 
+    /// <summary>محاكي نظام الـ ERP الذي يتصل به الخادم في الاختبارات (مجال المحاسبة: الشركة والفروع).</summary>
+    public CompanySimulatorFactory Simulator { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // بيئة التطوير لتفعيل زرع المستخدمين التجريبيين
@@ -37,19 +43,28 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
 
         // بيانات العرض ليست من مسار تشغيل الخادم (المرحلة 0.5): تُزرع بزارع أداة SmartRep.DemoData نفسه، فتبدأ الاختبارات
         // من الشركة التجريبية الكاملة كما يبنيها المطور محلياً
-        builder.ConfigureTestServices(services => services.AddDemoData());
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddDemoData();
+            services.AddHttpClient(HttpCompanySystemsClient.ClientName(SourceSystems.Accounting))
+                .ConfigurePrimaryHttpMessageHandler(() => Simulator.Server.CreateHandler());
+        });
         builder.UseSetting("Demo:SimulateField", "false");
         builder.UseSetting("RateLimiting:AuthPermitLimit", "1000");
 
         // ERP غير متاح في الاختبارات (منفذ مغلق): الدفع يفشل دائماً فتبقى الدفعات معلّقة، ويُختبر السحب بالمفتاح بثبات
         builder.UseSetting("Erp:BaseUrl", "http://127.0.0.1:9/");
 
-        // أنظمة الشركة غير مضبوطة في الخادم المشترك: لا مزامنة ولا إرسال حقيقي يتسابق مع الاختبارات. اختبارات التكامل
-        // مع أنظمة الشركة تبني خادماً مستقلاً بمحوّل وهمي (CompanySystemsTests)
-        foreach (var system in new[] { "hr", "accounting", "inventory", "crm", "sales" })
+        // مجال المحاسبة في الـ ERP هو المحاكي الحقيقي داخل العملية (ADR-0007): الشركة والفروع تصل بالمزامنة كما في الإنتاج.
+        // بقية المجالات غير مضبوطة بعد (تُضبط مع وحداتها)، فلا إرسال حقيقي يتسابق مع الاختبارات. ومحرك المزامنة نفسه
+        // يُختبر بمحوّل وهمي في خادم مستقل (CompanySystemsTests)
+        foreach (var system in new[] { SourceSystems.Hr, SourceSystems.Inventory, SourceSystems.Crm, SourceSystems.Sales })
         {
             builder.UseSetting($"CompanySystems:{system}:BaseUrl", string.Empty);
         }
+
+        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:BaseUrl", CompanySimulatorFactory.BaseUrl(SourceSystems.Accounting));
+        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:ApiKey", CompanySimulatorFactory.ApiKey);
 
         // سجلات أهدأ أثناء الاختبار: نخفي نصوص SQL ونُبقي التحذيرات والأخطاء
         builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
@@ -78,7 +93,11 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         _ = Server;
     }
 
-    public new async ValueTask DisposeAsync() => await base.DisposeAsync();
+    public new async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await Simulator.DisposeAsync();
+    }
 
     /// <summary>عميل HTTP مسجّل دخوله كمستخدم معيّن (يستخدم مسار الهاتف ليستلم توكن التجديد في الجسم).</summary>
     public async Task<HttpClient> CreateClientForAsync(string userName)

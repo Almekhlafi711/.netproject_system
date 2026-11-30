@@ -11,5 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Host\SmartRep.Api\SmartRep.Api.csproj" />
     <ProjectReference Include="..\..\src\Tools\SmartRep.DemoData\SmartRep.DemoData.csproj" />
+    <!-- المحاكي تطبيق ويب مستقل له Program عام كالخادم؛ الاسم المستعار يمنع التباسهما -->
+    <ProjectReference Include="..\..\src\Tools\SmartRep.CompanySimulator\SmartRep.CompanySimulator.csproj" Aliases="simulator" />
   </ItemGroup>
 </Project>

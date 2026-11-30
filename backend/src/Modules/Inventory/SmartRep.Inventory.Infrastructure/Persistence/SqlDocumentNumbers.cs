@@ -13,8 +13,7 @@ internal sealed class SqlDocumentNumbers(InventoryDbContext db, IOrganizationDir
 {
     public async Task<string> NextAsync(string documentType, Guid branchId, CancellationToken cancellationToken)
     {
-        var branch = await organization.GetBranchAsync(branchId, cancellationToken);
-        var code = branch?.Code ?? "BR";
+        var code = await organization.GetBranchCodeAsync(branchId, cancellationToken);
         var year = time.GetUtcNow().UtcDateTime.AddHours(3).Year;
 
         var next = await db.Database.SqlQuery<long>($"""

@@ -30,8 +30,8 @@ public sealed class SeedOptions
     public string? AdminPassword { get; init; }
 }
 
-/// <summary>الشركة والفرع الرئيسي كما أنشأهما زرع النظام.</summary>
-public sealed record SystemSeedResult(Guid CompanyId, Guid HqBranchId);
+/// <summary>شركة التثبيت كما أنشأها زرع النظام (فروعها من مزامنة الـ ERP، ADR-0007).</summary>
+public sealed record SystemSeedResult(Guid CompanyId);
 
 /// <summary>
 /// نقطة توسعة لبيانات العرض (المرحلة 0.5). الخادم لا يسجّل لها تنفيذاً أبداً، فمسار تشغيله يزرع بيانات النظام وحدها
@@ -95,7 +95,7 @@ public static partial class DatabaseInitializer
         await DocumentDatabaseAsync(services, logger, ct);
 
         await services.GetRequiredService<GovernanceSeeder>().SeedAsync(ct);
-        var (companyId, hqBranchId) = await services.GetRequiredService<OrganizationSeeder>()
+        var companyId = await services.GetRequiredService<OrganizationSeeder>()
             .SeedAsync(options.CompanyCode, options.CompanyName, ct);
 
         var identity = services.GetRequiredService<IdentitySeeder>();
@@ -106,7 +106,7 @@ public static partial class DatabaseInitializer
             LogMissingAdminPassword(logger);
         }
         else if (await identity.EnsureUserAsync(
-                     new SeedUser(options.AdminUserName, "مسؤول النظام", Roles.SystemAdmin, ScopeLevel.None, hqBranchId, null),
+                     new SeedUser(options.AdminUserName, "مسؤول النظام", Roles.SystemAdmin, ScopeLevel.None, null, null),
                      companyId,
                      options.AdminPassword,
                      mustChangePassword: !app.Environment.IsDevelopment()))
@@ -120,7 +120,7 @@ public static partial class DatabaseInitializer
         var demo = demoSeeder is not null;
         if (demoSeeder is not null)
         {
-            await demoSeeder.SeedAsync(services, new SystemSeedResult(companyId, hqBranchId), ct);
+            await demoSeeder.SeedAsync(services, new SystemSeedResult(companyId), ct);
             LogDemoSeeded(logger, demoSeeder.GetType().FullName ?? demoSeeder.GetType().Name);
         }
 

@@ -20,7 +20,8 @@
 
 ```powershell
 cd backend
-dotnet run --project src/Tools/SmartRep.DemoData
+dotnet run --project src/Tools/SmartRep.CompanySimulator   # أولاً: نظام الـ ERP المحاكي (تبقى نافذته مفتوحة)
+dotnet run --project src/Tools/SmartRep.DemoData           # ثم الأداة: تسحب الشركة والفروع منه بالمزامنة
 ```
 
 - **ما تفعله:** تهيئة الخادم نفسها (الـ Migrations وزرع النظام)، ثم الشركة التجريبية كاملة، ثم معاملات التكلفة مع
@@ -41,8 +42,8 @@ dotnet run --project src/Tools/SmartRep.DemoData
 
 | الجزء | مكانه الآن | يُنقل في |
 |---|---|---|
-| الهيكل التجريبي وتكليف المشرفين | `OrganizationSeeder.SeedDemoStructureAsync`، `AssignDemoSupervisorAsync` | الوحدة 1: الفروع من المحاكي، والمناطق والفرق للأداة |
-| حسابات العرض لكل دور | الأداة (عبر `IdentitySeeder.EnsureUserAsync`) | الوحدة 2: الموظفون من محاكي HR، والحسابات تُربط بهم |
+| ~~الهيكل التجريبي وتكليف المشرفين~~ | **نُقل في الوحدة 1:** الشركة والفروع من مجال المحاسبة في المحاكي بالمزامنة، والمناطق والفرق (في فرعين: صنعاء وعدن) في الأداة (`DemoOrganization`) | ✅ |
+| حسابات العرض لكل دور | الأداة (عبر `IdentitySeeder.EnsureUserAsync`) | الوحدة 2: المناديب من مجال المبيعات في المحاكي (رمز المندوب)، وحساباتهم تُربط بهم ([ADR-0007](../adr/0007-erp-core-master-data.md)) |
 | الأصناف وقوائم الأسعار | `CatalogSeeder.SeedDemoAsync` | الوحدة 4: من المحاكي |
 | العملاء والإسناد | `CustomersSeeder.SeedDemoAsync` | الوحدة 5: العملاء من المحاكي، والإسناد للأداة |
 | خطط السير والأهداف | `PlanningSeeder.SeedDemoAsync` | الوحدة 6: الأداة |

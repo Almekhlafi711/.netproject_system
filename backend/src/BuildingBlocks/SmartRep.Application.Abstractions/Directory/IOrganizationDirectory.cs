@@ -1,7 +1,10 @@
 namespace SmartRep.Application.Abstractions.Directory;
 
-/// <summary>فرع كما تحتاجه الوحدات الأخرى (للتحقق والعرض فقط).</summary>
-public sealed record DirectoryBranch(Guid Id, Guid CompanyId, string Code, string Name);
+/// <summary>
+/// فرع كما تحتاجه الوحدات الأخرى (للتحقق والعرض فقط). <see cref="IsActive"/> false = أوقفه الـ ERP: لا عمليات جديدة فيه،
+/// ويبقى ظاهراً لعرض مستنداته السابقة واستكمال ما فُتح قبل إيقافه (ADR-0007، القرار D4).
+/// </summary>
+public sealed record DirectoryBranch(Guid Id, Guid CompanyId, string Code, string Name, bool IsActive);
 
 /// <summary>منطقة بيعية كما تحتاجها الوحدات الأخرى.</summary>
 public sealed record DirectoryTerritory(Guid Id, Guid BranchId, string Code, string Name);
@@ -17,7 +20,14 @@ public sealed record DirectoryTeam(Guid Id, Guid CompanyId, Guid BranchId, strin
 /// </summary>
 public interface IOrganizationDirectory
 {
+    /// <summary>الفرع ضمن نطاق المستخدم، نشطاً كان أو موقوفاً (تتحقق الوحدة من <see cref="DirectoryBranch.IsActive"/> قبل أي عملية جديدة).</summary>
     Task<DirectoryBranch?> GetBranchAsync(Guid branchId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// رمز الفرع للترقيم الرسمي للمستندات: موقوفاً كان أو نشطاً، ودون مرشح النطاق (الرمز ليس بيانات تُخفى، والترقيم قد
+    /// يجري في الخلفية). يرمي استثناءً إن لم يوجد الفرع، فلا يصدر مستند برقم بلا فرع.
+    /// </summary>
+    Task<string> GetBranchCodeAsync(Guid branchId, CancellationToken cancellationToken);
 
     Task<DirectoryTerritory?> GetTerritoryAsync(Guid territoryId, CancellationToken cancellationToken);
 

@@ -40,4 +40,7 @@ public interface IUserDirectory
     Task<IReadOnlyList<DirectoryUser>> GetCompanyUsersAsync(Guid companyId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<DirectoryUser>> GetUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    /// <summary>الأعضاء النشطون في فرق محددة (لقوائم الفرق: المشرف وعدد المناديب)، دون تحميل كل مستخدمي الشركة.</summary>
+    Task<IReadOnlyList<DirectoryUser>> GetTeamMembersAsync(IReadOnlyCollection<Guid> teamIds, CancellationToken cancellationToken);
 }

@@ -1,3 +1,6 @@
+using SmartRep.Application.Abstractions.Integration;
+using SmartRep.Application.Abstractions.Integration.Contracts;
+using SmartRep.Organization.Application.Sync;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +33,10 @@ public sealed class OrganizationModule : IModule
 
         // عقد للوحدات الأخرى (العملاء...) بدل قراءة جداول org مباشرة
         services.AddScoped<IOrganizationDirectory, OrganizationDirectory>();
+
+        // تطبيق المزامنة الواردة من مجال المحاسبة في الـ ERP (ADR-0007): ملف الشركة والفروع
+        services.AddScoped<IReplicaApplier<CompanyRecord>, CompanyReplica>();
+        services.AddScoped<IReplicaApplier<BranchRecord>, BranchReplica>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app) => OrganizationEndpoints.Map(app);

@@ -41,7 +41,7 @@ internal sealed class SalesUnitOfWork(SalesDbContext db, IOrganizationDirectory 
     {
         if (!_branchCodes.TryGetValue(branchId, out var code))
         {
-            code = (await organization.GetBranchAsync(branchId, cancellationToken))?.Code ?? "BR";
+            code = await organization.GetBranchCodeAsync(branchId, cancellationToken);
             _branchCodes[branchId] = code;
         }
 

@@ -12,7 +12,7 @@ namespace SmartRep.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public sealed class DistributionTests(SmartRepApiFactory factory)
 {
-    private sealed record Territory(Guid Id, string Code);
+    private sealed record Territory(Guid Id, string Code, bool IsActive);
 
     private sealed record Territories(List<Territory> Items);
 
@@ -57,7 +57,7 @@ public sealed class DistributionTests(SmartRepApiFactory factory)
             branchId = (Guid?)null,
             partner = new
             {
-                name, kind, territoryId = territories.First().Id, contactPerson = "اختبار", phone = "770000000", city = "صنعاء", address = (string?)null,
+                name, kind, territoryId = territories.First(t => t.IsActive).Id, contactPerson = "اختبار", phone = "770000000", city = "صنعاء", address = (string?)null,
                 tradeDiscountPercent = discount, paymentTermDays = 30, creditLimit, contractStart = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-1),
                 contractEnd = (DateOnly?)null, notes = (string?)null, tiers = new[] { new { minQuantity = 1, bonusPercent = 1 } },
             },

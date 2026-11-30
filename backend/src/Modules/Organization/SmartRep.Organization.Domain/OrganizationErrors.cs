@@ -23,9 +23,28 @@ public static class OrganizationErrors
     public static Error DuplicateCode(string entityName, string code) =>
         Error.Conflict("Org.DuplicateCode", $"الرمز «{code}» مستخدم مسبقاً لـ{entityName} آخر.");
 
-    public static readonly Error BranchHasActiveChildren = Error.BusinessRule(
-        "Org.BranchHasActiveChildren",
-        "لا يمكن إيقاف الفرع لأنه يحتوي مناطق أو فرقاً نشطة. أوقفها أو انقلها أولاً.");
+    // ---------- المزامنة من الـ ERP (ADR-0007): أسباب رفض سجل وارد، تظهر للمسؤول في سجل أخطاء المزامنة ----------
+    public static Error CompanyCodeMismatch(string erpCode, string installedCode) => Error.BusinessRule(
+        "Org.CompanyCodeMismatch",
+        $"رمز الشركة في الـ ERP «{erpCode}» لا يطابق رمز التثبيت «{installedCode}» (Seed:CompanyCode)؛ لا تُربط المنصة بشركة أخرى.");
+
+    public static readonly Error CompanyLinkedElsewhere = Error.BusinessRule(
+        "Org.CompanyLinkedElsewhere", "الشركة مربوطة بسجل آخر في الـ ERP؛ لا تُستبدل بسجل مختلف.");
+
+    public static Error InvalidBranchCode(string code) => Error.Validation(
+        "Org.InvalidBranchCode", $"رمز الفرع «{code}» لا يصلح للترقيم الرسمي: حروف لاتينية وأرقام وشرطة فقط، حتى {CodeFormat.MaxLength} حرفاً.");
+
+    public static readonly Error InvalidBranchName = Error.Validation(
+        "Org.InvalidBranchName", "اسم الفرع مطلوب، حتى 150 حرفاً.");
+
+    public static readonly Error InvalidCostCenter = Error.Validation(
+        "Org.InvalidCostCenter", "رمز مركز التكلفة لا يتجاوز 30 حرفاً.");
+
+    public static Error BranchLinkedElsewhere(string code) => Error.BusinessRule(
+        "Org.BranchLinkedElsewhere", $"الفرع «{code}» مربوط بسجل آخر في الـ ERP؛ لا يُستبدل بسجل مختلف.");
+
+    public static Error BranchCodeTaken(string code) => Error.BusinessRule(
+        "Org.BranchCodeTaken", $"الرمز «{code}» لفرع آخر مربوط بسجل مختلف في الـ ERP؛ رمز الفرع يجب أن يكون فريداً.");
 
     public static readonly Error TerritoryNotInBranch = Error.BusinessRule(
         "Org.TerritoryNotInBranch",

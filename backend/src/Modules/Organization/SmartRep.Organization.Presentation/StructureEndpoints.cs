@@ -15,13 +15,13 @@ namespace SmartRep.Organization.Presentation;
 
 public sealed record StructureListRequest(int Page = 1, int PageSize = PageRequest.DefaultPageSize, string? Search = null, Guid? BranchId = null);
 
-public sealed record UpdateCompanyRequest(string Name, string? TaxNumber);
-
 public sealed record UpdateTeamRequest(string Name, Guid? TerritoryId);
 
 public sealed record UpdateTerritoryRequest(string Name, string? Description);
 
-/// <summary>نقاط API الشركة والمناطق البيعية والفرق.</summary>
+/// <summary>
+/// نقاط API الشركة (قراءة فقط: نسخة من الـ ERP) والمناطق البيعية والفرق (ملك المنصة: يديرها مدير المبيعات في فرعه، القرار D5).
+/// </summary>
 internal static class StructureEndpoints
 {
     public static void Map(IEndpointRouteBuilder org)
@@ -33,13 +33,7 @@ internal static class StructureEndpoints
                 (await handler.Handle(new GetMyCompanyQuery(), ct)).ToOk())
             .RequirePermission(Permissions.Organization.Read)
             .WithName("GetMyCompany")
-            .WithSummary("بيانات شركة المستخدم الحالي");
-
-        company.MapPut("{id:guid}", async (Guid id, UpdateCompanyRequest request, ICommandHandler<UpdateCompanyCommand> handler, CancellationToken ct) =>
-                (await handler.Handle(new UpdateCompanyCommand(id, request.Name, request.TaxNumber), ct)).ToNoContent())
-            .RequirePermission(Permissions.Organization.Manage)
-            .WithName("UpdateCompany")
-            .WithSummary("تعديل اسم الشركة ورقمها الضريبي");
+            .WithSummary("ملف شركة المستخدم الحالي (نسخة قراءة من الـ ERP)");
 
         // ---------- المناطق البيعية ----------
         var territories = org.MapGroup("territories").WithTags("Organization - Territories");

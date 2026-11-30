@@ -23,7 +23,7 @@ public static class DemoDataServiceCollectionExtensions
 }
 
 /// <summary>
-/// شركة التوزيع التجريبية كاملة (نُقلت كما هي من مسار تشغيل الخادم في المرحلة 0.5): الهيكل والمستخدمون لكل دور،
+/// شركة التوزيع التجريبية كاملة (نُقلت من مسار تشغيل الخادم في المرحلة 0.5): الشركة والفروع من المحاكي بالمزامنة، والهيكل والمستخدمون لكل دور،
 /// والأصناف والعملاء والخطط والمخزون، وتاريخ المبيعات والأهداف وقناة الشركاء. كل خطوة آمنة للتكرار.
 /// ينتقل كل جزء منها عند المرور بوحدته: البيانات الأساسية إلى المحاكي عبر المزامنة، والتاريخ يبقى هنا.
 /// </summary>
@@ -41,7 +41,7 @@ public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopme
         }
 
         var identity = services.GetRequiredService<IdentitySeeder>();
-        await SeedDemoAsync(services, identity, system.CompanyId, system.HqBranchId, password, cancellationToken);
+        await SeedDemoAsync(services, identity, system.CompanyId, password, cancellationToken);
     }
 
     /// <summary>
@@ -49,10 +49,10 @@ public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopme
     /// كل خطوة آمنة للتكرار (لا تُضاعف البيانات عند إعادة التشغيل).
     /// </summary>
     private static async Task SeedDemoAsync(
-        IServiceProvider services, IdentitySeeder identity, Guid companyId, Guid hqBranchId, string password, CancellationToken ct)
+        IServiceProvider services, IdentitySeeder identity, Guid companyId, string password, CancellationToken ct)
     {
-        var organization = services.GetRequiredService<OrganizationSeeder>();
-        var structure = await organization.SeedDemoStructureAsync(companyId, hqBranchId, ct);
+        var structure = await DemoOrganization.SeedAsync(services, companyId, ct);
+        var hqBranchId = structure.HqBranchId;
         var teamA = structure.Teams["TM-A"];
         var teamB = structure.Teams["TM-B"];
 
@@ -81,8 +81,8 @@ public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopme
             ids[demo.UserName] = await identity.FindUserIdAsync(demo.UserName) ?? Guid.Empty;
         }
 
-        await organization.AssignDemoSupervisorAsync(teamA, ids["sup1"], ct);
-        await organization.AssignDemoSupervisorAsync(teamB, ids["sup2"], ct);
+        await DemoOrganization.AssignSupervisorAsync(services, teamA, ids["sup1"], ct);
+        await DemoOrganization.AssignSupervisorAsync(services, teamB, ids["sup2"], ct);
 
         var priceLists = await services.GetRequiredService<CatalogSeeder>().SeedDemoAsync(companyId, ct);
 

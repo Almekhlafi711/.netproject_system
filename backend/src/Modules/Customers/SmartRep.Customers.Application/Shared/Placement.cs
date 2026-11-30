@@ -22,7 +22,7 @@ public sealed class Placement(IOrganizationDirectory organization, ICurrentUser 
         }
 
         var branch = await organization.GetBranchAsync(id.Value, cancellationToken);
-        if (branch is null || branch.CompanyId != currentUser.Scope.CompanyId)
+        if (branch is null || branch.CompanyId != currentUser.Scope.CompanyId || !branch.IsActive)
         {
             return CustomersErrors.BranchNotFound;
         }

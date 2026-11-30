@@ -10,7 +10,7 @@ internal sealed class SqlFieldNumbers(FieldDbContext db, IOrganizationDirectory 
 {
     public async Task<string> NextAsync(string documentType, Guid branchId, CancellationToken cancellationToken)
     {
-        var code = (await organization.GetBranchAsync(branchId, cancellationToken))?.Code ?? "BR";
+        var code = await organization.GetBranchCodeAsync(branchId, cancellationToken);
         var year = time.GetUtcNow().UtcDateTime.AddHours(3).Year;
         var next = await db.Database.SqlQuery<long>($"""
             MERGE gov.DocumentSequences WITH (HOLDLOCK, UPDLOCK) AS target

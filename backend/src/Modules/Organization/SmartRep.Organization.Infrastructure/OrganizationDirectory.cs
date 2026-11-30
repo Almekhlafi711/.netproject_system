@@ -13,9 +13,16 @@ internal sealed class OrganizationDirectory(OrganizationDbContext db) : IOrganiz
 {
     public Task<DirectoryBranch?> GetBranchAsync(Guid branchId, CancellationToken cancellationToken) =>
         db.Branches.AsNoTracking()
-            .Where(b => b.Id == branchId && b.IsActive)
-            .Select(b => new DirectoryBranch(b.Id, b.CompanyId, b.Code, b.Name))
+            .Where(b => b.Id == branchId)
+            .Select(b => new DirectoryBranch(b.Id, b.CompanyId, b.Code, b.Name, b.IsActive))
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<string> GetBranchCodeAsync(Guid branchId, CancellationToken cancellationToken) =>
+        await db.Branches.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(b => b.Id == branchId)
+            .Select(b => b.Code)
+            .FirstOrDefaultAsync(cancellationToken)
+        ?? throw new InvalidOperationException($"الفرع {branchId} غير موجود؛ لا يصدر مستند برقم بلا فرع.");
 
     public Task<DirectoryTerritory?> GetTerritoryAsync(Guid territoryId, CancellationToken cancellationToken) =>
         db.Territories.AsNoTracking()
@@ -30,7 +37,7 @@ internal sealed class OrganizationDirectory(OrganizationDbContext db) : IOrganiz
         await db.Branches.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
             .Where(b => b.CompanyId == companyId && b.IsActive)
             .OrderBy(b => b.Code)
-            .Select(b => new DirectoryBranch(b.Id, b.CompanyId, b.Code, b.Name))
+            .Select(b => new DirectoryBranch(b.Id, b.CompanyId, b.Code, b.Name, b.IsActive))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<DirectoryTeam>> GetCompanyTeamsAsync(Guid companyId, CancellationToken cancellationToken) =>

@@ -220,10 +220,12 @@ public sealed class CompanySystemsTests(SmartRepApiFactory factory)
         (await it.GetAsync("/api/v1/integration/sync/errors", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await it.GetAsync("/api/v1/integration/outbound", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        // الخادم المشترك بلا أنظمة مضبوطة: الفحص يذكر الأنظمة الخمسة كلها «غير مضبوطة» ولا يفشل
+        // الخادم المشترك: مجال المحاسبة هو المحاكي (متصل)، وبقية المجالات غير مضبوطة بعد؛ الفحص يذكر الخمسة كلها ولا يفشل
         var systems = (await it.GetFromJsonAsync<List<SystemHealth>>("/api/v1/integration/systems", ct))!;
         systems.Select(s => s.System).ShouldBe(SourceSystems.All, ignoreOrder: true);
-        systems.ShouldAllBe(s => !s.Configured);
+        var accounting = systems.Single(s => s.System == SourceSystems.Accounting);
+        (accounting.Configured, accounting.Reachable).ShouldBe((true, true));
+        systems.Where(s => s.System != SourceSystems.Accounting).ShouldAllBe(s => !s.Configured);
 
         (await it.PostAsJsonAsync("/api/v1/integration/sync/run", new { feed = "no.such.feed" }, ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await it.PostAsJsonAsync("/api/v1/integration/sync/run", new { feed = (string?)null }, ct)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
