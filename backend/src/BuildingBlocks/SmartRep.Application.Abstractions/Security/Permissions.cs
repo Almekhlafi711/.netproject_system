@@ -23,7 +23,12 @@ public static class Permissions
     {
         public const string UsersRead = "identity.users.read";
         public const string UsersManage = "identity.users.manage";
-        public const string RolesManage = "identity.roles.manage";
+
+        /// <summary>
+        /// منح موظف بعينه صلاحية إضافية فوق صلاحيات وظيفته (بسبب ومدة اختيارية) وسحبها (ADR-0006).
+        /// لمسؤول النظام والمدير العام فقط، ولا تُمنح هي نفسها إضافياً.
+        /// </summary>
+        public const string PermissionsGrant = "identity.permissions.grant";
     }
 
     public static class Catalog
@@ -141,7 +146,7 @@ public static class Permissions
 
         new(Identity.UsersRead, "identity", "عرض المستخدمين"),
         new(Identity.UsersManage, "identity", "إدارة المستخدمين ونطاق بياناتهم"),
-        new(Identity.RolesManage, "identity", "إدارة الأدوار والصلاحيات"),
+        new(Identity.PermissionsGrant, "identity", "منح الصلاحيات الإضافية للموظفين وسحبها"),
 
         new(Catalog.Read, "catalog", "عرض المنتجات والأسعار"),
         new(Catalog.Manage, "catalog", "إدارة المنتجات"),
@@ -209,8 +214,9 @@ public static class Permissions
     ];
 
     /// <summary>
-    /// الصلاحيات الافتراضية لكل دور، مستخرجة من «المهام والصلاحيات» في الجدول 1-1.
-    /// تُزرع عند أول تشغيل، ويستطيع مسؤول النظام تعديلها لاحقاً من الواجهة.
+    /// الصلاحيات الأساسية لكل دور وظيفي، مستخرجة من «المهام والصلاحيات» في الجدول 1-1 (ADR-0006).
+    /// ثابتة بالكود: الزرع يطابق جدول صلاحيات الأدوار معها تماماً في كل تشغيل (يضيف الناقص ويحذف الزائد)،
+    /// ولا تُعدَّل من الواجهة. ما يحتاجه موظف بعينه فوق وظيفته يُمنح له «صلاحية إضافية» بسبب ومدة.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> DefaultRolePermissions =
         new Dictionary<string, IReadOnlyList<string>>
@@ -260,13 +266,16 @@ public static class Permissions
                 Governance.ApprovalsDecide, Profitability.Read, Profitability.AlertsReceive,
                 Profitability.RecommendationsDecide, Organization.TeamsAssign, Distribution.Read,
                 Notifications.Messages, Notifications.Broadcast, Notifications.NotesRead, Archive.Read, Archive.Review, Archive.Override,
+
+                // المدير العام يمنح الصلاحيات الإضافية (ADR-0006)، فيحتاج رؤية الموظفين وصلاحياتهم
+                Identity.UsersRead, Identity.PermissionsGrant,
             ],
 
             // BR-03: الأدوار الإدارية والتقنية بلا أي صلاحية تجارية
             // الهيكل التنظيمي ليس بيانات تجارية، فيديره مسؤول النظام (يحتاجه لإسناد المستخدمين لفروعهم)
             [Roles.SystemAdmin] =
             [
-                Identity.UsersRead, Identity.UsersManage, Identity.RolesManage,
+                Identity.UsersRead, Identity.UsersManage, Identity.PermissionsGrant,
                 Governance.AuditRead, Governance.PoliciesManage, Organization.Read, Organization.Manage,
                 Notifications.Messages,
             ],
@@ -275,19 +284,6 @@ public static class Permissions
                 Integration.Manage, Integration.ClientsManage, Integration.SyncRead, Governance.PoliciesManage, Notifications.Messages,
             ],
         };
-
-    /// <summary>
-    /// منح لاحقة لصلاحيات «معروفة سابقاً» لأدوار قائمة (مثل ربط صلاحية كانت بلا أثر بقرار فعلي).
-    /// كل منح يُطبَّق مرة واحدة ويُسجَّل مفتاحه، فإن سحبه المسؤول بعدها لا يعود.
-    /// </summary>
-    public static readonly IReadOnlyList<(string Key, string Role, string Permission)> GrantRevisions =
-    [
-        ("2026-10:closing-approve:sales-manager", Roles.SalesManager, Field.ClosingApprove),
-        ("2026-10:closing-approve:finance-manager", Roles.FinanceManager, Field.ClosingApprove),
-        ("2026-10:closing-approve:general-manager", Roles.GeneralManager, Field.ClosingApprove),
-        ("2026-11:credit-note:sales-manager", Roles.SalesManager, Sales.CreditNoteIssue),
-        ("2026-11:sync-read:it-admin", Roles.ItAdmin, Integration.SyncRead),
-    ];
 
     /// <summary>
     /// أزواج صلاحيات متعارضة لا تُمنح لنفس المستخدم (FR-35: منع الجمع بين صلاحيات متعارضة).
@@ -299,6 +295,23 @@ public static class Permissions
         (Field.Execute, Field.ClosingApprove),
         (Sales.InvoiceCreate, Governance.ApprovalsDecide),
     ];
+
+    /// <summary>
+    /// صلاحيات التحكم في الوصول نفسه: لا تُمنح «صلاحية إضافية» لأحد، وتبقى لأدوارها الأساسية فقط (ADR-0006).
+    /// منح الصلاحيات، وإدارة المستخدمين (تعيين الأدوار والنطاق)، وإصدار مفاتيح عملاء الـ API؛ فمن مُنح إحداها
+    /// يستطيع أن يوسّع وصوله أو وصول غيره بلا حدود.
+    /// </summary>
+    public static readonly IReadOnlySet<string> NonGrantable = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Identity.PermissionsGrant,
+        Identity.UsersManage,
+        Integration.ClientsManage,
+    };
+
+    private static readonly HashSet<string> KnownCodes = All.Select(p => p.Code).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>هل الرمز صلاحية معرّفة في الفهرس الحالي.</summary>
+    public static bool IsKnown(string permission) => KnownCodes.Contains(permission);
 
     /// <summary>صلاحيات الوحدات التجارية التي يُمنع منحها للأدوار الإدارية (BR-03).</summary>
     public static bool IsCommercial(string permission) =>

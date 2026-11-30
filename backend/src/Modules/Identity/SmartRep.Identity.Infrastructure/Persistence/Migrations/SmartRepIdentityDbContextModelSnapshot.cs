@@ -152,6 +152,111 @@ namespace SmartRep.Identity.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartRep.Identity.Domain.Access.PermissionGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("GrantedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("GrantedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("GrantedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Permission")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("RevokeReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid?>("RevokedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RevokedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_PermissionGrants_Expiring")
+                        .HasFilter("[Status] = N'Active' AND [ExpiresAtUtc] IS NOT NULL");
+
+                    b.HasIndex("GrantedById");
+
+                    b.HasIndex("RevokedById");
+
+                    b.HasIndex("CompanyId", "GrantedAtUtc");
+
+                    b.HasIndex("UserId", "Permission")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PermissionGrants_Active")
+                        .HasFilter("[Status] = N'Active'");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId", "Permission"), new[] { "ExpiresAtUtc" });
+
+                    b.ToTable("PermissionGrants", "identity", t =>
+                        {
+                            t.HasCheckConstraint("CK_PermissionGrants_Ended", "([Status] = N'Active' AND [EndedAtUtc] IS NULL) OR ([Status] <> N'Active' AND [EndedAtUtc] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_PermissionGrants_Expiry", "[ExpiresAtUtc] IS NULL OR [ExpiresAtUtc] > [GrantedAtUtc]");
+
+                            t.HasCheckConstraint("CK_PermissionGrants_Reason", "LEN([Reason]) >= 5");
+
+                            t.HasCheckConstraint("CK_PermissionGrants_Revocation", "([Status] = N'Revoked' AND [RevokedById] IS NOT NULL AND [RevokedByName] IS NOT NULL AND [RevokeReason] IS NOT NULL) OR ([Status] <> N'Revoked' AND [RevokedById] IS NULL AND [RevokedByName] IS NULL AND [RevokeReason] IS NULL)");
+
+                            t.HasCheckConstraint("CK_PermissionGrants_Status", "[Status] IN (N'Active', N'Revoked', N'Expired')");
+                        });
+                });
+
             modelBuilder.Entity("SmartRep.Identity.Domain.Devices.UserDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -479,20 +584,6 @@ namespace SmartRep.Identity.Infrastructure.Persistence.Migrations
                     b.ToTable("UserRoles", "identity");
                 });
 
-            modelBuilder.Entity("SmartRep.Identity.Domain.Users.KnownPermission", b =>
-                {
-                    b.Property<string>("Code")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTime>("AddedAtUtc")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("Code");
-
-                    b.ToTable("KnownPermissions", "identity");
-                });
-
             modelBuilder.Entity("SmartRep.Identity.Domain.Users.TeamMembershipChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -606,6 +697,26 @@ namespace SmartRep.Identity.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartRep.Identity.Domain.Access.PermissionGrant", b =>
+                {
+                    b.HasOne("SmartRep.Identity.Domain.Users.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartRep.Identity.Domain.Users.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartRep.Identity.Domain.Users.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

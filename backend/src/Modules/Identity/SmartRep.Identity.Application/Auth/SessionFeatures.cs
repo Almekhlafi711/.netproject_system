@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Abstractions;
+using SmartRep.Identity.Application.Access;
 using SmartRep.Identity.Domain;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.SharedKernel.Results;
@@ -50,7 +51,7 @@ internal sealed class LogoutHandler(IIdentityDbContext db, ITokenService tokenSe
 
 public sealed record GetCurrentUserQuery : IQuery<UserProfile>;
 
-internal sealed class GetCurrentUserHandler(IIdentityDbContext db, ICurrentUser currentUser)
+internal sealed class GetCurrentUserHandler(IIdentityDbContext db, ICurrentUser currentUser, EffectivePermissions effectivePermissions)
     : IQueryHandler<GetCurrentUserQuery, UserProfile>
 {
     public async Task<Result<UserProfile>> Handle(GetCurrentUserQuery query, CancellationToken cancellationToken)
@@ -62,16 +63,9 @@ internal sealed class GetCurrentUserHandler(IIdentityDbContext db, ICurrentUser 
             return IdentityErrors.UserNotFound;
         }
 
-        var roles = await db.UserRoles.Where(ur => ur.UserId == userId).Select(ur => ur.Role.Name!).ToListAsync(cancellationToken);
-        var permissions = await db.UserRoles.Where(ur => ur.UserId == userId)
-            .SelectMany(ur => ur.Role.Claims)
-            .Where(c => c.ClaimType == SmartRepClaimTypes.Permission)
-            .Select(c => c.ClaimValue!)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
+        var access = await effectivePermissions.OfUserAsync(userId, cancellationToken);
         return new UserProfile(
-            user.Id, user.UserName!, user.FullName, roles, permissions, ((ScopeLevel)user.ScopeLevel).ToString(),
+            user.Id, user.UserName!, user.FullName, access.Roles, access.Permissions, ((ScopeLevel)user.ScopeLevel).ToString(),
             user.CompanyId, user.BranchId, user.TeamId, user.WarehouseId, user.MustChangePassword);
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.Identity.Infrastructure.Persistence;
@@ -12,45 +13,17 @@ public sealed record SeedUser(string UserName, string FullName, string Role, Sco
 
 /// <summary>
 /// الزرع الأولي للهوية:
-///  1) الأدوار الثمانية مع صلاحياتها الافتراضية (تُزرع مرة واحدة؛ تعديلات المسؤول اللاحقة لا تُمسح).
+///  1) الأدوار الثمانية، وصلاحياتها الأساسية مطابقة للكود تماماً في كل تشغيل (ADR-0006): يُضاف الناقص ويُحذف الزائد،
+///     فلا تنحرف صلاحيات أي وظيفة عن الوثيقة المعتمدة. حاجة موظف بعينه فوق وظيفته تُمنح له صلاحية إضافية.
 ///  2) حساب مسؤول النظام الأول بكلمة مرور من الإعدادات السرية، مع إلزامه بتغييرها.
 ///  3) حسابات تجريبية لكل دور في بيئة التطوير فقط.
 /// </summary>
-public sealed class IdentitySeeder(
+public sealed partial class IdentitySeeder(
     UserManager<AppUser> userManager,
     RoleManager<AppRole> roleManager,
     SmartRepIdentityDbContext db,
-    TimeProvider timeProvider)
+    ILogger<IdentitySeeder> logger)
 {
-    /// <summary>
-    /// منح لاحقة لصلاحيات كانت معروفة (مثل صلاحية رُبطت بقرار فعلي بعد زرعها): كل مفتاح يُطبَّق مرة،
-    /// ويُسجَّل في جدول الصلاحيات المعروفة نفسه، فإن سحب المسؤول المنحة بعدها لا تعود.
-    /// </summary>
-    private async Task ApplyGrantRevisionsAsync(List<string> known, CancellationToken cancellationToken)
-    {
-        var pending = Permissions.GrantRevisions.Where(g => !known.Contains(g.Key)).ToList();
-        if (pending.Count == 0)
-        {
-            return;
-        }
-
-        var roles = await db.Roles.Include(r => r.Claims).ToListAsync(cancellationToken);
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        foreach (var grant in pending)
-        {
-            var role = roles.FirstOrDefault(r => r.Name == grant.Role);
-            if (role is not null && role.Claims.All(c => c.ClaimValue != grant.Permission))
-            {
-                db.RoleClaims.Add(new AppRoleClaim { RoleId = role.Id, ClaimType = SmartRepClaimTypes.Permission, ClaimValue = grant.Permission });
-            }
-
-            db.KnownPermissions.Add(new KnownPermission { Code = grant.Key, AddedAtUtc = now });
-            known.Add(grant.Key);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
     public async Task SeedRolesAsync(CancellationToken cancellationToken)
     {
         // 1) إنشاء الأدوار الناقصة (أول تشغيل، أو دور جديد أُضيف للوثيقة)
@@ -62,37 +35,42 @@ public sealed class IdentitySeeder(
             }
         }
 
-        // 2) الصلاحيات الجديدة فقط (لم يعرفها النظام من قبل) تُمنح لأدوارها الافتراضية.
-        //    الصلاحية المعروفة سابقاً لا تُعاد لدور سحبها منه المسؤول.
-        var known = await db.KnownPermissions.Select(p => p.Code).ToListAsync(cancellationToken);
-        await ApplyGrantRevisionsAsync(known, cancellationToken);
-        var newCodes = Permissions.All.Select(p => p.Code).Except(known).ToList();
-        if (newCodes.Count == 0)
-        {
-            return;
-        }
-
+        // 2) مطابقة صلاحيات كل دور مع الكود. دور غير معرّف في الكود لا يحمل أي صلاحية.
         var roles = await db.Roles.Include(r => r.Claims).ToListAsync(cancellationToken);
+        var changedRoles = new List<Guid>();
         foreach (var role in roles)
         {
-            if (!Permissions.DefaultRolePermissions.TryGetValue(role.Name!, out var defaults))
+            var desired = Permissions.DefaultRolePermissions.TryGetValue(role.Name!, out var defaults)
+                ? defaults.ToHashSet(StringComparer.Ordinal)
+                : [];
+            var current = role.Claims.Where(c => c.ClaimType == SmartRepClaimTypes.Permission).ToList();
+            var removed = current.Where(c => !desired.Contains(c.ClaimValue!)).ToList();
+            var added = desired.Except(current.Select(c => c.ClaimValue!), StringComparer.Ordinal).ToList();
+            if (removed.Count == 0 && added.Count == 0)
             {
                 continue;
             }
 
-            foreach (var code in defaults.Intersect(newCodes))
-            {
-                if (role.Claims.All(c => c.ClaimValue != code))
-                {
-                    db.RoleClaims.Add(new AppRoleClaim { RoleId = role.Id, ClaimType = SmartRepClaimTypes.Permission, ClaimValue = code });
-                }
-            }
+            db.RoleClaims.RemoveRange(removed);
+            db.RoleClaims.AddRange(added.Select(code => new AppRoleClaim { RoleId = role.Id, ClaimType = SmartRepClaimTypes.Permission, ClaimValue = code }));
+            changedRoles.Add(role.Id);
+            List<string> removedCodes = [.. removed.Select(c => c.ClaimValue!)];
+            LogRoleSynced(role.Name!, added, removedCodes);
         }
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
-        db.KnownPermissions.AddRange(newCodes.Select(code => new KnownPermission { Code = code, AddedAtUtc = now }));
+        if (changedRoles.Count == 0)
+        {
+            return;
+        }
+
+        // من تغيّرت صلاحيات وظيفته تُبطل توكناته القائمة، فيأخذ الصلاحيات الجديدة في طلبه التالي لا بعد انتهاء توكنه
+        var members = await db.Users.Where(u => u.UserRoles.Any(ur => changedRoles.Contains(ur.RoleId))).ToListAsync(cancellationToken);
+        members.ForEach(m => m.SecurityStamp = Guid.NewGuid().ToString("N"));
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Role {Role} permissions synced with code. Added: {Added}. Removed: {Removed}")]
+    private partial void LogRoleSynced(string role, IReadOnlyList<string> added, IReadOnlyList<string> removed);
 
     /// <summary>ينشئ المستخدم إن لم يكن موجوداً. يُعيد false إن كان موجوداً مسبقاً.</summary>
     public async Task<bool> EnsureUserAsync(SeedUser seed, Guid companyId, string password, bool mustChangePassword)

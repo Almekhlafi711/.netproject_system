@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Messaging;
-using SmartRep.Application.Abstractions.Notifications;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Abstractions;
 using SmartRep.Identity.Domain;
@@ -10,7 +9,7 @@ using SmartRep.SharedKernel.Results;
 namespace SmartRep.Identity.Application.Users;
 
 // ============================================================================
-// الأدوار وصلاحياتها، فهرس الصلاحيات، وإدارة أجهزة المستخدمين.
+// الأدوار وصلاحياتها الأساسية (للعرض فقط: ثابتة بالكود، ADR-0006)، فهرس الصلاحيات، وإدارة أجهزة المستخدمين.
 // ============================================================================
 
 public sealed record RoleResponse(Guid Id, string Name, string ArabicName, bool IsSystem, IReadOnlyList<string> Permissions, int UsersCount);
@@ -42,67 +41,6 @@ internal sealed class GetPermissionCatalogHandler : IQueryHandler<GetPermissionC
 {
     public Task<Result<IReadOnlyList<PermissionDefinition>>> Handle(GetPermissionCatalogQuery query, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success(Permissions.All));
-}
-
-// ---------------------------------------------------------------------------
-
-public sealed record UpdateRolePermissionsCommand(Guid RoleId, IReadOnlyList<string> Permissions) : ICommand;
-
-internal sealed class UpdateRolePermissionsHandler(IIdentityDbContext db, ISecurityStampCache stampCache, ISessionSignal sessions)
-    : ICommandHandler<UpdateRolePermissionsCommand>
-{
-    public async Task<Result> Handle(UpdateRolePermissionsCommand command, CancellationToken cancellationToken)
-    {
-        var role = await db.Roles.Include(r => r.Claims).FirstOrDefaultAsync(r => r.Id == command.RoleId, cancellationToken);
-        if (role is null)
-        {
-            return Result.Failure(IdentityErrors.RoleNotFound);
-        }
-
-        var known = Permissions.All.Select(p => p.Code).ToHashSet(StringComparer.Ordinal);
-        var unknown = command.Permissions.FirstOrDefault(p => !known.Contains(p));
-        if (unknown is not null)
-        {
-            return Result.Failure(Error.Validation("Identity.UnknownPermission", $"صلاحية غير معروفة: {unknown}"));
-        }
-
-        var guard = AccessPolicyGuard.Validate([role.Name!], command.Permissions);
-        if (guard.IsFailure)
-        {
-            return guard;
-        }
-
-        // نحذف ما أُزيل ونضيف الجديد فقط (بدل حذف الكل وإعادة إضافته) ليبقى سجل التدقيق دقيقاً
-        var target = command.Permissions.ToHashSet(StringComparer.Ordinal);
-        var current = role.Claims.Where(c => c.ClaimType == SmartRepClaimTypes.Permission).ToList();
-
-        foreach (var removed in current.Where(c => !target.Contains(c.ClaimValue!)))
-        {
-            db.RoleClaims.Remove(removed);
-        }
-
-        foreach (var added in target.Except(current.Select(c => c.ClaimValue!)))
-        {
-            db.RoleClaims.Add(new AppRoleClaim { RoleId = role.Id, ClaimType = SmartRepClaimTypes.Permission, ClaimValue = added });
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-
-        // المنح والسحب يسريان فوراً: بصمة جديدة لكل أعضاء الدور (يُرفض التوكن القديم في الخادم)،
-        // وإشارة لحظية لمتصفحاتهم المفتوحة فتتجدد جلساتهم وتتحدث القوائم والأزرار دون إعادة دخول
-        // البصمة تُولَّد لكل عضو في الذاكرة (SQL لا يترجم Guid.NewGuid().ToString)، والأعضاء عشرات لا آلاف
-        var members = await db.Users.Where(u => u.UserRoles.Any(ur => ur.RoleId == role.Id)).ToListAsync(cancellationToken);
-        members.ForEach(m => m.SecurityStamp = Guid.NewGuid().ToString("N"));
-        await db.SaveChangesAsync(cancellationToken);
-        var memberIds = members.Select(m => m.Id).ToList();
-        foreach (var memberId in memberIds)
-        {
-            await stampCache.InvalidateAsync(memberId, cancellationToken);
-        }
-
-        await sessions.SessionChangedAsync(memberIds, "permissions", cancellationToken);
-        return Result.Success();
-    }
 }
 
 // ---------------------------------------------------------------------------

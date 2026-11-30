@@ -22,4 +22,10 @@ public static class SmartRepClaimTypes
     /// فتُرفض كل التوكنات القديمة فوراً (NFR-05).
     /// </summary>
     public const string SecurityStamp = "sstamp";
+
+    /// <summary>
+    /// نهاية صلاحية التوكن بما فيه من صلاحيات إضافية مؤقتة (ثوانٍ منذ 1970، UTC). يُرفض التوكن عندها بلا أي سماحية،
+    /// فتسقط الصلاحية الإضافية المنتهية في لحظتها لا بعد سماحية اختلاف الساعات (ADR-0006).
+    /// </summary>
+    public const string PermissionsUntil = "perm_until";
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Security;
+using SmartRep.Identity.Application.Access;
 using SmartRep.Identity.Application.Users;
 using SmartRep.Infrastructure.Common.Security;
 using SmartRep.Infrastructure.Common.Web;
@@ -19,11 +20,20 @@ public sealed record SetActiveRequest(bool IsActive);
 
 public sealed record ResetPasswordRequest(string TemporaryPassword);
 
-public sealed record UpdateRolePermissionsRequest(IReadOnlyList<string> Permissions);
+/// <summary>منح صلاحية إضافية: الصلاحية، وسببها (إلزامي)، ونهاية مدتها (UTC، اختيارية).</summary>
+public sealed record GrantPermissionRequest(string Permission, string Reason, DateTime? ExpiresAtUtc);
+
+public sealed record RevokePermissionGrantRequest(string Reason);
+
+public sealed record PermissionGrantListRequest(
+    int Page = 1, int PageSize = PageRequest.DefaultPageSize, Guid? UserId = null, string? Status = null);
 
 public sealed record SetDeviceStatusRequest(bool IsApproved, bool IsBlocked);
 
-/// <summary>إدارة المستخدمين والأدوار والأجهزة تحت <c>/api/v1/identity</c> (لمسؤول النظام).</summary>
+/// <summary>
+/// إدارة المستخدمين والأجهزة تحت <c>/api/v1/identity</c> (لمسؤول النظام)، وعرض الأدوار بصلاحياتها الأساسية الثابتة،
+/// والصلاحيات الإضافية للموظفين (لمسؤول النظام والمدير العام، ADR-0006).
+/// </summary>
 public static class IdentityEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
@@ -84,13 +94,39 @@ public static class IdentityEndpoints
                 (await handler.Handle(new GetRolesQuery(), ct)).ToOk())
             .RequirePermission(Permissions.Identity.UsersRead)
             .WithName("GetRoles")
-            .WithSummary("الأدوار وصلاحياتها");
+            .WithSummary("الأدوار وصلاحياتها الأساسية (ثابتة بالكود، للعرض فقط)");
 
-        roles.MapPut("{id:guid}/permissions", async (Guid id, UpdateRolePermissionsRequest r, ICommandHandler<UpdateRolePermissionsCommand> handler, CancellationToken ct) =>
-                (await handler.Handle(new UpdateRolePermissionsCommand(id, r.Permissions), ct)).ToNoContent())
-            .RequirePermission(Permissions.Identity.RolesManage)
-            .WithName("UpdateRolePermissions")
-            .WithSummary("تعديل صلاحيات دور (مع فحص فصل المهام)");
+        // ---------- الصلاحيات الإضافية للموظفين ----------
+        var grants = identity.MapGroup("").WithTags("Identity - Permission grants");
+
+        grants.MapGet("users/{id:guid}/permissions", async (Guid id, IQueryHandler<GetUserPermissionsQuery, UserPermissionsResponse> handler, CancellationToken ct) =>
+                (await handler.Handle(new GetUserPermissionsQuery(id), ct)).ToOk())
+            .RequirePermission(Permissions.Identity.UsersRead)
+            .WithName("GetUserPermissions")
+            .WithSummary("صلاحيات الموظف: الأساسية من وظيفته، والإضافية السارية، والفعلية، وما يجوز منحه له");
+
+        grants.MapPost("users/{id:guid}/permission-grants", async (Guid id, GrantPermissionRequest r, ICommandHandler<GrantPermissionCommand, Guid> handler, CancellationToken ct) =>
+                (await handler.Handle(new GrantPermissionCommand(id, r.Permission, r.Reason, r.ExpiresAtUtc), ct))
+                    .ToCreated(grantId => $"/api/v1/identity/permission-grants/{grantId}"))
+            .RequirePermission(Permissions.Identity.PermissionsGrant)
+            .WithName("GrantPermission")
+            .WithSummary("منح الموظف صلاحية إضافية بسبب ومدة اختيارية (يسري فوراً)")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        grants.MapGet("permission-grants", async ([AsParameters] PermissionGrantListRequest r, IQueryHandler<GetPermissionGrantsQuery, PagedResult<PermissionGrantItem>> handler, CancellationToken ct) =>
+                (await handler.Handle(new GetPermissionGrantsQuery(new PageRequest(r.Page, r.PageSize), r.UserId, r.Status), ct)).ToOk())
+            .RequirePermission(Permissions.Identity.UsersRead)
+            .WithName("GetPermissionGrants")
+            .WithSummary("سجل الصلاحيات الإضافية في الشركة (بالموظف أو بالحالة)");
+
+        grants.MapPost("permission-grants/{id:guid}/revoke", async (Guid id, RevokePermissionGrantRequest r, ICommandHandler<RevokePermissionGrantCommand> handler, CancellationToken ct) =>
+                (await handler.Handle(new RevokePermissionGrantCommand(id, r.Reason), ct)).ToNoContent())
+            .RequirePermission(Permissions.Identity.PermissionsGrant)
+            .WithName("RevokePermissionGrant")
+            .WithSummary("سحب صلاحية إضافية بسبب (يسري فوراً)")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         identity.MapGet("access-options", async (IQueryHandler<GetAccessOptionsQuery, AccessOptions> handler, CancellationToken ct) =>
                 (await handler.Handle(new GetAccessOptionsQuery(), ct)).ToOk())

@@ -101,7 +101,10 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
 
 public sealed record LoginResult(string AccessToken, string? RefreshToken, UserInfo User);
 
-public sealed record UserInfo(Guid Id, string UserName, IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions, string ScopeLevel);
+/// <summary>المستخدم كما يعيده الدخول، مع نطاقه (لاختبارات النطاق).</summary>
+public sealed record UserInfo(
+    Guid Id, string UserName, IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions, string ScopeLevel,
+    Guid? CompanyId = null, Guid? BranchId = null, Guid? TeamId = null, Guid? WarehouseId = null);
 
 [CollectionDefinition(Name)]
 public sealed class ApiCollection : ICollectionFixture<SmartRepApiFactory>

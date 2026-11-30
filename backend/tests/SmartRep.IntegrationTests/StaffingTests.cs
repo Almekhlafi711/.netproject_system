@@ -31,8 +31,6 @@ public sealed class StaffingTests(SmartRepApiFactory factory)
 
     private sealed record Login(string AccessToken, Profile User);
 
-    private sealed record Role(Guid Id, string Name, List<string> Permissions);
-
     [Fact]
     public async Task SalesManager_MovesRep_CustomersAndScopeFollow()
     {
@@ -115,42 +113,6 @@ public sealed class StaffingTests(SmartRepApiFactory factory)
         var restored = await manager.GetFromJsonAsync<Board>("/api/v1/staffing/board", ct);
         restored!.Teams.Single(t => t.Id == south.Id).Supervisor!.Id.ShouldBe(sup2Id);
         restored.Teams.ShouldNotContain(t => t.Id == teamX);
-    }
-
-    [Fact]
-    public async Task RevokingPermissionFromRole_TakesEffectOnNextRequest()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var admin = await factory.CreateClientForAsync("admin");
-        var roles = await admin.GetFromJsonAsync<List<Role>>("/api/v1/identity/roles", ct);
-        var supervisorRole = roles!.Single(r => r.Name == "FieldSupervisor");
-        const string ProfitRead = "profitability.reports.read";
-        supervisorRole.Permissions.ShouldContain(ProfitRead);
-
-        var sup = factory.CreateClient();
-        var session = await LoginAs(sup, "sup1", ct);
-        sup.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-        (await sup.GetAsync("/api/v1/profit/overview", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
-
-        var revoked = supervisorRole.Permissions.Where(p => p != ProfitRead).ToList();
-        (await admin.PutAsJsonAsync($"/api/v1/identity/roles/{supervisorRole.Id}/permissions", new { permissions = revoked }, ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        try
-        {
-            // التوكن القائم يُرفض فوراً، والجلسة المجددة لا تحمل الصلاحية المسحوبة فيُمنع
-            (await sup.GetAsync("/api/v1/profit/overview", ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-            var renewed = await LoginAs(sup, "sup1", ct);
-            renewed.User.Permissions.ShouldNotContain(ProfitRead);
-            sup.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", renewed.AccessToken);
-            (await sup.GetAsync("/api/v1/profit/overview", ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        }
-        finally
-        {
-            (await admin.PutAsJsonAsync($"/api/v1/identity/roles/{supervisorRole.Id}/permissions", new { permissions = supervisorRole.Permissions }, ct)).EnsureSuccessStatusCode();
-        }
-
-        // ومنحها من جديد يسري كذلك
-        var again = await LoginAs(sup, "sup1", ct);
-        again.User.Permissions.ShouldContain(ProfitRead);
     }
 
     private static async Task<int> RepCustomers(HttpClient client, Guid repId, CancellationToken ct) =>

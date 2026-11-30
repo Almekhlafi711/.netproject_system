@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Data;
+using SmartRep.Identity.Domain.Access;
 using SmartRep.Identity.Domain.Devices;
 using SmartRep.Identity.Domain.Tokens;
 using SmartRep.Identity.Domain.Users;
@@ -23,6 +24,9 @@ public interface IIdentityDbContext : IUnitOfWork
 
     /// <summary>سجل تغيّر فرق المستخدمين (نقل المناديب وتكليف المشرفين).</summary>
     DbSet<TeamMembershipChange> TeamChanges { get; }
+
+    /// <summary>الصلاحيات الإضافية الممنوحة للموظفين فوق صلاحيات وظائفهم (ADR-0006).</summary>
+    DbSet<PermissionGrant> PermissionGrants { get; }
 }
 
 /// <summary>توكن وصول موقَّع مع وقت انتهائه.</summary>
@@ -39,7 +43,8 @@ public interface ITokenService
         IReadOnlyCollection<string> roles,
         IReadOnlyCollection<string> permissions,
         string deviceId,
-        TimeSpan lifetime);
+        TimeSpan lifetime,
+        DateTime? permissionsUntilUtc);
 
     /// <summary>توكن تجديد عشوائي قوي التشفير (64 بايت من مولّد آمن).</summary>
     string CreateRefreshToken();

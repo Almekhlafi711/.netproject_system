@@ -1,3 +1,4 @@
+using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -58,6 +59,7 @@ public sealed class IdentityModule : IModule
         ConfigureJwt(services, configuration);
 
         services.AddScoped<TokenIssuer>();
+        services.AddScoped<Application.Access.EffectivePermissions>();
 
         // عقد بين الوحدات: دليل المستخدمين للمراسلات وغيرها
         services.AddScoped<IUserDirectory, UserDirectory>();
@@ -66,6 +68,9 @@ public sealed class IdentityModule : IModule
         services.AddScoped<IdentitySeeder>();
         services.AddApplicationHandlers(Application.AssemblyReference.Assembly);
     }
+
+    public void ConfigureJobs(IRecurringJobManager jobs) =>
+        jobs.AddOrUpdate<Jobs.IdentityJobs>("identity:expire-grants", j => j.ExpirePermissionGrantsAsync(CancellationToken.None), Cron.Hourly());
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {
@@ -140,6 +145,14 @@ public sealed class IdentityModule : IModule
                         if (!valid)
                         {
                             context.Fail("Security stamp is no longer valid.");
+                            return;
+                        }
+
+                        // توكن يحمل صلاحية إضافية مؤقتة يُرفض عند نهايتها تماماً، دون سماحية اختلاف الساعات (ADR-0006)
+                        if (long.TryParse(principal.FindFirst(SmartRepClaimTypes.PermissionsUntil)?.Value, out var until)
+                            && context.HttpContext.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().ToUnixTimeSeconds() >= until)
+                        {
+                            context.Fail("Temporary permissions in this token have ended.");
                         }
                     },
 

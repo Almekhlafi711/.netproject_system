@@ -35,6 +35,55 @@ internal static class AccessPolicyGuard
     }
 
     /// <summary>
+    /// قيود منح صلاحية إضافية لموظف (ADR-0006)، على صلاحياته كلها بعد المنح لا على الصلاحية وحدها:
+    ///  1) لا يمنح أحدٌ نفسه.
+    ///  2) صلاحيات التحكم في الوصول (<see cref="Permissions.NonGrantable"/>) لا تُمنح إضافياً.
+    ///  3) BR-03: لا صلاحية تجارية لمسؤول النظام أو مسؤول التقنية.
+    ///  4) FR-35: لا تجتمع صلاحيتان متعارضتان (الأساسية + الإضافية السارية + الجديدة).
+    /// ولا تُمنح صلاحية هي ضمن وظيفته أصلاً، ولا صلاحية سارية له مسبقاً.
+    /// </summary>
+    public static Result ValidateGrant(
+        Guid grantorId,
+        Guid granteeId,
+        IReadOnlyCollection<string> granteeRoles,
+        IReadOnlyCollection<string> basicPermissions,
+        IReadOnlyCollection<string> activeGrants,
+        string permission)
+    {
+        if (!Permissions.IsKnown(permission))
+        {
+            return Result.Failure(IdentityErrors.UnknownPermission(permission));
+        }
+
+        if (grantorId == granteeId)
+        {
+            return Result.Failure(IdentityErrors.SelfGrant);
+        }
+
+        if (Permissions.NonGrantable.Contains(permission))
+        {
+            return Result.Failure(IdentityErrors.NotGrantable(permission));
+        }
+
+        if (basicPermissions.Contains(permission))
+        {
+            return Result.Failure(IdentityErrors.AlreadyInRole(permission));
+        }
+
+        if (activeGrants.Contains(permission))
+        {
+            return Result.Failure(IdentityErrors.AlreadyGranted(permission));
+        }
+
+        if (granteeRoles.Any(Roles.NonCommercial.Contains) && Permissions.IsCommercial(permission))
+        {
+            return Result.Failure(IdentityErrors.CommercialGrantForAdmin);
+        }
+
+        return Validate(granteeRoles, [.. basicPermissions, .. activeGrants, permission]);
+    }
+
+    /// <summary>
     /// يتحقق من اكتمال بيانات النطاق: مستوى «فرع» يحتاج فرعاً، و«فريق» يحتاج فريقاً... إلخ،
     /// حتى لا يُنشأ مستخدم بنطاق ناقص فيرى بيانات أكثر أو أقل مما يجب.
     /// </summary>

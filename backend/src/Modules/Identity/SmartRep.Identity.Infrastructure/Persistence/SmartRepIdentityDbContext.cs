@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Auditing;
 using SmartRep.Identity.Application.Abstractions;
+using SmartRep.Identity.Domain.Access;
 using SmartRep.Identity.Domain.Devices;
 using SmartRep.Identity.Domain.Tokens;
 using SmartRep.Identity.Domain.Users;
@@ -28,9 +29,9 @@ public sealed class SmartRepIdentityDbContext(DbContextOptions<SmartRepIdentityD
 
     public DbSet<UserDevice> UserDevices => Set<UserDevice>();
 
-    public DbSet<KnownPermission> KnownPermissions => Set<KnownPermission>();
-
     public DbSet<TeamMembershipChange> TeamChanges => Set<TeamMembershipChange>();
+
+    public DbSet<PermissionGrant> PermissionGrants => Set<PermissionGrant>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
@@ -92,11 +93,42 @@ public sealed class SmartRepIdentityDbContext(DbContextOptions<SmartRepIdentityD
             b.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        builder.Entity<KnownPermission>(b =>
+        builder.Entity<PermissionGrant>(b =>
         {
-            b.ToTable("KnownPermissions");
-            b.HasKey(p => p.Code);
-            b.Property(p => p.Code).HasMaxLength(100);
+            b.ToTable("PermissionGrants");
+            b.HasKey(g => g.Id);
+            b.Property(g => g.Permission).HasMaxLength(PermissionGrant.PermissionMaxLength).IsUnicode(false).IsRequired();
+            b.Property(g => g.Reason).HasMaxLength(PermissionGrant.ReasonMaxLength).IsRequired();
+            b.Property(g => g.GrantedByName).HasMaxLength(PermissionGrant.NameMaxLength).IsRequired();
+            b.Property(g => g.RevokedByName).HasMaxLength(PermissionGrant.NameMaxLength);
+            b.Property(g => g.RevokeReason).HasMaxLength(PermissionGrant.ReasonMaxLength);
+            b.Property(g => g.Status).HasConversion<string>().HasMaxLength(10);
+
+            // المستخدمون لا يُحذفون (يُوقفون)، فالمنح يبقى أثراً دائماً على الممنوح والمانح والساحب
+            b.HasOne<AppUser>().WithMany().HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<AppUser>().WithMany().HasForeignKey(g => g.GrantedById).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<AppUser>().WithMany().HasForeignKey(g => g.RevokedById).OnDelete(DeleteBehavior.Restrict);
+
+            // منح سارٍ واحد لكل موظف وصلاحية مهما تزامن مانحان؛ والفهرس نفسه يخدم حساب الصلاحيات عند كل إصدار توكن
+            b.HasIndex(g => new { g.UserId, g.Permission })
+                .IsUnique()
+                .HasFilter("[Status] = N'Active'")
+                .IncludeProperties(g => g.ExpiresAtUtc)
+                .HasDatabaseName("UX_PermissionGrants_Active");
+
+            // المهمة الدورية تقرأ السارية ذات المدة فقط
+            b.HasIndex(g => g.ExpiresAtUtc)
+                .HasFilter("[Status] = N'Active' AND [ExpiresAtUtc] IS NOT NULL")
+                .HasDatabaseName("IX_PermissionGrants_Expiring");
+            b.HasIndex(g => new { g.CompanyId, g.GrantedAtUtc });
+
+            b.HasCheck("Reason", $"LEN([Reason]) >= {PermissionGrant.ReasonMinLength}");
+            b.HasCheck("Expiry", "[ExpiresAtUtc] IS NULL OR [ExpiresAtUtc] > [GrantedAtUtc]");
+            b.HasCheck("Ended", "([Status] = N'Active' AND [EndedAtUtc] IS NULL) OR ([Status] <> N'Active' AND [EndedAtUtc] IS NOT NULL)");
+            b.HasCheck(
+                "Revocation",
+                "([Status] = N'Revoked' AND [RevokedById] IS NOT NULL AND [RevokedByName] IS NOT NULL AND [RevokeReason] IS NOT NULL) " +
+                "OR ([Status] <> N'Revoked' AND [RevokedById] IS NULL AND [RevokedByName] IS NULL AND [RevokeReason] IS NULL)");
         });
 
         builder.Entity<TeamMembershipChange>(b =>

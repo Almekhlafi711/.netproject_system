@@ -1,20 +1,35 @@
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Security;
+using SmartRep.Identity.Application.Access;
 using SmartRep.Identity.Infrastructure.Persistence;
 
 namespace SmartRep.Identity.Infrastructure.Services;
 
-/// <summary>تنفيذ دليل المستخدمين داخل وحدة الهوية (المالكة لبيانات المستخدمين).</summary>
-internal sealed class UserDirectory(SmartRepIdentityDbContext db) : IUserDirectory
+/// <summary>
+/// تنفيذ دليل المستخدمين داخل وحدة الهوية (المالكة لبيانات المستخدمين). الصلاحيات فيه هي الفعلية نفسها التي يحملها
+/// التوكن (الأساسية + الإضافية السارية)، فمن مُنح صلاحية يُعامل بها فوراً في كل الوحدات (توجيه الاعتمادات والإنذارات...).
+/// </summary>
+internal sealed class UserDirectory(SmartRepIdentityDbContext db, EffectivePermissions effectivePermissions) : IUserDirectory
 {
-    public async Task<IReadOnlyList<DirectoryUser>> GetCompanyUsersAsync(Guid companyId, CancellationToken cancellationToken) =>
-        await Project(db.Users.AsNoTracking().Where(u => u.CompanyId == companyId && u.IsActive))
-            .ToListAsync(cancellationToken);
+    public Task<IReadOnlyList<DirectoryUser>> GetCompanyUsersAsync(Guid companyId, CancellationToken cancellationToken) =>
+        LoadAsync(db.Users.AsNoTracking().Where(u => u.CompanyId == companyId && u.IsActive), cancellationToken);
 
-    public async Task<IReadOnlyList<DirectoryUser>> GetUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
-        await Project(db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)))
-            .ToListAsync(cancellationToken);
+    public Task<IReadOnlyList<DirectoryUser>> GetUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        LoadAsync(db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)), cancellationToken);
+
+    /// <summary>استعلامان مهما كثر المستخدمون: المستخدمون بصلاحيات أدوارهم، ثم صلاحياتهم الإضافية السارية معاً.</summary>
+    private async Task<IReadOnlyList<DirectoryUser>> LoadAsync(IQueryable<Domain.Users.AppUser> users, CancellationToken cancellationToken)
+    {
+        var rows = await Project(users).ToListAsync(cancellationToken);
+        var grants = await effectivePermissions.ActiveGrantsAsync([.. rows.Select(u => u.Id)], cancellationToken);
+        return
+        [
+            .. rows.Select(u => grants.TryGetValue(u.Id, out var additional)
+                ? u with { Permissions = [.. u.Permissions.Union(additional.Select(g => g.Permission), StringComparer.Ordinal)] }
+                : u),
+        ];
+    }
 
     private static IQueryable<DirectoryUser> Project(IQueryable<Domain.Users.AppUser> users) =>
         users
@@ -28,7 +43,7 @@ internal sealed class UserDirectory(SmartRepIdentityDbContext db) : IUserDirecto
                 u.IsActive,
                 (ScopeLevel)u.ScopeLevel,
 
-                // الصلاحيات الفعلية من الأدوار (كما في التوكن): من تُمنح له صلاحية يُعامل بها فوراً في كل الوحدات
+                // صلاحيات الوظيفة الأساسية، وتُضاف إليها الإضافية السارية في LoadAsync
                 u.UserRoles.SelectMany(ur => ur.Role.Claims)
                     .Where(c => c.ClaimType == SmartRepClaimTypes.Permission)
                     .Select(c => c.ClaimValue!)

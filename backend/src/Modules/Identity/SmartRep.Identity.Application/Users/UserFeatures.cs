@@ -6,6 +6,7 @@ using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Notifications;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Abstractions;
+using SmartRep.Identity.Application.Access;
 using SmartRep.Identity.Domain;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.SharedKernel.Primitives;
@@ -103,7 +104,7 @@ internal sealed class CreateUserValidator : AbstractValidator<CreateUserCommand>
 
 internal sealed class CreateUserHandler(
     UserManager<AppUser> userManager,
-    IIdentityDbContext db,
+    EffectivePermissions effectivePermissions,
     ICurrentUser currentUser) : ICommandHandler<CreateUserCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(CreateUserCommand command, CancellationToken cancellationToken)
@@ -113,7 +114,7 @@ internal sealed class CreateUserHandler(
             return IdentityErrors.DuplicateUserName(command.UserName);
         }
 
-        var permissions = await PermissionsOfRolesAsync(db, command.Roles, cancellationToken);
+        var permissions = await effectivePermissions.BasicOfRolesAsync(command.Roles, cancellationToken);
         var guard = AccessPolicyGuard.Validate(command.Roles, permissions);
         if (guard.IsFailure)
         {
@@ -154,14 +155,6 @@ internal sealed class CreateUserHandler(
         await userManager.AddToRolesAsync(user, command.Roles);
         return user.Id;
     }
-
-    internal static async Task<List<string>> PermissionsOfRolesAsync(
-        IIdentityDbContext db, IReadOnlyCollection<string> roles, CancellationToken cancellationToken) =>
-        await db.RoleClaims
-            .Where(c => roles.Contains(c.Role.Name!) && c.ClaimType == SmartRepClaimTypes.Permission)
-            .Select(c => c.ClaimValue!)
-            .Distinct()
-            .ToListAsync(cancellationToken);
 }
 
 // ---------------------------------------------------------------------------
@@ -186,7 +179,7 @@ internal sealed class UpdateUserAccessValidator : AbstractValidator<UpdateUserAc
 
 internal sealed class UpdateUserAccessHandler(
     UserManager<AppUser> userManager,
-    IIdentityDbContext db,
+    EffectivePermissions effectivePermissions,
     ICurrentUser currentUser,
     ISecurityStampCache stampCache,
     Staffing.StaffingService staffing,
@@ -200,11 +193,19 @@ internal sealed class UpdateUserAccessHandler(
             return Result.Failure(IdentityErrors.UserNotFound);
         }
 
-        var permissions = await CreateUserHandler.PermissionsOfRolesAsync(db, command.Roles, cancellationToken);
+        var permissions = await effectivePermissions.BasicOfRolesAsync(command.Roles, cancellationToken);
         var guard = AccessPolicyGuard.Validate(command.Roles, permissions);
         if (guard.IsFailure)
         {
             return guard;
+        }
+
+        // الصلاحيات الإضافية السارية تبقى للموظف بعد تغيير وظيفته، فتُفحص مع الأدوار الجديدة كذلك
+        var grants = await effectivePermissions.ActiveGrantsAsync([user.Id], cancellationToken);
+        if (grants.TryGetValue(user.Id, out var additional)
+            && AccessPolicyGuard.Validate(command.Roles, [.. permissions, .. additional.Select(g => g.Permission)]).IsFailure)
+        {
+            return Result.Failure(IdentityErrors.GrantsConflictWithRoles);
         }
 
         var scopeCheck = AccessPolicyGuard.ValidateScope(command.ScopeLevel, command.BranchId, command.TeamId, command.WarehouseId);

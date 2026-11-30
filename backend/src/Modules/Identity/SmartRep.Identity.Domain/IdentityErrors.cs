@@ -54,6 +54,47 @@ public static class IdentityErrors
     public static Error PasswordRejected(string details) =>
         Error.Validation("Identity.PasswordRejected", details);
 
+    // ---------- الصلاحيات الإضافية (ADR-0006) ----------
+    public static Error UnknownPermission(string permission) =>
+        Error.Validation("Identity.UnknownPermission", $"صلاحية غير معروفة: {permission}");
+
+    public static readonly Error GrantNotFound = Error.NotFound("Identity.GrantNotFound", "الصلاحية الإضافية غير موجودة.");
+
+    public static readonly Error GrantReasonRequired = Error.Validation(
+        "Identity.GrantReasonRequired", "سبب منح الصلاحية الإضافية مطلوب (من 5 إلى 300 حرف).");
+
+    public static readonly Error RevokeReasonRequired = Error.Validation(
+        "Identity.RevokeReasonRequired", "سبب سحب الصلاحية الإضافية مطلوب (من 5 إلى 300 حرف).");
+
+    public static readonly Error GrantExpiryInPast = Error.Validation(
+        "Identity.GrantExpiryInPast", "نهاية مدة الصلاحية يجب أن تكون في المستقبل.");
+
+    public static readonly Error SelfGrant = Error.BusinessRule(
+        "Identity.SelfGrant", "لا يمنح أحدٌ نفسه صلاحية إضافية؛ يمنحها له مانح آخر.");
+
+    public static Error NotGrantable(string permission) => Error.BusinessRule(
+        "Identity.NotGrantable", $"الصلاحية «{permission}» من صلاحيات التحكم في الوصول، فلا تُمنح إضافياً وتبقى لأدوارها الأساسية.");
+
+    public static Error AlreadyInRole(string permission) => Error.BusinessRule(
+        "Identity.AlreadyInRole", $"الصلاحية «{permission}» ضمن صلاحيات وظيفة الموظف الأساسية أصلاً.");
+
+    public static Error AlreadyGranted(string permission) => Error.Conflict(
+        "Identity.AlreadyGranted", $"للموظف صلاحية إضافية سارية «{permission}»؛ اسحبها أولاً إن أردت تغيير مدتها أو سببها.");
+
+    /// <summary>BR-03 على المنح الإضافي: لا صلاحية تجارية لمسؤول النظام أو مسؤول التقنية.</summary>
+    public static readonly Error CommercialGrantForAdmin = Error.BusinessRule(
+        "BR-03.CommercialGrantForAdmin", "لا تُمنح صلاحية تجارية لمسؤول النظام أو مسؤول التقنية (BR-03).");
+
+    public static readonly Error GrantNotActive =Error.BusinessRule(
+        "Identity.GrantNotActive", "الصلاحية الإضافية مسحوبة أو منتهية المدة.");
+
+    public static readonly Error GranteeInactive = Error.BusinessRule(
+        "Identity.GranteeInactive", "حساب الموظف موقوف؛ لا تُمنح صلاحيات لحساب موقوف.");
+
+    public static readonly Error GrantsConflictWithRoles = Error.BusinessRule(
+        "Identity.GrantsConflictWithRoles",
+        "للمستخدم صلاحيات إضافية سارية تخالف فصل المهام مع الأدوار الجديدة؛ اسحبها أولاً ثم غيّر الأدوار.");
+
     // ---------- توزيع الفرق ----------
     public static readonly Error NotARep = Error.BusinessRule("Staffing.NotARep", "المستخدم ليس مندوب مبيعات نشطاً.");
 

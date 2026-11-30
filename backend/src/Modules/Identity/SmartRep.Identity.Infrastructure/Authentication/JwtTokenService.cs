@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -23,7 +24,8 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
         IReadOnlyCollection<string> roles,
         IReadOnlyCollection<string> permissions,
         string deviceId,
-        TimeSpan lifetime)
+        TimeSpan lifetime,
+        DateTime? permissionsUntilUtc)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var expires = now.Add(lifetime);
@@ -47,6 +49,14 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
         AddIfPresent(claims, SmartRepClaimTypes.WarehouseId, user.WarehouseId);
         claims.AddRange(roles.Select(r => new Claim("role", r)));
         claims.AddRange(permissions.Select(p => new Claim(SmartRepClaimTypes.Permission, p)));
+        if (permissionsUntilUtc is { } until)
+        {
+            // بالثانية مقرّبة للأسفل: التوكن يسقط عند نهاية الصلاحية أو قبلها بأقل من ثانية، ولا يتجاوزها أبداً
+            claims.Add(new Claim(
+                SmartRepClaimTypes.PermissionsUntil,
+                new DateTimeOffset(until).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                ClaimValueTypes.Integer64));
+        }
 
         var descriptor = new SecurityTokenDescriptor
         {
