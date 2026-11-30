@@ -2,7 +2,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using SmartRep.DemoData;
 
 namespace SmartRep.IntegrationTests.Infrastructure;
 
@@ -31,8 +33,11 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-at-least-32-bytes!!");
         builder.UseSetting("Seed:MigrateOnStartup", "true");
         builder.UseSetting("Seed:AdminPassword", Password);
-        builder.UseSetting("Seed:DemoUsers", "true");
         builder.UseSetting("Seed:DemoPassword", Password);
+
+        // بيانات العرض ليست من مسار تشغيل الخادم (المرحلة 0.5): تُزرع بزارع أداة SmartRep.DemoData نفسه، فتبدأ الاختبارات
+        // من الشركة التجريبية الكاملة كما يبنيها المطور محلياً
+        builder.ConfigureTestServices(services => services.AddDemoData());
         builder.UseSetting("Demo:SimulateField", "false");
         builder.UseSetting("RateLimiting:AuthPermitLimit", "1000");
 

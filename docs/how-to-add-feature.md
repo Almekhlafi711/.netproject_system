@@ -45,9 +45,10 @@ dotnet ef migrations add AddProducts `
 ```
 
 ## 6) أول مرة فقط لكل وحدة جديدة
-- أضف `new CatalogModule()` إلى قائمة الوحدات في `Program.cs`.
+- أضف `new CatalogModule()` إلى قائمة الوحدات في `CompositionExtensions.CreateModules` (`src/Host/SmartRep.Api/Extensions`).
 - أضف `MigrateAsync` لسياقها في `DatabaseInitializer.cs`.
 - أضف اسمها إلى `LayerTests.Modules` في اختبارات المعمارية.
+- بيانات العرض لها في أداة `src/Tools/SmartRep.DemoData` لا في الوحدة ولا في الخادم ([docs/demo-data](demo-data/README.md)).
 
 ## 7) الاختبارات
 - قواعد الكيان في `tests/SmartRep.UnitTests/Catalog/`.

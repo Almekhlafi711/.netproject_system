@@ -1,17 +1,5 @@
 using Serilog;
 using SmartRep.Api.Extensions;
-using SmartRep.Application.Abstractions;
-using SmartRep.Catalog.Infrastructure;
-using SmartRep.Customers.Infrastructure;
-using SmartRep.Planning.Infrastructure;
-using SmartRep.Field.Infrastructure;
-using SmartRep.Inventory.Infrastructure;
-using SmartRep.Governance.Infrastructure;
-using SmartRep.Identity.Infrastructure;
-using SmartRep.Infrastructure.Common;
-using SmartRep.Infrastructure.Common.Modules;
-using SmartRep.Notifications.Infrastructure;
-using SmartRep.Organization.Infrastructure;
 
 // ============================================================================
 // SmartRep API — المنصة الذكية لإدارة وتتبع المناديب وتحليل الربحية
@@ -32,44 +20,8 @@ builder.Host.UseSerilog((context, services, logger) => logger
     .ReadFrom.Services(services)
     .Enrich.FromLogContext());
 
-// ---------- الوحدات ----------
-// إضافة وحدة جديدة للنظام = إضافة سطر واحد هنا. الترتيب مهم لإنشاء الجداول:
-// الحوكمة أولاً (تملك جدول التدقيق الذي تكتب فيه كل الوحدات).
-IModule[] modules =
-[
-    new GovernanceModule(),
-    new OrganizationModule(),
-    new IdentityModule(),
-    new NotificationsModule(),
-    new CatalogModule(),
-    new CustomersModule(),
-    new PlanningModule(),
-    new FieldModule(),
-    new InventoryModule(),
-    new SmartRep.Sales.Infrastructure.SalesModule(),
-    new SmartRep.Distribution.Infrastructure.DistributionModule(),
-    new SmartRep.Profitability.Infrastructure.ProfitabilityModule(),
-    new SmartRep.Integration.Infrastructure.IntegrationModule(),
-];
-
-builder.Services.AddInfrastructureCommon(builder.Configuration);
-foreach (var module in modules)
-{
-    module.Register(builder.Services, builder.Configuration);
-}
-
-// بعد تسجيل كل المعالجات: نلفها بمغلِّفات التحقق والتسجيل
-builder.Services.DecorateApplicationHandlers();
-
-// القيم النصية للأنواع المعدودة في JSON ("Urgent" بدل 2): أوضح للواجهات ولا تنكسر بإعادة ترتيب القيم
-builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
-
-builder.Services
-    .AddApiSecurity(builder.Configuration)
-    .AddApiDocumentation()
-    .AddObservability(builder.Configuration)
-    .AddBackgroundJobs(builder.Configuration);
+// ---------- الوحدات وخدماتها (جذر التركيب المشترك مع أداة بيانات العرض) ----------
+var modules = builder.AddSmartRep();
 
 // محاكاة ميدانية لعرض خريطة الفريق حية: بيئة التطوير فقط وبإعداد صريح (معطلة في الاختبارات)
 if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Demo:SimulateField"))
