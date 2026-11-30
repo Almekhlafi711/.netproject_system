@@ -28,4 +28,7 @@ public static class SmartRepClaimTypes
     /// فتسقط الصلاحية الإضافية المنتهية في لحظتها لا بعد سماحية اختلاف الساعات (ADR-0006).
     /// </summary>
     public const string PermissionsUntil = "perm_until";
+
+    /// <summary>كلمة المرور مؤقتة لم تُغيَّر بعد: الخادم لا يسمح إلا بتغييرها (الوحدة 2، D4).</summary>
+    public const string PasswordChangeRequired = "pwd_change";
 }

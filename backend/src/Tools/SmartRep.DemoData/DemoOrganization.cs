@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartRep.Identity.Infrastructure.Persistence;
 using SmartRep.Integration.Application.Sync;
 using SmartRep.Organization.Domain.Teams;
 using SmartRep.Organization.Domain.Territories;
@@ -24,7 +25,7 @@ internal static class DemoOrganization
     {
         // مسارا الشركة والفروع وحدهما (بترتيبهما)؛ كل وحدة تالية تضيف هنا مساراتها التي يحتاجها عرضها
         var sync = services.GetRequiredService<SyncOrchestrator>();
-        foreach (var feed in new[] { SyncFeedCatalog.Names.Company, SyncFeedCatalog.Names.Branches })
+        foreach (var feed in new[] { SyncFeedCatalog.Names.Company, SyncFeedCatalog.Names.Branches, SyncFeedCatalog.Names.Salespersons })
         {
             await sync.RunForCompanyAsync(companyId, feed, "أداة بيانات العرض", ct);
         }
@@ -85,6 +86,26 @@ internal static class DemoOrganization
 
         await db.SaveChangesAsync(ct);
         return new DemoStructure(hq, branches, territoryIds, teamIds);
+    }
+
+    /// <summary>
+    /// ربط حسابات المناديب التجريبية بمندوبيها في الـ ERP المحاكي (D1). أول مرة فقط: الحساب المربوط والمندوب المربوط لا يُمسّان.
+    /// </summary>
+    public static async Task LinkSalespersonsAsync(
+        IServiceProvider services, Guid companyId, IReadOnlyDictionary<Guid, string> codeOfUser, CancellationToken ct)
+    {
+        var db = services.GetRequiredService<SmartRepIdentityDbContext>();
+        var salespersons = await db.Salespersons.Where(s => s.CompanyId == companyId).ToListAsync(ct);
+        foreach (var (userId, code) in codeOfUser)
+        {
+            var salesperson = salespersons.FirstOrDefault(s => s.Code == code);
+            if (salesperson is { UserId: null } && salespersons.All(s => s.UserId != userId))
+            {
+                salesperson.LinkTo(userId);
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>إسناد مشرف لفريق أول مرة فقط: بعدها يملك مدير المبيعات قرار التكليف، فلا يعيده التشغيل التالي.</summary>

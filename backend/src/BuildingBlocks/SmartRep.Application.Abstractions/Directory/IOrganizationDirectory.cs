@@ -29,6 +29,9 @@ public interface IOrganizationDirectory
     /// </summary>
     Task<string> GetBranchCodeAsync(Guid branchId, CancellationToken cancellationToken);
 
+    /// <summary>فرع الشركة برمزه، نشطاً أو موقوفاً ودون مرشح النطاق (لربط سجلات الـ ERP الواردة بفروعها في المزامنة).</summary>
+    Task<DirectoryBranch?> FindBranchByCodeAsync(Guid companyId, string code, CancellationToken cancellationToken);
+
     Task<DirectoryTerritory?> GetTerritoryAsync(Guid territoryId, CancellationToken cancellationToken);
 
     /// <summary>أسماء مجموعة فروع ومناطق وفرق دفعة واحدة (لعرض القوائم بلا استعلام لكل صف).</summary>

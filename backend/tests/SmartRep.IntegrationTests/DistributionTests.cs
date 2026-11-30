@@ -230,7 +230,7 @@ public sealed class DistributionTests(SmartRepApiFactory factory)
         var channels = (await finance.GetFromJsonAsync<Ranking>("/api/v1/profit/ranking?dimension=Channel", ct))!.Rows;
         channels.Select(c => c.Kind).ShouldBe(["Direct", "Distributor", "Agent"], ignoreOrder: true);
         var centers = (await finance.GetFromJsonAsync<Ranking>("/api/v1/profit/ranking?dimension=Center", ct))!.Rows;
-        centers.Count(c => c.Kind == "Direct").ShouldBe(4);
+        new[] { "أحمد الشامي", "خالد العنسي", "سالم الحداد", "ياسر المقطري" }.ShouldBeSubsetOf(centers.Where(c => c.Kind == "Direct").Select(c => c.Name));
         centers.Count(c => c.Kind is "Distributor" or "Agent").ShouldBeGreaterThanOrEqualTo(3);
 
         // بُعد الشركاء = قناة الشركاء وحدها؛ وفي بُعد المناديب تظهر صفاً صريحاً فلا تضيع من الإجمالي

@@ -28,7 +28,10 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
     /// <summary>سلسلة اتصال قاعدة الاختبار، لاختبارات تفحص بنية القاعدة نفسها (الأوصاف والقيود).</summary>
     public static string DatabaseConnectionString => ConnectionString;
 
-    /// <summary>محاكي نظام الـ ERP الذي يتصل به الخادم في الاختبارات (مجال المحاسبة: الشركة والفروع).</summary>
+    /// <summary>مجالات الـ ERP التي يخدمها المحاكي في الاختبارات حتى الآن (تُضاف مع كل وحدة).</summary>
+    private static readonly string[] SimulatedSystems = [SourceSystems.Accounting, SourceSystems.Sales];
+
+    /// <summary>محاكي نظام الـ ERP الذي يتصل به الخادم في الاختبارات (المحاسبة: الشركة والفروع؛ المبيعات: المناديب).</summary>
     public CompanySimulatorFactory Simulator { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -46,8 +49,11 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.ConfigureTestServices(services =>
         {
             services.AddDemoData();
-            services.AddHttpClient(HttpCompanySystemsClient.ClientName(SourceSystems.Accounting))
-                .ConfigurePrimaryHttpMessageHandler(() => Simulator.Server.CreateHandler());
+            foreach (var system in SimulatedSystems)
+            {
+                services.AddHttpClient(HttpCompanySystemsClient.ClientName(system))
+                    .ConfigurePrimaryHttpMessageHandler(() => Simulator.Server.CreateHandler());
+            }
         });
         builder.UseSetting("Demo:SimulateField", "false");
         builder.UseSetting("RateLimiting:AuthPermitLimit", "1000");
@@ -58,13 +64,16 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         // مجال المحاسبة في الـ ERP هو المحاكي الحقيقي داخل العملية (ADR-0007): الشركة والفروع تصل بالمزامنة كما في الإنتاج.
         // بقية المجالات غير مضبوطة بعد (تُضبط مع وحداتها)، فلا إرسال حقيقي يتسابق مع الاختبارات. ومحرك المزامنة نفسه
         // يُختبر بمحوّل وهمي في خادم مستقل (CompanySystemsTests)
-        foreach (var system in new[] { SourceSystems.Hr, SourceSystems.Inventory, SourceSystems.Crm, SourceSystems.Sales })
+        foreach (var system in new[] { SourceSystems.Hr, SourceSystems.Inventory, SourceSystems.Crm })
         {
             builder.UseSetting($"CompanySystems:{system}:BaseUrl", string.Empty);
         }
 
-        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:BaseUrl", CompanySimulatorFactory.BaseUrl(SourceSystems.Accounting));
-        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:ApiKey", CompanySimulatorFactory.ApiKey);
+        foreach (var system in SimulatedSystems)
+        {
+            builder.UseSetting($"CompanySystems:{system}:BaseUrl", CompanySimulatorFactory.BaseUrl(system));
+            builder.UseSetting($"CompanySystems:{system}:ApiKey", CompanySimulatorFactory.ApiKey);
+        }
 
         // سجلات أهدأ أثناء الاختبار: نخفي نصوص SQL ونُبقي التحذيرات والأخطاء
         builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");

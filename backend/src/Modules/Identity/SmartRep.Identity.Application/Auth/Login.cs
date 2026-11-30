@@ -8,8 +8,8 @@ using SmartRep.Identity.Domain;
 using SmartRep.Identity.Domain.Devices;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.SharedKernel.Policies;
-using SmartRep.SharedKernel.Results;
 using SmartRep.SharedKernel.Primitives;
+using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Identity.Application.Auth;
 

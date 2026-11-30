@@ -37,6 +37,9 @@ internal static class PipelineExtensions
 
         // 4) المصادقة قبل التفويض، والتفويض قبل حد المعدل (ليُحسب الحد لكل مستخدم مسجل)
         app.UseAuthentication();
+
+        // كلمة المرور المؤقتة تُفرض في الخادم: قبل تغييرها لا يصل المستخدم إلا إلى تغييرها (الوحدة 2، D4)
+        app.UseMiddleware<SmartRep.Identity.Infrastructure.Authentication.PasswordChangeGateMiddleware>();
         app.UseAuthorization();
         app.UseRateLimiter();
         return app;

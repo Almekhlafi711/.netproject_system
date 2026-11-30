@@ -85,7 +85,7 @@ public static class IdentityErrors
     public static readonly Error CommercialGrantForAdmin = Error.BusinessRule(
         "BR-03.CommercialGrantForAdmin", "لا تُمنح صلاحية تجارية لمسؤول النظام أو مسؤول التقنية (BR-03).");
 
-    public static readonly Error GrantNotActive =Error.BusinessRule(
+    public static readonly Error GrantNotActive = Error.BusinessRule(
         "Identity.GrantNotActive", "الصلاحية الإضافية مسحوبة أو منتهية المدة.");
 
     public static readonly Error GranteeInactive = Error.BusinessRule(
@@ -94,6 +94,59 @@ public static class IdentityErrors
     public static readonly Error GrantsConflictWithRoles = Error.BusinessRule(
         "Identity.GrantsConflictWithRoles",
         "للمستخدم صلاحيات إضافية سارية تخالف فصل المهام مع الأدوار الجديدة؛ اسحبها أولاً ثم غيّر الأدوار.");
+
+    // ---------- مندوبو المبيعات من الـ ERP (ADR-0007، الوحدة 2) ----------
+    public static Error InvalidSalespersonCode(string code) => Error.Validation(
+        "Identity.InvalidSalespersonCode", $"رمز المندوب «{code}» غير صالح (مطلوب، حتى 30 حرفاً).");
+
+    public static readonly Error InvalidSalespersonName = Error.Validation(
+        "Identity.InvalidSalespersonName", "اسم المندوب مطلوب، حتى 150 حرفاً.");
+
+    public static Error SalespersonLinkedElsewhere(string code) => Error.BusinessRule(
+        "Identity.SalespersonLinkedElsewhere", $"المندوب «{code}» مربوط بسجل آخر في الـ ERP؛ لا يُستبدل بسجل مختلف.");
+
+    public static Error UnknownSalespersonBranch(string branchCode) => Error.BusinessRule(
+        "Identity.UnknownSalespersonBranch", $"فرع المندوب «{branchCode}» غير موجود في المنصة؛ زامن الفروع من الـ ERP أولاً.");
+
+    public static readonly Error SalespersonNotFound = Error.NotFound(
+        "Identity.SalespersonNotFound", "مندوب الـ ERP غير موجود.");
+
+    public static Error SalespersonInactive(string code) => Error.BusinessRule(
+        "Identity.SalespersonInactive", $"المندوب «{code}» موقوف في الـ ERP؛ لا يُربط به حساب.");
+
+    public static Error SalespersonAlreadyLinked(string code) => Error.Conflict(
+        "Identity.SalespersonAlreadyLinked", $"المندوب «{code}» مربوط بحساب آخر؛ لكل مندوب في الـ ERP حساب واحد.");
+
+    public static readonly Error SalespersonRequired = Error.Validation(
+        "Identity.SalespersonRequired", "حساب مندوب المبيعات يُربط بمندوب من الـ ERP: اختر المندوب.");
+
+    public static readonly Error SalespersonOnlyForReps = Error.Validation(
+        "Identity.SalespersonOnlyForReps", "الربط بمندوب الـ ERP لحسابات مندوبي المبيعات فقط.");
+
+    public static readonly Error RepBranchFollowsErp = Error.BusinessRule(
+        "Identity.RepBranchFollowsErp", "فرع المندوب يتبع فرعه في الـ ERP، فلا يُغيَّر من المنصة.");
+
+    // ---------- التشديد الأمني (D4) ----------
+    public static readonly Error CannotChangeOwnAccess = Error.BusinessRule(
+        "Identity.CannotChangeOwnAccess", "لا يغيّر أحد أدواره أو نطاقه بنفسه؛ يغيّرها له مسؤول آخر.");
+
+    public static readonly Error CannotResetOwnPassword = Error.BusinessRule(
+        "Identity.CannotResetOwnPassword", "لا تُعاد كلمة مرورك من شاشة الإدارة؛ غيّرها من حسابك بإدخال الحالية.");
+
+    public static readonly Error ScopeBranchInvalid = Error.BusinessRule(
+        "Identity.ScopeBranchInvalid", "الفرع المختار غير موجود في شركتك أو موقوف.");
+
+    public static readonly Error ScopeTeamInvalid = Error.BusinessRule(
+        "Identity.ScopeTeamInvalid", "الفريق المختار غير موجود أو موقوف أو لا يتبع الفرع المختار.");
+
+    public static readonly Error ScopeWarehouseInvalid = Error.BusinessRule(
+        "Identity.ScopeWarehouseInvalid", "المستودع المختار غير موجود في شركتك أو لا يتبع الفرع المختار.");
+
+    public static readonly Error BranchInactive = Error.BusinessRule(
+        "Staffing.BranchInactive", "الفرع موقوف في الـ ERP؛ لا يُنقل إليه مندوب ولا يُكلَّف فيه مشرف.");
+
+    public static readonly Error PasswordChangeRequired = Error.Forbidden(
+        "Auth.PasswordChangeRequired", "غيّر كلمة المرور المؤقتة أولاً؛ لا يُسمح بغير ذلك قبل تغييرها.");
 
     // ---------- توزيع الفرق ----------
     public static readonly Error NotARep = Error.BusinessRule("Staffing.NotARep", "المستخدم ليس مندوب مبيعات نشطاً.");

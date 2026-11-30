@@ -5,6 +5,7 @@ using SmartRep.Application.Abstractions.Auditing;
 using SmartRep.Identity.Application.Abstractions;
 using SmartRep.Identity.Domain.Access;
 using SmartRep.Identity.Domain.Devices;
+using SmartRep.Identity.Domain.Salespersons;
 using SmartRep.Identity.Domain.Tokens;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.Infrastructure.Common.Persistence;
@@ -33,6 +34,8 @@ public sealed class SmartRepIdentityDbContext(DbContextOptions<SmartRepIdentityD
 
     public DbSet<PermissionGrant> PermissionGrants => Set<PermissionGrant>();
 
+    public DbSet<Salesperson> Salespersons => Set<Salesperson>();
+
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -42,106 +45,15 @@ public sealed class SmartRepIdentityDbContext(DbContextOptions<SmartRepIdentityD
         base.OnModelCreating(builder);
         builder.HasDefaultSchema(SchemaName);
 
-        // أسماء جداول واضحة بدل الأسماء الافتراضية AspNetUsers...
-        builder.Entity<AppUser>(b =>
-        {
-            b.ToTable("Users");
-            b.Property(u => u.FullName).HasMaxLength(150).IsRequired();
-            b.HasIndex(u => u.CompanyId);
-            b.HasIndex(u => u.TeamId);
-            b.HasMany(u => u.UserRoles).WithOne(ur => ur.User).HasForeignKey(ur => ur.UserId).IsRequired();
-        });
+        // إعداد كل جدول في ملفه (Persistence/Configurations)
+        builder.ApplyConfigurationsFromAssembly(typeof(SmartRepIdentityDbContext).Assembly);
 
-        builder.Entity<AppRole>(b =>
-        {
-            b.ToTable("Roles");
-            b.Property(r => r.ArabicName).HasMaxLength(100).IsRequired();
-            b.HasMany(r => r.UserRoles).WithOne(ur => ur.Role).HasForeignKey(ur => ur.RoleId).IsRequired();
-            b.HasMany(r => r.Claims).WithOne(c => c.Role).HasForeignKey(c => c.RoleId).IsRequired();
-        });
-
+        // بقية جداول ASP.NET Identity بأسماء واضحة بدل AspNetUserRoles...
         builder.Entity<AppUserRole>().ToTable("UserRoles");
         builder.Entity<AppRoleClaim>().ToTable("RoleClaims");
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims");
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins");
         builder.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens");
-
-        builder.Entity<RefreshToken>(b =>
-        {
-            b.ToTable("RefreshTokens");
-            b.HasKey(t => t.Id);
-            b.Property(t => t.TokenHash).HasMaxLength(100).IsRequired();
-            b.Property(t => t.DeviceId).HasMaxLength(100).IsRequired();
-            b.Property(t => t.CreatedByIp).HasMaxLength(64);
-            b.Property(t => t.RevokedReason).HasMaxLength(50);
-
-            // البحث دائماً بالتجزئة، فهي فريدة ومفهرسة
-            b.HasIndex(t => t.TokenHash).IsUnique();
-            b.HasIndex(t => t.FamilyId);
-            b.HasIndex(t => new { t.UserId, t.RevokedAtUtc });
-            b.HasOne<AppUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        builder.Entity<UserDevice>(b =>
-        {
-            b.ToTable("UserDevices");
-            b.HasKey(d => d.Id);
-            b.Property(d => d.DeviceId).HasMaxLength(100).IsRequired();
-            b.Property(d => d.DeviceName).HasMaxLength(150);
-            b.Property(d => d.Platform).HasMaxLength(20).IsRequired();
-            b.HasIndex(d => new { d.UserId, d.DeviceId }).IsUnique();
-            b.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        builder.Entity<PermissionGrant>(b =>
-        {
-            b.ToTable("PermissionGrants");
-            b.HasKey(g => g.Id);
-            b.Property(g => g.Permission).HasMaxLength(PermissionGrant.PermissionMaxLength).IsUnicode(false).IsRequired();
-            b.Property(g => g.Reason).HasMaxLength(PermissionGrant.ReasonMaxLength).IsRequired();
-            b.Property(g => g.GrantedByName).HasMaxLength(PermissionGrant.NameMaxLength).IsRequired();
-            b.Property(g => g.RevokedByName).HasMaxLength(PermissionGrant.NameMaxLength);
-            b.Property(g => g.RevokeReason).HasMaxLength(PermissionGrant.ReasonMaxLength);
-            b.Property(g => g.Status).HasConversion<string>().HasMaxLength(10);
-
-            // المستخدمون لا يُحذفون (يُوقفون)، فالمنح يبقى أثراً دائماً على الممنوح والمانح والساحب
-            b.HasOne<AppUser>().WithMany().HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Restrict);
-            b.HasOne<AppUser>().WithMany().HasForeignKey(g => g.GrantedById).OnDelete(DeleteBehavior.Restrict);
-            b.HasOne<AppUser>().WithMany().HasForeignKey(g => g.RevokedById).OnDelete(DeleteBehavior.Restrict);
-
-            // منح سارٍ واحد لكل موظف وصلاحية مهما تزامن مانحان؛ والفهرس نفسه يخدم حساب الصلاحيات عند كل إصدار توكن
-            b.HasIndex(g => new { g.UserId, g.Permission })
-                .IsUnique()
-                .HasFilter("[Status] = N'Active'")
-                .IncludeProperties(g => g.ExpiresAtUtc)
-                .HasDatabaseName("UX_PermissionGrants_Active");
-
-            // المهمة الدورية تقرأ السارية ذات المدة فقط
-            b.HasIndex(g => g.ExpiresAtUtc)
-                .HasFilter("[Status] = N'Active' AND [ExpiresAtUtc] IS NOT NULL")
-                .HasDatabaseName("IX_PermissionGrants_Expiring");
-            b.HasIndex(g => new { g.CompanyId, g.GrantedAtUtc });
-
-            b.HasCheck("Reason", $"LEN([Reason]) >= {PermissionGrant.ReasonMinLength}");
-            b.HasCheck("Expiry", "[ExpiresAtUtc] IS NULL OR [ExpiresAtUtc] > [GrantedAtUtc]");
-            b.HasCheck("Ended", "([Status] = N'Active' AND [EndedAtUtc] IS NULL) OR ([Status] <> N'Active' AND [EndedAtUtc] IS NOT NULL)");
-            b.HasCheck(
-                "Revocation",
-                "([Status] = N'Revoked' AND [RevokedById] IS NOT NULL AND [RevokedByName] IS NOT NULL AND [RevokeReason] IS NOT NULL) " +
-                "OR ([Status] <> N'Revoked' AND [RevokedById] IS NULL AND [RevokedByName] IS NULL AND [RevokeReason] IS NULL)");
-        });
-
-        builder.Entity<TeamMembershipChange>(b =>
-        {
-            b.ToTable("TeamChanges");
-            b.HasKey(c => c.Id);
-            b.Property(c => c.UserName).HasMaxLength(150).IsRequired();
-            b.Property(c => c.Kind).HasMaxLength(20).IsRequired();
-            b.Property(c => c.ChangedByName).HasMaxLength(150).IsRequired();
-            b.Property(c => c.Reason).HasMaxLength(300);
-            b.HasIndex(c => new { c.BranchId, c.AtUtc });
-            b.HasIndex(c => c.UserId);
-        });
 
         ModuleModel.ConfigureShared(builder, SchemaName, ownsAuditLog: false);
     }

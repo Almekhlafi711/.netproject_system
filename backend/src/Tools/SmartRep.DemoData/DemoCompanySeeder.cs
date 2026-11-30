@@ -84,6 +84,13 @@ public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopme
         await DemoOrganization.AssignSupervisorAsync(services, teamA, ids["sup1"], ct);
         await DemoOrganization.AssignSupervisorAsync(services, teamB, ids["sup2"], ct);
 
+        // كل حساب مندوب مربوط بمندوبه في الـ ERP (الوحدة 2، D1)
+        await DemoOrganization.LinkSalespersonsAsync(
+            services,
+            companyId,
+            new Dictionary<Guid, string> { [ids["rep1"]] = "S-01", [ids["rep2"]] = "S-02", [ids["rep3"]] = "S-03", [ids["rep4"]] = "S-04" },
+            ct);
+
         var priceLists = await services.GetRequiredService<CatalogSeeder>().SeedDemoAsync(companyId, ct);
 
         // وسط صنعاء يخدمه مندوب من كل فريق

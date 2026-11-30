@@ -9,6 +9,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using SmartRep.Application.Abstractions;
 using SmartRep.Application.Abstractions.Directory;
+using SmartRep.Application.Abstractions.Integration;
+using SmartRep.Application.Abstractions.Integration.Contracts;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Abstractions;
 using SmartRep.Identity.Application.Auth;
@@ -60,6 +62,11 @@ public sealed class IdentityModule : IModule
 
         services.AddScoped<TokenIssuer>();
         services.AddScoped<Application.Access.EffectivePermissions>();
+        services.AddScoped<Application.Users.AccessRules>();
+
+        // مندوبو المبيعات من الـ ERP (ADR-0007، الوحدة 2) وأثرهم على الحسابات المربوطة
+        services.AddScoped<Application.Salespersons.RepAccountSync>();
+        services.AddScoped<IReplicaApplier<SalespersonRecord>, Application.Salespersons.SalespersonReplica>();
 
         // عقد بين الوحدات: دليل المستخدمين للمراسلات وغيرها
         services.AddScoped<IUserDirectory, UserDirectory>();
@@ -69,8 +76,13 @@ public sealed class IdentityModule : IModule
         services.AddApplicationHandlers(Application.AssemblyReference.Assembly);
     }
 
-    public void ConfigureJobs(IRecurringJobManager jobs) =>
+    public void ConfigureJobs(IRecurringJobManager jobs)
+    {
         jobs.AddOrUpdate<Jobs.IdentityJobs>("identity:expire-grants", j => j.ExpirePermissionGrantsAsync(CancellationToken.None), Cron.Hourly());
+
+        // 01:30 UTC = 04:30 بتوقيت اليمن
+        jobs.AddOrUpdate<Jobs.IdentityJobs>("identity:cleanup-refresh-tokens", j => j.CleanupRefreshTokensAsync(CancellationToken.None), "30 1 * * *");
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

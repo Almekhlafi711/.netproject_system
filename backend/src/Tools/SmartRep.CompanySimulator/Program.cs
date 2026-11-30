@@ -3,6 +3,7 @@ using SmartRep.CompanySimulator.Contract;
 using SmartRep.CompanySimulator.Legacy;
 using SmartRep.CompanySimulator.Systems;
 using SmartRep.CompanySimulator.Systems.Accounting;
+using SmartRep.CompanySimulator.Systems.Sales;
 
 // ============================================================================
 // محاكي أنظمة الشركة (ADR-0004، والفرضية 5 في وثيقة المتطلبات): الموارد البشرية، المحاسبة، المخزون، العملاء،
@@ -15,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton<Inbox>();
 builder.Services.AddSingleton<AccountingStore>();
+builder.Services.AddSingleton<SalesStore>();
 builder.Services.AddSingleton<LegacyErpStore>();
 
 var app = builder.Build();

@@ -49,6 +49,10 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
         AddIfPresent(claims, SmartRepClaimTypes.WarehouseId, user.WarehouseId);
         claims.AddRange(roles.Select(r => new Claim("role", r)));
         claims.AddRange(permissions.Select(p => new Claim(SmartRepClaimTypes.Permission, p)));
+        if (user.MustChangePassword)
+        {
+            claims.Add(new Claim(SmartRepClaimTypes.PasswordChangeRequired, "true"));
+        }
         if (permissionsUntilUtc is { } until)
         {
             // بالثانية مقرّبة للأسفل: التوكن يسقط عند نهاية الصلاحية أو قبلها بأقل من ثانية، ولا يتجاوزها أبداً

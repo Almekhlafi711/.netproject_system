@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Policies;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Abstractions;

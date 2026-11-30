@@ -160,8 +160,8 @@ public sealed class ProfitabilityTests(SmartRepApiFactory factory)
         overview.Trend.Count.ShouldBe(30);
 
         var all = await finance.GetFromJsonAsync<Ranking>("/api/v1/profit/ranking?dimension=Rep", ct);
-        // المناديب الأربعة، وعمليات قناة الموزعين والوكلاء صفاً صريحاً (لا مندوب لها) كي يطابق المجموع الإجمالي
-        all!.Rows.Count(r => r.Name != "قناة الموزعين والوكلاء").ShouldBe(4);
+        // المناديب الأربعة (وقد تضيف اختبارات أخرى مناديبها)، وعمليات قناة الموزعين والوكلاء صفاً صريحاً كي يطابق المجموع
+        new[] { "أحمد الشامي", "خالد العنسي", "سالم الحداد", "ياسر المقطري" }.ShouldBeSubsetOf(all!.Rows.Select(r => r.Name));
         all.Rows.Count(r => r.Name == "قناة الموزعين والوكلاء").ShouldBe(1);
         all.Rows.Select(r => r.Statement.NetProfit).ShouldBeInOrder(SortDirection.Descending);
 

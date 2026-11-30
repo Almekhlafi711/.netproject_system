@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using simulator::SmartRep.CompanySimulator.Systems.Accounting;
+using simulator::SmartRep.CompanySimulator.Systems.Sales;
 
 namespace SmartRep.IntegrationTests.Infrastructure;
 
@@ -20,6 +21,9 @@ public sealed class CompanySimulatorFactory : WebApplicationFactory<AccountingSt
 
     /// <summary>بيانات مجال المحاسبة في المحاكي.</summary>
     public AccountingStore Accounting => Services.GetRequiredService<AccountingStore>();
+
+    /// <summary>بيانات مجال المبيعات في المحاكي (المناديب).</summary>
+    public SalesStore Sales => Services.GetRequiredService<SalesStore>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseSetting("ApiKey", ApiKey);
 }

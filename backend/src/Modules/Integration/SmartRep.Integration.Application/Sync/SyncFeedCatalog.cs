@@ -33,6 +33,7 @@ public static class SyncFeedCatalog
     {
         public const string Company = "accounting.company";
         public const string Branches = "accounting.branches";
+        public const string Salespersons = "sales.salespersons";
     }
 
     /// <summary>
@@ -43,5 +44,8 @@ public static class SyncFeedCatalog
     [
         new SyncFeedDefinition<CompanyRecord>(Names.Company, SourceSystems.Accounting, "company", Order.Organization, "0 2 * * *"),
         new SyncFeedDefinition<BranchRecord>(Names.Branches, SourceSystems.Accounting, "branches", Order.Organization + 10, "10 2 * * *"),
+
+        // الوحدة 2: مندوبو المبيعات برموزهم من مجال المبيعات، كل 15 دقيقة (بعد الفروع، فلكل مندوب فرع)
+        new SyncFeedDefinition<SalespersonRecord>(Names.Salespersons, SourceSystems.Sales, "salespersons", Order.People, "*/15 * * * *"),
     ];
 }

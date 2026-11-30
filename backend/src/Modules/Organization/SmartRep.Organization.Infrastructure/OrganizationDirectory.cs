@@ -17,6 +17,15 @@ internal sealed class OrganizationDirectory(OrganizationDbContext db) : IOrganiz
             .Select(b => new DirectoryBranch(b.Id, b.CompanyId, b.Code, b.Name, b.IsActive))
             .FirstOrDefaultAsync(cancellationToken);
 
+    public Task<DirectoryBranch?> FindBranchByCodeAsync(Guid companyId, string code, CancellationToken cancellationToken)
+    {
+        var normalized = Domain.CodeFormat.Normalize(code);
+        return db.Branches.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(b => b.CompanyId == companyId && b.Code == normalized)
+            .Select(b => new DirectoryBranch(b.Id, b.CompanyId, b.Code, b.Name, b.IsActive))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<string> GetBranchCodeAsync(Guid branchId, CancellationToken cancellationToken) =>
         await db.Branches.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
             .Where(b => b.Id == branchId)

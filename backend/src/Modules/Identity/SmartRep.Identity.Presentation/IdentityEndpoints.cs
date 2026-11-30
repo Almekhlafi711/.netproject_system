@@ -5,6 +5,7 @@ using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Access;
+using SmartRep.Identity.Application.Salespersons;
 using SmartRep.Identity.Application.Users;
 using SmartRep.Infrastructure.Common.Security;
 using SmartRep.Infrastructure.Common.Web;
@@ -14,7 +15,12 @@ namespace SmartRep.Identity.Presentation;
 
 public sealed record UserListRequest(int Page = 1, int PageSize = PageRequest.DefaultPageSize, string? Search = null, bool? IsActive = null, string? Role = null);
 
-public sealed record UpdateUserAccessRequest(IReadOnlyList<string> Roles, ScopeLevel ScopeLevel, Guid? BranchId, Guid? TeamId, Guid? WarehouseId);
+/// <summary>تعديل وصول المستخدم. <see cref="SalespersonId"/>: مندوب الـ ERP لحساب مندوب المبيعات (D1)؛ فرعه يتبعه (D2).</summary>
+public sealed record UpdateUserAccessRequest(
+    IReadOnlyList<string> Roles, ScopeLevel ScopeLevel, Guid? BranchId, Guid? TeamId, Guid? WarehouseId, Guid? SalespersonId = null);
+
+public sealed record SalespersonListRequest(
+    int Page = 1, int PageSize = PageRequest.DefaultPageSize, string? Search = null, bool? Linked = null, bool? IsActive = null);
 
 public sealed record SetActiveRequest(bool IsActive);
 
@@ -58,7 +64,7 @@ public static class IdentityEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         users.MapPut("{id:guid}/access", async (Guid id, UpdateUserAccessRequest r, ICommandHandler<UpdateUserAccessCommand> handler, CancellationToken ct) =>
-                (await handler.Handle(new UpdateUserAccessCommand(id, r.Roles, r.ScopeLevel, r.BranchId, r.TeamId, r.WarehouseId), ct)).ToNoContent())
+                (await handler.Handle(new UpdateUserAccessCommand(id, r.Roles, r.ScopeLevel, r.BranchId, r.TeamId, r.WarehouseId, r.SalespersonId), ct)).ToNoContent())
             .RequirePermission(Permissions.Identity.UsersManage)
             .WithName("UpdateUserAccess")
             .WithSummary("تعديل أدوار المستخدم ونطاق بياناته (يُبطل جلساته الحالية)");
@@ -86,6 +92,14 @@ public static class IdentityEndpoints
             .RequirePermission(Permissions.Identity.UsersManage)
             .WithName("SetDeviceStatus")
             .WithSummary("اعتماد جهاز أو حظره");
+
+        // ---------- مندوبو المبيعات من الـ ERP (الوحدة 2، D1) ----------
+        identity.MapGet("salespersons", async ([AsParameters] SalespersonListRequest r, IQueryHandler<GetSalespersonsQuery, PagedResult<SalespersonItem>> handler, CancellationToken ct) =>
+                (await handler.Handle(new GetSalespersonsQuery(new PageRequest(r.Page, r.PageSize, r.Search), r.Linked, r.IsActive), ct)).ToOk())
+            .RequirePermission(Permissions.Identity.UsersRead)
+            .WithTags("Identity - Users")
+            .WithName("GetSalespersons")
+            .WithSummary("مندوبو المبيعات من الـ ERP وحساباتهم (linked=false للمتاحين لحساب جديد)");
 
         // ---------- الأدوار والصلاحيات ----------
         var roles = identity.MapGroup("roles").WithTags("Identity - Roles");

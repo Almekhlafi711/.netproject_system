@@ -20,6 +20,9 @@ public sealed class PermissionGrantTests(SmartRepApiFactory factory)
 {
     private const string PlansRead = Permissions.Planning.Read;
 
+    /// <summary>كلمة المرور بعد تغيير المؤقتة (الخادم لا يسمح بغير تغييرها قبل ذلك، الوحدة 2 D4).</summary>
+    private const string EmployeePassword = "Changed-Passw0rd-2026";
+
     private sealed record Session(string AccessToken, DateTime AccessTokenExpiresAtUtc, UserInfo User);
 
     private sealed record GrantItem(Guid Id, Guid UserId, string Permission, string Reason, string GrantedByName, DateTime? ExpiresAtUtc, string Status, string? RevokeReason);
@@ -195,7 +198,7 @@ public sealed class PermissionGrantTests(SmartRepApiFactory factory)
         JsonDocument.Parse(body).RootElement.GetProperty("code").GetString().ShouldBe(code);
     }
 
-    private static async Task<(Guid Id, string UserName)> CreateEmployeeAsync(HttpClient admin, string role, CancellationToken ct)
+    private async Task<(Guid Id, string UserName)> CreateEmployeeAsync(HttpClient admin, string role, CancellationToken ct)
     {
         var userName = $"grant-{Guid.NewGuid():N}"[..20];
         var response = await admin.PostAsJsonAsync("/api/v1/identity/users", new
@@ -207,7 +210,15 @@ public sealed class PermissionGrantTests(SmartRepApiFactory factory)
             scopeLevel = "Company",
         }, ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(ct));
-        return ((await response.Content.ReadFromJsonAsync<Guid>(ct))!, userName);
+        var id = (await response.Content.ReadFromJsonAsync<Guid>(ct))!;
+
+        // الموظف يغيّر كلمة المرور المؤقتة أولاً، كما يُفرض على كل حساب جديد
+        var employee = factory.CreateClient();
+        var first = await SmartRepApiFactory.LoginAsync(employee, userName, SmartRepApiFactory.Password, "android", "grant-tests");
+        employee.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", first.AccessToken);
+        (await employee.PostAsJsonAsync("/api/v1/auth/change-password", new { currentPassword = SmartRepApiFactory.Password, newPassword = EmployeePassword }, ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        return (id, userName);
     }
 
     private static async Task<Guid> UserIdAsync(HttpClient admin, string userName, CancellationToken ct) =>
@@ -218,7 +229,7 @@ public sealed class PermissionGrantTests(SmartRepApiFactory factory)
     {
         var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
         {
-            userName, password = SmartRepApiFactory.Password, deviceId = "grant-tests", deviceName = "Integration Test", platform = "android",
+            userName, password = EmployeePassword, deviceId = "grant-tests", deviceName = "Integration Test", platform = "android",
         }, ct);
         response.EnsureSuccessStatusCode();
         var session = (await response.Content.ReadFromJsonAsync<Session>(ct))!;

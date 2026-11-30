@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Identity.Domain.Access;
 using SmartRep.Identity.Domain.Devices;
+using SmartRep.Identity.Domain.Salespersons;
 using SmartRep.Identity.Domain.Tokens;
 using SmartRep.Identity.Domain.Users;
 
@@ -27,6 +28,9 @@ public interface IIdentityDbContext : IUnitOfWork
 
     /// <summary>الصلاحيات الإضافية الممنوحة للموظفين فوق صلاحيات وظائفهم (ADR-0006).</summary>
     DbSet<PermissionGrant> PermissionGrants { get; }
+
+    /// <summary>مندوبو المبيعات من الـ ERP، وربط كل منهم بحساب دخول (ADR-0007، الوحدة 2).</summary>
+    DbSet<Salesperson> Salespersons { get; }
 }
 
 /// <summary>توكن وصول موقَّع مع وقت انتهائه.</summary>
