@@ -37,7 +37,7 @@ public static class ExternalEndpoints
             .RequireAuthorization(p => p.AddAuthenticationSchemes(ExternalApi.Scheme).RequireAuthenticatedUser())
             .RequireRateLimiting(ExternalApi.RateLimitPolicy);
 
-        external.MapGet("ping", (ClaimsPrincipal client, TimeProvider time) => Results.Ok(new ExternalPing(
+        external.MapGet("ping", (ClaimsPrincipal client, TimeProvider time) => TypedResults.Ok(new ExternalPing(
                 Guid.Parse(client.FindFirstValue(ExternalApi.ClientIdClaim)!), client.FindFirstValue(ExternalApi.ClientNameClaim)!,
                 client.FindAll(ExternalApi.ScopeClaim).Select(c => c.Value).ToList(), time.GetUtcNow().UtcDateTime)))
             .WithSummary("فحص المفتاح: اسم العميل ونطاقاته ووقت الخادم");

@@ -34,6 +34,8 @@ logs/
 
 # ===== Node / Frontend =====
 node_modules/
+# عميل الـ API المولَّد من docs/api/openapi.json (F0.6): يُنشأ بعد npm install وبالأمر npm run api:generate
+frontend/packages/api-client/src/generated/
 dist/
 .vite/
 .expo/

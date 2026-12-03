@@ -61,6 +61,7 @@ public static class AuthEndpoints
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicy)
             .WithName("Login")
+            .Produces<AuthResponse>()
             .WithSummary("تسجيل الدخول وإصدار التوكنات");
 
         auth.MapPost("refresh", async (RefreshRequest request, HttpContext http, ICommandHandler<RefreshSessionCommand, AuthResult> handler, CancellationToken ct) =>
@@ -79,6 +80,7 @@ public static class AuthEndpoints
             .AllowAnonymous()
             .RequireRateLimiting(RefreshRateLimitPolicy)
             .WithName("RefreshSession")
+            .Produces<AuthResponse>()
             .WithSummary("تجديد الجلسة (مع تدوير توكن التجديد)");
 
         auth.MapPost("logout", async (LogoutRequest request, HttpContext http, ICommandHandler<LogoutCommand> handler, CancellationToken ct) =>
@@ -95,6 +97,7 @@ public static class AuthEndpoints
             .AllowAnonymous()
             .RequireRateLimiting(RefreshRateLimitPolicy)
             .WithName("Logout")
+            .Produces(StatusCodes.Status204NoContent)
             .WithSummary("تسجيل الخروج وإبطال الجلسة");
 
         // الدخول السريع لحسابات العرض: لا يُسجَّل المسار أصلاً خارج بيئة التطوير أو دون تفعيله صراحةً
@@ -112,6 +115,7 @@ public static class AuthEndpoints
                     ToResponse(await handler.Handle(new DemoLoginCommand(request.UserName, request.DeviceId, request.DeviceName, http.Connection.RemoteIpAddress?.ToString()), ct), true, http))
                 .AllowAnonymous()
                 .RequireRateLimiting(RateLimitPolicy)
+                .Produces<AuthResponse>()
                 .WithSummary("دخول سريع بحساب عرض دون كلمة مرور (التطوير فقط)");
         }
 

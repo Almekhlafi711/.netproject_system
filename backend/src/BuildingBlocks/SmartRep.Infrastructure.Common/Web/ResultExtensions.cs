@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Infrastructure.Common.Web;
@@ -7,10 +8,12 @@ namespace SmartRep.Infrastructure.Common.Web;
 /// تحويل نتائج طبقة التطبيق (<see cref="Result"/>) إلى ردود HTTP موحدة.
 /// كل فشل يُعاد بصيغة ProblemDetails القياسية (RFC 9457) مع رمز الخطأ والسبب بالعربية،
 /// فتعرض الواجهة «سبب المنع» عند رفض أي عملية (NFR-14).
+/// والنتائج محددة النوع (<c>Results&lt;Ok&lt;T&gt;, ProblemHttpResult&gt;</c>)، فيصف عقد الـ API رد كل نقطة تستخدمها،
+/// ومنه يُولَّد عميل الواجهات بأنواعه (F0.6). من يقرأ النتيجة في مرشّح يفك غلافها أولاً (<see cref="INestedHttpResult"/>).
 /// </summary>
 public static class ResultExtensions
 {
-    public static IResult ToProblem(this Result result)
+    public static ProblemHttpResult ToProblem(this Result result)
     {
         if (result.IsSuccess)
         {
@@ -31,7 +34,7 @@ public static class ResultExtensions
                 .ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray());
         }
 
-        return Results.Problem(
+        return TypedResults.Problem(
             title: Title(error.Type),
             detail: error.Message,
             statusCode: StatusCode(error.Type),
@@ -40,16 +43,16 @@ public static class ResultExtensions
     }
 
     /// <summary>نجاح ← 200 مع القيمة، فشل ← ProblemDetails.</summary>
-    public static IResult ToOk<T>(this Result<T> result) =>
-        result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    public static Results<Ok<T>, ProblemHttpResult> ToOk<T>(this Result<T> result) =>
+        result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblem();
 
     /// <summary>نجاح ← 204 بلا محتوى، فشل ← ProblemDetails.</summary>
-    public static IResult ToNoContent(this Result result) =>
-        result.IsSuccess ? Results.NoContent() : result.ToProblem();
+    public static Results<NoContent, ProblemHttpResult> ToNoContent(this Result result) =>
+        result.IsSuccess ? TypedResults.NoContent() : result.ToProblem();
 
     /// <summary>نجاح الإنشاء ← 201 مع رابط المورد الجديد في ترويسة Location.</summary>
-    public static IResult ToCreated<T>(this Result<T> result, Func<T, string> location) =>
-        result.IsSuccess ? Results.Created(location(result.Value), result.Value) : result.ToProblem();
+    public static Results<Created<T>, ProblemHttpResult> ToCreated<T>(this Result<T> result, Func<T, string> location) =>
+        result.IsSuccess ? TypedResults.Created(location(result.Value), result.Value) : result.ToProblem();
 
     private static int StatusCode(ErrorType type) => type switch
     {

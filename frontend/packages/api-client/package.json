@@ -2,17 +2,20 @@
   "name": "@smartrep/api-client",
   "version": "0.1.0",
   "private": true,
-  "description": "أنواع ودوال الـ API مولّدة آلياً من وصف OpenAPI للخادم، فلا تُكتب الأنواع مرتين ولا تختلف عن الخادم",
+  "description": "أنواع ودوال الـ API مولّدة من العقد المحفوظ docs/api/openapi.json دون تشغيل الخادم، فلا تُكتب الأنواع مرتين ولا تختلف عن الخادم",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "generate": "npx --yes orval@7 --config orval.config.ts"
+    "generate": "orval --config orval.config.ts",
+    "postinstall": "npm run generate",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@smartrep/shared": "*"
   },
   "devDependencies": {
+    "orval": "^8.51.0",
     "typescript": "^5.9.0"
   }
 }

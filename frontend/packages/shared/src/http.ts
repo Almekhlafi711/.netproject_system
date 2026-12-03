@@ -60,7 +60,8 @@ export function createHttpClient({ baseUrl, session, credentials = "same-origin"
     const headers = new Headers(init.headers);
     const token = session.getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
-    if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    // الجسم JSON ما لم يُذكر غيره؛ أما FormData (رفع الملفات) فيضع المتصفح نوعها بحدودها
+    if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     headers.set("Accept-Language", "ar");
 
     const response = await fetch(`${baseUrl}${path}`, { ...init, headers, credentials });

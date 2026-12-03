@@ -1,3 +1,4 @@
+import { configureApiClient } from "@smartrep/api-client";
 import { ApiError, createHttpClient, type AuthResponse } from "@smartrep/shared";
 import { isOffline, NO_CONNECTION_MESSAGE, reportNetwork } from "./connection";
 
@@ -68,6 +69,12 @@ async function guarded<T>(write: boolean, call: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
+
+/** القراءة (GET وHEAD) مسموحة دون اتصال لتعرض خطأها؛ وما سواها كتابة. */
+const isWrite = (method: string | undefined) => !["GET", "HEAD"].includes((method ?? "GET").toUpperCase());
+
+// الدوال المولَّدة من العقد (@smartrep/api-client، F0.6) تمر بالعميل والحارس نفسيهما
+configureApiClient(<T>(url: string, init: RequestInit) => guarded(isWrite(init.method), () => http.request<T>(url, init)));
 
 export const api = {
   ...http,

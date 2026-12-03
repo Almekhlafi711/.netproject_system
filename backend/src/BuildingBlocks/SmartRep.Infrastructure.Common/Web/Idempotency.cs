@@ -57,12 +57,19 @@ public sealed class IdempotencyFilter : IEndpointFilter
 
         var result = await next(context);
 
+        // النتيجة المحددة النوع (Results<Created<T>, ProblemHttpResult>) تغلّف النتيجة الفعلية التي فيها الحالة والقيمة
+        var actual = result;
+        while (actual is INestedHttpResult nested)
+        {
+            actual = nested.Result;
+        }
+
         // نحفظ النتائج الناجحة فقط؛ الطلب الفاشل يمكن إعادة محاولته بعد تصحيح السبب
-        if (result is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 } statusResult)
+        if (actual is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 } statusResult)
         {
             // بنفس إعدادات JSON للواجهة (camelCase والتعدادات نصية)، فيطابق الرد المعاد الرد الأول حرفياً
             var json = httpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
-            var body = result is IValueHttpResult valueResult ? JsonSerializer.Serialize(valueResult.Value, json) : null;
+            var body = actual is IValueHttpResult valueResult ? JsonSerializer.Serialize(valueResult.Value, json) : null;
             await store.SaveAsync(
                 currentUser.UserId,
                 key,

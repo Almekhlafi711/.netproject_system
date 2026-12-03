@@ -67,6 +67,7 @@ public static class CompanySystemsEndpoints
                 return result.IsSuccess ? Results.Accepted(value: result.Value) : result.ToProblem();
             })
             .RequirePermission(Permissions.Integration.Manage)
+            .Produces<SyncQueued>(StatusCodes.Status202Accepted)
             .WithSummary("تشغيل فوري في الخلفية لمسار، أو لكل المسارات بالترتيب");
 
         sync.MapPut("{feed}/enabled", async (string feed, SetFeedEnabledRequest r, ICommandHandler<SetSyncFeedEnabledCommand> h, CancellationToken ct) =>

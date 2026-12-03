@@ -17,6 +17,7 @@
     "@fontsource/cairo": "^5.1.0",
     "@hookform/resolvers": "^5.0.0",
     "@microsoft/signalr": "^10.0.11",
+    "@smartrep/api-client": "*",
     "@smartrep/shared": "*",
     "@tanstack/react-query": "^5.0.0",
     "@tanstack/react-router": "^1.0.0",
