@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using Hangfire;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using SmartRep.Application.Abstractions.Integration;
 using SmartRep.Integration.Application.CompanySystems;
 using SmartRep.Integration.Application.Sync;
@@ -34,6 +36,14 @@ public sealed class CompanySystemsHarness
     {
         Host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
+            // لا يعالج مهام Hangfire: طابورها في القاعدة مشترك مع الخادم الأساسي، ومساراته وعميله هنا وهميان، فلو التقط
+            // مهمة من مهام الخادم الأساسي (المزامنة الأولى عند البدء، أو تشغيلاً يدوياً) لشغّلها بمسارات الاختبار
+            var hangfireServer = services
+                .Where(d => d.ServiceType == typeof(IHostedService) && d.ImplementationFactory?.Method.ReturnType == typeof(BackgroundJobServerHostedService))
+                .ToList();
+            hangfireServer.Count.ShouldBe(1, "خادم Hangfire لم يُعثر على تسجيله ليُزال من خادم المحاكاة");
+            services.Remove(hangfireServer[0]);
+
             services.AddSingleton<ICompanySystemsClient>(Client);
             services.AddSingleton<IReplicaApplier<TestItem>>(Applier);
             foreach (var feed in Feeds)

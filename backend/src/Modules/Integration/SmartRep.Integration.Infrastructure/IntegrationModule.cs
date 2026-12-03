@@ -82,7 +82,7 @@ public sealed class IntegrationModule : IModule
 
     /// <summary>
     /// أنظمة الشركة (ADR-0004): الاتصال بكل نظام بمحوّله المختار في الإعداد (F0.7)، والمنسّق والطابور والمرسِل، ومسارات
-    /// المزامنة المعرّفة في الكتالوج.
+    /// المزامنة المعرّفة في الكتالوج، والمزامنة الأولى عند بدء الخادم (F1.9b).
     /// </summary>
     private static void RegisterCompanySystems(IServiceCollection services, IConfiguration configuration)
     {
@@ -97,6 +97,7 @@ public sealed class IntegrationModule : IModule
         services.AddScoped<IOutboundQueue, OutboundQueue>();
         services.AddScoped<IntegrationJobs>();
         services.AddScoped<ISyncJobScheduler, HangfireSyncScheduler>();
+        services.AddHostedService<FirstSyncOnStartup>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder app) => IntegrationEndpoints.Map(app);

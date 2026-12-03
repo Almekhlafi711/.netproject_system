@@ -63,6 +63,29 @@ public sealed partial class SyncOrchestrator(
         }
     }
 
+    /// <summary>
+    /// المزامنة الأولى (F1.9b): كل مسار لم ينجح قط لشركة يعمل لها بترتيب الاعتماديات، فلا ينتظر التثبيت الجديد موعد الليل
+    /// ولا مستخدماً يملك إدارة التكامل. ما نجح مرة لا يُعاد هنا (يكمله موعده)، فلا شيء يعمل على قاعدة سبقت مزامنتها؛
+    /// وما فشل يبقى «لم ينجح قط» فيُعاد في المرة التالية.
+    /// </summary>
+    public async Task RunNeverSucceededAsync(string triggeredBy, CancellationToken cancellationToken)
+    {
+        var succeeded = (await db.SyncStates.AsNoTracking()
+                .Where(s => s.LastSuccessAtUtc != null)
+                .Select(s => new { s.CompanyId, s.Feed })
+                .ToListAsync(cancellationToken))
+            .Select(s => (s.CompanyId, s.Feed))
+            .ToHashSet();
+
+        foreach (var companyId in await organization.GetCompanyIdsAsync(cancellationToken))
+        {
+            foreach (var feed in _feeds.Where(f => !succeeded.Contains((companyId, f.Name))))
+            {
+                await RunAsync(companyId, feed, triggeredBy, cancellationToken);
+            }
+        }
+    }
+
     /// <summary>التشغيل اليدوي لمسار واحد (أو للكل بالترتيب إن لم يُحدد) لشركة المستخدم وحدها.</summary>
     public async Task RunForCompanyAsync(Guid companyId, string? feedName, string triggeredBy, CancellationToken cancellationToken)
     {

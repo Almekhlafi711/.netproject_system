@@ -2,7 +2,7 @@
 # الخادم: بناء بالتحذيرات أخطاءً، ثم الاختبارات الثلاث (الوحدة، المعمارية، التكامل على SQL Server 2022 حقيقي)،
 # ومنها مطابقة عقد الـ API المحفوظ docs/api/openapi.json (F0.3) ومصفوفة الصلاحيات للكود.
 # الواجهة: ثغرات الحزم (F0.4)، الأنواع (TypeScript strict)، ESLint، Vitest.
-# Docker (F0.2): بناء الصورتين وتشغيل compose، ثم /health ودخول admin.
+# Docker (F0.2): بناء الصورتين وتشغيل compose، ثم /health ودخول admin، ووصول الفروع بالمزامنة الأولى (F1.9b).
 # أي اختبار يفشل يُسقط الخط، ويظهر اسمه وسببه في سجل الخطوة وفي ملخص التشغيل.
 name: CI
 
@@ -159,7 +159,7 @@ jobs:
         run: npm run test:web
 
   # F0.2: النظام يعمل في Docker بأمر واحد. يبني الصورتين ويشغّل compose كما يفعل المطور، ثم يتحقق من معيار القبول:
-  # القاعدة تُنشأ، و/health يعيد 200، ويدخل admin بالـ API.
+  # القاعدة تُنشأ، و/health يعيد 200، ويدخل admin بالـ API؛ ومنذ F1.9b: الفروع تصل من المحاكي عند البدء.
   docker:
     name: Docker — compose up, health & login
     runs-on: ubuntu-24.04
@@ -186,6 +186,18 @@ jobs:
             -X POST http://127.0.0.1:5101/api/v1/auth/login -H 'Content-Type: application/json' \
             -d "{\"userName\":\"admin\",\"password\":\"$SMARTREP_ADMIN_PASSWORD\",\"deviceId\":\"ci-smoke\",\"deviceName\":\"ci\",\"platform\":\"web\"}"
           python3 -c "import json; d = json.load(open('login.json')); assert d['accessToken'] and d['user']['userName'] == 'admin'; print('admin logged in')"
+
+      # F1.9b: قاعدة جديدة والـ ERP (المحاكي) متاح: الشركة والفروع تصل عند البدء، دون موعدها الليلي ودون أي تدخل
+      - name: First sync on start
+        run: |
+          set -a; . ./.env; set +a
+          for _ in $(seq 1 60); do
+            branches=$(docker compose exec -T sqlserver /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$SMARTREP_SQL_PASSWORD" \
+              -d "${SMARTREP_DATABASE:-SmartRep}" -h -1 -W -b -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM org.Branches" | tr -d '[:space:]' || true)
+            if [[ "$branches" =~ ^[0-9]+$ ]] && [ "$branches" -gt 0 ]; then echo "branches synced on start: $branches"; exit 0; fi
+            sleep 2
+          done
+          echo "no branches 120 s after start"; exit 1
 
       - name: Container logs
         if: ${{ failure() }}

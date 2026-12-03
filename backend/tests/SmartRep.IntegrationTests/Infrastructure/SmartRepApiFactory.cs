@@ -38,13 +38,7 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // بيئة التطوير لتفعيل زرع المستخدمين التجريبيين
-        builder.UseEnvironment("Development");
-        builder.UseSetting("ConnectionStrings:Database", ConnectionString);
-        builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-at-least-32-bytes!!");
-        builder.UseSetting("Seed:MigrateOnStartup", "true");
-        builder.UseSetting("Seed:AdminPassword", Password);
-        builder.UseSetting("Seed:DemoPassword", Password);
+        UseTestSettings(builder, ConnectionString);
 
         // بيانات العرض ليست من مسار تشغيل الخادم (المرحلة 0.5): تُزرع بزارع أداة SmartRep.DemoData نفسه، فتبدأ الاختبارات
         // من الشركة التجريبية الكاملة كما يبنيها المطور محلياً
@@ -52,28 +46,81 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         {
             services.AddDemoData();
             services.AddSingleton<IStartupFilter, RemoteIpFromHeader>();
-            services.AddHttpClient(HttpCompanySystemsClient.ClientName(SourceSystems.Accounting))
-                .ConfigurePrimaryHttpMessageHandler(() => Simulator.Server.CreateHandler());
         });
+
+        // مجال المحاسبة في الـ ERP هو المحاكي الحقيقي داخل العملية (ADR-0007): الشركة والفروع تصل بالمزامنة كما في الإنتاج
+        UseAccountingSimulator(builder, Simulator);
+    }
+
+    /// <summary>
+    /// إعدادات كل خادم اختبار: القاعدة، والأسرار، والزرع، والـ ERP غير متاح. ومن أنظمة الشركة لا يُضبط إلا ما يضبطه
+    /// الخادم بنفسه (المحاسبة)، فلا إرسال حقيقي يتسابق مع الاختبارات. ومحرك المزامنة نفسه يُختبر بمحوّل وهمي في خادم
+    /// مستقل (CompanySystemsTests).
+    /// </summary>
+    public static void UseTestSettings(IWebHostBuilder builder, string connectionString)
+    {
+        // بيئة التطوير لتفعيل زرع المستخدمين التجريبيين (إن سجّل الخادم زارعها)
+        builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:Database", connectionString);
+        builder.UseSetting("Jwt:SigningKey", "integration-tests-signing-key-at-least-32-bytes!!");
+        builder.UseSetting("Seed:MigrateOnStartup", "true");
+        builder.UseSetting("Seed:AdminPassword", Password);
+        builder.UseSetting("Seed:DemoPassword", Password);
         builder.UseSetting("Demo:SimulateField", "false");
         builder.UseSetting("RateLimiting:AuthPermitLimit", "1000");
 
         // ERP غير متاح في الاختبارات (منفذ مغلق): الدفع يفشل دائماً فتبقى الدفعات معلّقة، ويُختبر السحب بالمفتاح بثبات
-        builder.UseSetting("Erp:BaseUrl", "http://127.0.0.1:9/");
+        builder.UseSetting("Erp:BaseUrl", UnreachableUrl);
 
-        // مجال المحاسبة في الـ ERP هو المحاكي الحقيقي داخل العملية (ADR-0007): الشركة والفروع تصل بالمزامنة كما في الإنتاج.
-        // بقية المجالات غير مضبوطة بعد (تُضبط مع وحداتها)، فلا إرسال حقيقي يتسابق مع الاختبارات. ومحرك المزامنة نفسه
-        // يُختبر بمحوّل وهمي في خادم مستقل (CompanySystemsTests)
         foreach (var system in new[] { SourceSystems.Hr, SourceSystems.Inventory, SourceSystems.Crm, SourceSystems.Sales })
         {
             builder.UseSetting($"CompanySystems:{system}:BaseUrl", string.Empty);
         }
 
-        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:BaseUrl", CompanySimulatorFactory.BaseUrl(SourceSystems.Accounting));
-        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:ApiKey", CompanySimulatorFactory.ApiKey);
-
         // سجلات أهدأ أثناء الاختبار: نخفي نصوص SQL ونُبقي التحذيرات والأخطاء
         builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
+    }
+
+    /// <summary>عنوان لا يجيب (منفذ مغلق على الجهاز نفسه): نظام خارجي متعطل.</summary>
+    public const string UnreachableUrl = "http://127.0.0.1:9/";
+
+    /// <summary>مجال المحاسبة هو المحاكي داخل العملية، أو نظام متعطل إن لم يُعطَ محاكٍ.</summary>
+    public static void UseAccountingSimulator(IWebHostBuilder builder, CompanySimulatorFactory? simulator)
+    {
+        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:ApiKey", CompanySimulatorFactory.ApiKey);
+        if (simulator is null)
+        {
+            builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:BaseUrl", UnreachableUrl);
+            return;
+        }
+
+        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:BaseUrl", CompanySimulatorFactory.BaseUrl(SourceSystems.Accounting));
+        builder.ConfigureTestServices(services => services.AddHttpClient(HttpCompanySystemsClient.ClientName(SourceSystems.Accounting))
+            .ConfigurePrimaryHttpMessageHandler(() => simulator.Server.CreateHandler()));
+    }
+
+    /// <summary>سلسلة اتصال قاعدة أخرى على خادم قاعدة الاختبار نفسه.</summary>
+    public static string ConnectionStringFor(string database) =>
+        new SqlConnectionStringBuilder(ConnectionString) { InitialCatalog = database }.ConnectionString;
+
+    /// <summary>يحذف القاعدة إن وُجدت، ولو كان فيها اتصالات مفتوحة.</summary>
+    public static async Task DropDatabaseAsync(string connectionString)
+    {
+        var csb = new SqlConnectionStringBuilder(connectionString);
+        var database = csb.InitialCatalog;
+        csb.InitialCatalog = "master";
+
+        await using var connection = new SqlConnection(csb.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            IF DB_ID(N'{database}') IS NOT NULL
+            BEGIN
+                ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+                DROP DATABASE [{database}];
+            END
+            """;
+        await command.ExecuteNonQueryAsync();
     }
 
     private sealed class RemoteIpFromHeader : IStartupFilter
@@ -96,21 +143,7 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
     public async ValueTask InitializeAsync()
     {
         // حذف قاعدة الاختبار القديمة إن وجدت
-        var csb = new SqlConnectionStringBuilder(ConnectionString);
-        var database = csb.InitialCatalog;
-        csb.InitialCatalog = "master";
-
-        await using var connection = new SqlConnection(csb.ConnectionString);
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            IF DB_ID(N'{database}') IS NOT NULL
-            BEGIN
-                ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                DROP DATABASE [{database}];
-            END
-            """;
-        await command.ExecuteNonQueryAsync();
+        await DropDatabaseAsync(ConnectionString);
 
         // إنشاء الخادم يطبّق الـ Migrations والزرع
         _ = Server;
