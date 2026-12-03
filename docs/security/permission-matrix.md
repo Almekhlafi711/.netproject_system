@@ -93,7 +93,9 @@
 |---|---|
 | `inventory.counts.perform` (جرد مخزون السيارة) | `inventory.adjustments.approve` (اعتماد تسويات الجرد) |
 | `field.trips.execute` (تنفيذ الرحلة والزيارات) | `field.closing.approve` (اعتماد فروق الإغلاق اليومي) |
+| `field.custody.request` (طلب عهدة (سلفة نقدية أو أصل)) | `field.custody.manage` (تسليم العهد وتسويتها بمحاضر موثقة) |
 | `sales.invoices.create` (إصدار فواتير البيع) | `governance.approvals.decide` (البت في طلبات الاعتماد) |
+| `sales.invoices.create` (إصدار فواتير البيع) | `sales.creditnotes.issue` (إصدار إشعار دائن على فاتورة مرحّلة) |
 
 وقواعد مكمّلة في منطق العمل: لا يعتمد المستخدم طلباً أنشأه بنفسه (BR-02)، ولا يملك مسؤول النظام ولا مسؤول
 تقنية المعلومات أي صلاحية تجارية (BR-03، ظاهر في القسم 1).

@@ -291,14 +291,19 @@ public static class Permissions
         };
 
     /// <summary>
-    /// أزواج صلاحيات متعارضة لا تُمنح لنفس المستخدم (FR-35: منع الجمع بين صلاحيات متعارضة).
-    /// مثال: من يجرد السيارة لا يعتمد تسوية فروق جرده (BR-02).
+    /// أزواج صلاحيات متعارضة لا تُمنح لنفس المستخدم (FR-35: منع الجمع بين صلاحيات متعارضة)، أساسيةً كانت أو إضافية.
+    /// معتمدة في مراجعة F1.11 مقابل BR-02: «لا يعتمد المستخدم طلباً أنشأه، ولا يعتمد المندوب تسوية فروق عهدته».
     /// </summary>
     public static readonly IReadOnlyList<(string First, string Second)> ConflictingPairs =
     [
+        // فروق عهدة المندوب: بضاعة سيارته، ونقده ومخزونه في الإغلاق، وعهده النقدية والأصول
         (Inventory.CountPerform, Inventory.AdjustmentApprove),
         (Field.Execute, Field.ClosingApprove),
+        (Field.CustodyRequest, Field.CustodyManage),
+
+        // البائع لا يعتمد تجاوزات بيعه (BR-06)، ولا يلغي أثر بيعه بإشعار دائن يُنقص دين العميل دون إرجاع بضاعة
         (Sales.InvoiceCreate, Governance.ApprovalsDecide),
+        (Sales.InvoiceCreate, Sales.CreditNoteIssue),
     ];
 
     /// <summary>

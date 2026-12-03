@@ -123,6 +123,24 @@ public sealed class PermissionGrantTests
             .Error.Code.ShouldBe("FR-35.ConflictingPermissions");
     }
 
+    /// <summary>
+    /// الزوجان المضافان في مراجعة F1.11 (BR-02)، والرفض يسمّي الزوج نفسه: لا زوج آخر يرفض هذه المنح.
+    /// </summary>
+    [Theory]
+    [InlineData(Roles.SalesRep, Permissions.Field.CustodyManage, Permissions.Field.CustodyRequest)]        // حامل العهدة لا يسوّيها
+    [InlineData(Roles.FieldSupervisor, Permissions.Field.CustodyManage, Permissions.Field.CustodyRequest)]
+    [InlineData(Roles.WarehouseKeeper, Permissions.Field.CustodyRequest, Permissions.Field.CustodyManage)] // ومن يسوّي العهد لا يحملها
+    [InlineData(Roles.SalesRep, Permissions.Sales.CreditNoteIssue, Permissions.Sales.InvoiceCreate)]      // البائع لا يلغي أثر بيعه
+    public void Rule4_CustodyAndCreditNotePairs_F1_11(string role, string permission, string conflictsWithBasic)
+    {
+        Permissions.DefaultRolePermissions[role].ShouldContain(conflictsWithBasic);
+
+        var error = Validate(permission, role).Error;
+        error.Code.ShouldBe("FR-35.ConflictingPermissions");
+        error.Message.ShouldContain($"«{conflictsWithBasic}»");
+        error.Message.ShouldContain($"«{permission}»");
+    }
+
     [Fact]
     public void GrantInRoleAlready_OrActiveAlready_OrUnknown_IsRejected()
     {

@@ -1,5 +1,8 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Microsoft.Data.SqlClient;
+using SmartRep.Application.Abstractions.Security;
 using SmartRep.Integration.Infrastructure.Jobs;
 using SmartRep.IntegrationTests.Infrastructure;
 
@@ -8,6 +11,7 @@ namespace SmartRep.IntegrationTests;
 /// <summary>
 /// F1.9b: المزامنة الأولى عند بدء الخادم، على تثبيت جديد بقاعدته الخاصة يُبدأ ثلاث مرات كما في الواقع: والـ ERP متعطل،
 /// ثم وهو متاح، ثم بعد أن تمت المزامنة. لا أحد يستدعي المزامنة في أي منها: الخادم وحده.
+/// ومعه القرار 3 من مراجعة الصلاحيات (F1.11): admin لا يشغّل المزامنة، ويصل إليها على التثبيت الفارغ بمسؤول تقنية ينشئه.
 /// </summary>
 [Collection(ApiCollection.Name)]
 public sealed class FirstSyncTests(SmartRepApiFactory factory)
@@ -15,6 +19,8 @@ public sealed class FirstSyncTests(SmartRepApiFactory factory)
     private static readonly string Database = SmartRepApiFactory.ConnectionStringFor("SmartRep_Tests_FreshInstall");
 
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(2);
+
+    private const string ItAdminName = "مسؤول التقنية الأول";
 
     [Fact]
     public async Task FreshInstall_SyncsOnStart_WithoutWaitingOrAnyone_AndNotAgainOnceSynced()
@@ -26,12 +32,33 @@ public sealed class FirstSyncTests(SmartRepApiFactory factory)
             // 1) أول بدء والـ ERP متعطل: الخادم يعمل ويُدخل، والمزامنة الأولى تسجل فشل المسارين ولا فروع
             await using (var down = new FreshInstallFactory(Database, accounting: null))
             {
-                var client = down.CreateClient();
-                (await client.GetAsync("/health", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
-                await SmartRepApiFactory.LoginAsync(client, SmartRepApiFactory.AdminUser, SmartRepApiFactory.Password, "android");
+                var admin = down.CreateClient();
+                (await admin.GetAsync("/health", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+                await AuthorizeAsync(admin, SmartRepApiFactory.AdminUser);
 
                 await EventuallyAsync("فشل المسارين في المزامنة الأولى", () => RunsAsync("Failed", ct), 2, ct);
                 (await CountAsync("SELECT COUNT(*) FROM org.Branches", ct)).ShouldBe(0);
+
+                // F1.11 (القرار 3): المزامنة اليدوية لمسؤول التقنية لا لـ admin، وadmin يصل إليها على تثبيت فارغ
+                // بإنشاء مسؤول تقنية: نطاقه «بلا» فلا يحتاج فرعاً، ودخول المتصفح لا يحتاج اعتماد جهاز
+                (await admin.PostAsJsonAsync("/api/v1/integration/sync/run", new { feed = (string?)null }, ct)).StatusCode
+                    .ShouldBe(HttpStatusCode.Forbidden);
+                var created = await admin.PostAsJsonAsync("/api/v1/identity/users", new
+                {
+                    userName = "itfirst",
+                    fullName = ItAdminName,
+                    temporaryPassword = SmartRepApiFactory.Password,
+                    roles = new[] { Roles.ItAdmin },
+                    scopeLevel = "None",
+                }, ct);
+                created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(ct));
+
+                var it = down.CreateClient();
+                await AuthorizeAsync(it, "itfirst", "web");
+                (await it.PostAsJsonAsync("/api/v1/integration/sync/run", new { feed = (string?)null }, ct)).StatusCode
+                    .ShouldBe(HttpStatusCode.Accepted);
+                await EventuallyAsync("تشغيل مسؤول التقنية للمسارين", () => CountAsync(
+                    $"SELECT COUNT(*) FROM erp.SyncRuns WHERE TriggeredBy = N'{ItAdminName}' AND Status = N'Failed'", ct), 2, ct);
             }
 
             // 2) البدء التالي والـ ERP متاح: الشركة والفروع تصل دون انتظار موعد ودون تدخل
@@ -62,6 +89,12 @@ public sealed class FirstSyncTests(SmartRepApiFactory factory)
             SqlConnection.ClearAllPools();
             await SmartRepApiFactory.DropDatabaseAsync(Database);
         }
+    }
+
+    private static async Task AuthorizeAsync(HttpClient client, string userName, string platform = "android")
+    {
+        var login = await SmartRepApiFactory.LoginAsync(client, userName, SmartRepApiFactory.Password, platform);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
     }
 
     private static Task<int> RunsAsync(string status, CancellationToken ct) => CountAsync(

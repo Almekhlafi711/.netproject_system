@@ -105,6 +105,15 @@ public sealed class PermissionGrantTests(SmartRepApiFactory factory)
         await ShouldFail(PostGrant(gm, financeId, Permissions.Sales.InvoiceCreate, "فوترة مؤقتة", null, ct),
             HttpStatusCode.UnprocessableEntity, "FR-35.ConflictingPermissions", ct);
 
+        // والزوجان من مراجعة F1.11 (BR-02): حامل العهدة لا يسوّيها، والبائع لا يصدر إشعاراً دائناً
+        await ShouldFail(PostGrant(gm, repId, Permissions.Field.CustodyManage, "تسوية عهد الفريق مؤقتاً", null, ct),
+            HttpStatusCode.UnprocessableEntity, "FR-35.ConflictingPermissions", ct);
+        await ShouldFail(PostGrant(gm, repId, Permissions.Sales.CreditNoteIssue, "إشعارات دائنة مؤقتة", null, ct),
+            HttpStatusCode.UnprocessableEntity, "FR-35.ConflictingPermissions", ct);
+        var forRep = (await gm.GetFromJsonAsync<UserPermissions>($"/api/v1/identity/users/{repId}/permissions", ct))!;
+        forRep.Grantable.ShouldNotContain(Permissions.Field.CustodyManage);
+        forRep.Grantable.ShouldNotContain(Permissions.Sales.CreditNoteIssue);
+
         // صلاحية ضمن الوظيفة أصلاً، أو مكررة، أو غير معروفة، أو بلا سبب، أو بمدة منتهية
         await ShouldFail(PostGrant(gm, financeId, Permissions.Catalog.Read, "موجودة أصلاً", null, ct), HttpStatusCode.UnprocessableEntity, "Identity.AlreadyInRole", ct);
         await GrantAsync(gm, financeId, PlansRead, "متابعة خطط السير لتقدير المصروفات", null, ct);
