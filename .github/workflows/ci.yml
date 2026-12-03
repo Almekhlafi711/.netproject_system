@@ -1,7 +1,7 @@
 # خط التكامل المستمر (F0.1، القرار D0.2): يعمل عند كل دفع إلى أي فرع، وعند كل Pull Request.
 # الخادم: بناء بالتحذيرات أخطاءً، ثم الاختبارات الثلاث (الوحدة، المعمارية، التكامل على SQL Server 2022 حقيقي)،
 # ومنها مطابقة عقد الـ API المحفوظ docs/api/openapi.json (F0.3) ومصفوفة الصلاحيات للكود.
-# الواجهة: الأنواع (TypeScript strict)، ESLint، Vitest.
+# الواجهة: ثغرات الحزم (F0.4)، الأنواع (TypeScript strict)، ESLint، Vitest.
 # Docker (F0.2): بناء الصورتين وتشغيل compose، ثم /health ودخول admin.
 # أي اختبار يفشل يُسقط الخط، ويظهر اسمه وسببه في سجل الخطوة وفي ملخص التشغيل.
 name: CI
@@ -141,6 +141,11 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      # F0.4: لا ثغرة عالية أو حرجة في حزم الواجهة. ثغرة تُنشر حديثاً تُسقط الخط حتى تُصلح (npm audit fix غالباً).
+      # الخادم لا يحتاج خطوة: فحص NuGet يعمل مع الاستعادة، وتحذيراته أخطاء (TreatWarningsAsErrors)
+      - name: Audit
+        run: npm audit --audit-level=high
 
       - name: Typecheck
         run: npm run typecheck

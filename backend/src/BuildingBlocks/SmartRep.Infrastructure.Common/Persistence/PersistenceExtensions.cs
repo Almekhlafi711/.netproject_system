@@ -31,7 +31,6 @@ public static class PersistenceExtensions
             options.UseSqlServer(connectionString, sql =>
             {
                 sql.MigrationsHistoryTable("__EFMigrationsHistory", schema);
-                sql.UseNetTopologySuite();
                 sql.EnableRetryOnFailure(maxRetryCount: 3);
             });
 
