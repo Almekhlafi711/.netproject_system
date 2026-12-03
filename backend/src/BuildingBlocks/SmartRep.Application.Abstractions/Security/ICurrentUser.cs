@@ -18,6 +18,9 @@ public interface ICurrentUser
 
     DataScope Scope { get; }
 
+    /// <summary>الجهاز الذي صدر له توكن الطلب الحالي؛ null لطلب بلا مستخدم (عميل خارجي أو مهمة خلفية).</summary>
+    string? DeviceId { get; }
+
     IReadOnlyCollection<string> Roles { get; }
 
     bool HasPermission(string permission);

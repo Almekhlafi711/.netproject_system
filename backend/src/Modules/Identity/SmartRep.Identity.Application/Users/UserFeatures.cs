@@ -7,6 +7,7 @@ using SmartRep.Application.Abstractions.Notifications;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Abstractions;
 using SmartRep.Identity.Application.Access;
+using SmartRep.Identity.Application.Auth;
 using SmartRep.Identity.Domain;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.SharedKernel.Primitives;
@@ -263,6 +264,9 @@ internal sealed class SetUserActiveHandler(
         user.IsActive = command.IsActive;
         await userManager.UpdateAsync(user);
 
+        // في الحالتين: الطلب المرفوض أثناء الإيقاف يخزّن مؤقتاً بصمة فارغة، فلو بقيت بعد إعادة التفعيل لرُفضت جلسته الجديدة
+        await stampCache.InvalidateAsync(user.Id, cancellationToken);
+
         if (!command.IsActive)
         {
             // الإيقاف يسري فوراً: نُبطل كل توكنات التجديد ونغيّر البصمة لرفض توكنات الوصول الحالية
@@ -287,13 +291,19 @@ internal sealed class SetUserActiveHandler(
 
 // ---------------------------------------------------------------------------
 
-/// <summary>إعادة تعيين كلمة مرور مستخدم نسيها (من المسؤول)، مع إلزامه بتغييرها عند الدخول.</summary>
+/// <summary>
+/// إعادة تعيين كلمة مرور مستخدم نسيها أو تسربت (من المسؤول)، مع إلزامه بتغييرها عند الدخول. تنتهي جلساته كلها (F1.3):
+/// من أخذ كلمة المرور القديمة لا يبقى داخلاً بتوكن صدر قبل إعادة التعيين.
+/// </summary>
 public sealed record ResetUserPasswordCommand(Guid UserId, string TemporaryPassword) : ICommand;
 
 internal sealed class ResetUserPasswordHandler(
     UserManager<AppUser> userManager,
+    IIdentityDbContext db,
     ICurrentUser currentUser,
-    ISecurityStampCache stampCache) : ICommandHandler<ResetUserPasswordCommand>
+    ISecurityStampCache stampCache,
+    ISessionSignal sessions,
+    TimeProvider timeProvider) : ICommandHandler<ResetUserPasswordCommand>
 {
     public async Task<Result> Handle(ResetUserPasswordCommand command, CancellationToken cancellationToken)
     {
@@ -313,7 +323,14 @@ internal sealed class ResetUserPasswordHandler(
         user.MustChangePassword = true;
         await userManager.SetLockoutEndDateAsync(user, null);
         await userManager.UpdateAsync(user);
+
+        // البصمة تغيّرت مع كلمة المرور فتُرفض توكنات الوصول، ولا يتجدد أي توكن تجديد صدر قبل الآن
+        await db.RevokeSessionsAsync(user.Id, "password-reset", timeProvider.GetUtcNow().UtcDateTime, null, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
         await stampCache.InvalidateAsync(user.Id, cancellationToken);
+
+        // متصفحه المفتوح يحاول التجديد فيُرفض فيخرج فوراً
+        await sessions.SessionChangedAsync([user.Id], "password-reset", cancellationToken);
         return Result.Success();
     }
 }

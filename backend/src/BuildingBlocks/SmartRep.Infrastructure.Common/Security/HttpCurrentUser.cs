@@ -32,6 +32,8 @@ public sealed class HttpCurrentUser(IHttpContextAccessor httpContextAccessor) : 
 
     public DataScope Scope => _scope ??= ReadScope();
 
+    public string? DeviceId => Principal?.FindFirstValue(SmartRepClaimTypes.DeviceId);
+
     public bool HasPermission(string permission)
     {
         _permissions ??= Principal?.FindAll(SmartRepClaimTypes.Permission).Select(c => c.Value).ToHashSet(StringComparer.Ordinal)

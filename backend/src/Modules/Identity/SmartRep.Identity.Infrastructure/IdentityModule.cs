@@ -133,6 +133,7 @@ public sealed class IdentityModule : IModule
                     },
 
                     // بعد التحقق من التوقيع: نتحقق أن بصمة الأمان ما زالت سارية (المستخدم لم يُوقف ولم تتغير صلاحياته)
+                    // وأن جهاز التوكن غير محظور
                     OnTokenValidated = async context =>
                     {
                         var principal = context.Principal!;
@@ -141,6 +142,7 @@ public sealed class IdentityModule : IModule
                                     && await validator.IsValidAsync(
                                         userId,
                                         principal.FindFirst(SmartRepClaimTypes.SecurityStamp)?.Value,
+                                        principal.FindFirst(SmartRepClaimTypes.DeviceId)?.Value,
                                         context.HttpContext.RequestAborted);
                         if (!valid)
                         {

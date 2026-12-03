@@ -70,10 +70,14 @@ internal sealed class GetUserDevicesHandler(IIdentityDbContext db, ICurrentUser 
     }
 }
 
-/// <summary>اعتماد جهاز أو حظره (مثل فقدان هاتف المندوب). الحظر يُبطل جلسات الجهاز فوراً.</summary>
+/// <summary>
+/// اعتماد جهاز أو حظره (مثل فقدان هاتف المندوب). الحظر يُنهي جلسة الجهاز: لا تتجدد، ويُرفض توكن وصولها القائم من الطلب
+/// التالي، وفي أسوأ الأحوال خلال دقيقتين مع أكثر من خادم (عمر الحالة المخزنة مؤقتاً)، دون حد الخمس دقائق المعتمد (F1.3).
+/// </summary>
 public sealed record SetDeviceStatusCommand(Guid UserId, Guid DeviceRecordId, bool IsApproved, bool IsBlocked) : ICommand;
 
-internal sealed class SetDeviceStatusHandler(IIdentityDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
+internal sealed class SetDeviceStatusHandler(
+    IIdentityDbContext db, ICurrentUser currentUser, ISecurityStampCache sessionCache, TimeProvider timeProvider)
     : ICommandHandler<SetDeviceStatusCommand>
 {
     public async Task<Result> Handle(SetDeviceStatusCommand command, CancellationToken cancellationToken)
@@ -107,6 +111,9 @@ internal sealed class SetDeviceStatusHandler(IIdentityDbContext db, ICurrentUser
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        // الحظر وفكّه كلاهما يسري من الطلب التالي، لا بعد انتهاء الحالة المخزنة مؤقتاً
+        await sessionCache.InvalidateAsync(command.UserId, cancellationToken);
         return Result.Success();
     }
 }

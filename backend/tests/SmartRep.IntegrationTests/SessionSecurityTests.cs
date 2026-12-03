@@ -9,8 +9,10 @@ using SmartRep.IntegrationTests.Infrastructure;
 namespace SmartRep.IntegrationTests;
 
 /// <summary>
-/// F1.1: السلوك القائم للدخول والجلسات، مثبتاً قبل أي تعديل على الهوية: القفل بعد 5 محاولات، وانتهاء الخمول، وإيقاف حساب
-/// أثناء جلسته، والجهاز المحظور. كل اختبار ينشئ موظفه، فلا يمس المستخدمين التجريبيين الذين تعتمد عليهم بقية الاختبارات.
+/// الجلسات وأمنها. F1.1: السلوك القائم مثبتاً قبل أي تعديل على الهوية: القفل بعد 5 محاولات، وانتهاء الخمول، وإيقاف حساب
+/// أثناء جلسته، والجهاز المحظور. F1.3: كلمة المرور تُنهي الجلسات (إعادة التعيين كلها، وتغيير المستخدم لها ما عدا جلسته)،
+/// وإعادة التفعيل تقبل الجلسة الجديدة فوراً، والجهاز المحظور يُرفض توكنه القائم.
+/// كل اختبار ينشئ موظفه، فلا يمس المستخدمين التجريبيين الذين تعتمد عليهم بقية الاختبارات.
 /// والوقت يُقدَّم بتعديل القاعدة (نهاية القفل، ووقت إصدار توكن التجديد) لا بالانتظار.
 /// </summary>
 [Collection(ApiCollection.Name)]
@@ -18,7 +20,9 @@ public sealed class SessionSecurityTests(SmartRepApiFactory factory)
 {
     private const string NewPassword = "Reset-Passw0rd-2026";
 
-    private sealed record Session(string AccessToken, string? RefreshToken);
+    private sealed record Session(string AccessToken, string? RefreshToken, Profile User);
+
+    private sealed record Profile(bool MustChangePassword);
 
     private sealed record Device(Guid Id, string DeviceId, bool IsApproved, bool IsBlocked);
 
@@ -120,11 +124,77 @@ public sealed class SessionSecurityTests(SmartRepApiFactory factory)
         await ShouldFail(Login(client, userName, SmartRepApiFactory.Password, "phone-1", ct), HttpStatusCode.Unauthorized, "Auth.AccountDisabled", ct);
         await ShouldFail(Login(client, userName, "wrong-password-1", "phone-1", ct), HttpStatusCode.Unauthorized, "Auth.InvalidCredentials", ct);
 
-        // إعادة التفعيل لا تعيد الجلسة القديمة: بصمتها تغيّرت، فيدخل من جديد
+        // إعادة التفعيل لا تعيد الجلسة القديمة: بصمتها تغيّرت، فيدخل من جديد، وتُقبل جلسته الجديدة من أول طلب
+        // (F1.3: كانت تُرفض حتى دقيقتين لأن الطلب المرفوض أثناء الإيقاف خزّن له بصمة فارغة)
         await SetActiveAsync(admin, userId, isActive: true, ct);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         (await client.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         await LoginAsync(client, userName, "phone-1", ct);
+        (await client.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task AdminPasswordReset_EndsEverySession()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var admin = await factory.CreateClientForAsync(SmartRepApiFactory.AdminUser);
+        var (userId, userName) = await CreateEmployeeAsync(admin, ct);
+        var phone = factory.CreateClient();
+        var tablet = factory.CreateClient();
+        var phoneSession = await LoginAsync(phone, userName, "phone-1", ct);
+        var tabletSession = await LoginAsync(tablet, userName, "tablet-1", ct);
+
+        var reset = await admin.PostAsJsonAsync($"/api/v1/identity/users/{userId}/reset-password", new { temporaryPassword = NewPassword }, ct);
+        reset.StatusCode.ShouldBe(HttpStatusCode.NoContent, await reset.Content.ReadAsStringAsync(ct));
+
+        // من أخذ كلمة المرور القديمة لا يبقى داخلاً: توكن الوصول يُرفض من الطلب التالي، ولا يتجدد أي توكن صدر قبل إعادة التعيين
+        (await phone.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await tablet.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await ShouldFail(Refresh(phone, phoneSession.RefreshToken!, "phone-1", ct), HttpStatusCode.Unauthorized, "Auth.InvalidRefreshToken", ct);
+        await ShouldFail(Refresh(tablet, tabletSession.RefreshToken!, "tablet-1", ct), HttpStatusCode.Unauthorized, "Auth.InvalidRefreshToken", ct);
+        (await ScalarAsync<int>(
+            "SELECT COUNT(*) FROM [identity].RefreshTokens WHERE UserId = @userId AND RevokedReason = 'password-reset'", userId, ct)).ShouldBe(2);
+
+        // كلمة المرور القديمة لم تعد تُدخل، والمؤقتة تُدخل وتُلزم بالتغيير
+        await ShouldFail(Login(phone, userName, SmartRepApiFactory.Password, "phone-1", ct), HttpStatusCode.Unauthorized, "Auth.InvalidCredentials", ct);
+        (await LoginAsync(phone, userName, "phone-1", ct, NewPassword)).User.MustChangePassword.ShouldBeTrue();
+        (await phone.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task OwnPasswordChange_EndsOtherDevices_AndKeepsTheCurrentSession()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var admin = await factory.CreateClientForAsync(SmartRepApiFactory.AdminUser);
+        var (userId, userName) = await CreateEmployeeAsync(admin, ct);
+        var current = factory.CreateClient();
+        var other = factory.CreateClient();
+        var currentSession = await LoginAsync(current, userName, "phone-1", ct);
+        var otherSession = await LoginAsync(other, userName, "phone-2", ct);
+
+        var change = await current.PostAsJsonAsync(
+            "/api/v1/auth/change-password", new { currentPassword = SmartRepApiFactory.Password, newPassword = NewPassword }, ct);
+        change.StatusCode.ShouldBe(HttpStatusCode.NoContent, await change.Content.ReadAsStringAsync(ct));
+
+        // جلسة الجهاز الآخر انتهت: لا تُقبل ولا تتجدد
+        (await other.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await ShouldFail(Refresh(other, otherSession.RefreshToken!, "phone-2", ct), HttpStatusCode.Unauthorized, "Auth.InvalidRefreshToken", ct);
+
+        // الجلسة الحالية تستمر: توكن وصولها صدر بالبصمة القديمة فيُرفض، وتجديدها يصدر توكناً بالجديدة
+        // (عميل الويب يجدد عند 401 ويعيد الطلب، فلا يلاحظ المستخدم شيئاً)
+        (await current.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        var renewed = await Refresh(current, currentSession.RefreshToken!, "phone-1", ct);
+        renewed.StatusCode.ShouldBe(HttpStatusCode.OK, await renewed.Content.ReadAsStringAsync(ct));
+        var session = (await renewed.Content.ReadFromJsonAsync<Session>(ct))!;
+        session.User.MustChangePassword.ShouldBeFalse();
+        current.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        (await current.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ScalarAsync<int>(
+            "SELECT COUNT(*) FROM [identity].RefreshTokens WHERE UserId = @userId AND RevokedReason = 'password-changed'", userId, ct)).ShouldBe(1);
+
+        // الجهاز الآخر يدخل بالجديدة فقط
+        await ShouldFail(Login(other, userName, SmartRepApiFactory.Password, "phone-2", ct), HttpStatusCode.Unauthorized, "Auth.InvalidCredentials", ct);
+        await LoginAsync(other, userName, "phone-2", ct, NewPassword);
     }
 
     [Fact]
@@ -145,6 +215,11 @@ public sealed class SessionSecurityTests(SmartRepApiFactory factory)
             $"/api/v1/identity/users/{userId}/devices/{device.Id}", new { isApproved = device.IsApproved, isBlocked = true }, ct);
         block.StatusCode.ShouldBe(HttpStatusCode.NoContent, await block.Content.ReadAsStringAsync(ct));
 
+        // توكن الوصول القائم على الجهاز المحظور يُرفض من الطلب التالي، لا بعد انتهاء عمره (F1.3، الحد المعتمد 5 دقائق)،
+        // وتوكن الجهاز الآخر يبقى مقبولاً دون تجديد
+        (await lost.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await other.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
         // جلسة الجهاز المحظور لا تتجدد (توكناته أُبطلت مع الحظر)، ولا يدخل منه ولو بكلمة المرور الصحيحة
         await ShouldFail(Refresh(lost, lostSession.RefreshToken!, "lost-phone", ct), HttpStatusCode.Unauthorized, "Auth.InvalidRefreshToken", ct);
         await ShouldFail(Login(lost, userName, SmartRepApiFactory.Password, "lost-phone", ct), HttpStatusCode.Forbidden, "Auth.DeviceBlocked", ct);
@@ -156,6 +231,13 @@ public sealed class SessionSecurityTests(SmartRepApiFactory factory)
         var otherRefresh = await Refresh(other, otherSession.RefreshToken!, "other-phone", ct);
         otherRefresh.StatusCode.ShouldBe(HttpStatusCode.OK, await otherRefresh.Content.ReadAsStringAsync(ct));
         await LoginAsync(other, userName, "other-phone", ct);
+
+        // فك الحظر (وُجد الهاتف): يدخل منه وتُقبل جلسته من أول طلب
+        var unblock = await admin.PutAsJsonAsync(
+            $"/api/v1/identity/users/{userId}/devices/{device.Id}", new { isApproved = true, isBlocked = false }, ct);
+        unblock.StatusCode.ShouldBe(HttpStatusCode.NoContent, await unblock.Content.ReadAsStringAsync(ct));
+        await LoginAsync(lost, userName, "lost-phone", ct);
+        (await lost.GetAsync("/api/v1/auth/me", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     // ---------------------------------------------------------------------------

@@ -71,7 +71,7 @@ internal sealed class GetCurrentUserHandler(IIdentityDbContext db, ICurrentUser 
 }
 
 // ---------------------------------------------------------------------------
-// تغيير كلمة المرور من المستخدم نفسه. يغيّر بصمة الأمان فتُبطل جلساته على الأجهزة الأخرى.
+// تغيير كلمة المرور من المستخدم نفسه (F1.3): تنتهي جلساته على الأجهزة الأخرى، وتستمر جلسة هذا الجهاز.
 // ---------------------------------------------------------------------------
 
 public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : ICommand;
@@ -90,8 +90,10 @@ internal sealed class ChangePasswordValidator : AbstractValidator<ChangePassword
 
 internal sealed class ChangePasswordHandler(
     UserManager<AppUser> userManager,
+    IIdentityDbContext db,
     ICurrentUser currentUser,
-    ISecurityStampCache stampCache) : ICommandHandler<ChangePasswordCommand>
+    ISecurityStampCache stampCache,
+    TimeProvider timeProvider) : ICommandHandler<ChangePasswordCommand>
 {
     public async Task<Result> Handle(ChangePasswordCommand command, CancellationToken cancellationToken)
     {
@@ -110,6 +112,12 @@ internal sealed class ChangePasswordHandler(
 
         user.MustChangePassword = false;
         await userManager.UpdateAsync(user);
+
+        // من عرف كلمة المرور القديمة لا تبقى له جلسة: جلسات الأجهزة الأخرى لا تتجدد، وتوكنات وصولها تُرفض بالبصمة الجديدة.
+        // وجلسة هذا الجهاز تستمر: توكن تجديدها يصدر توكن وصول بالبصمة الجديدة
+        await db.RevokeSessionsAsync(
+            user.Id, "password-changed", timeProvider.GetUtcNow().UtcDateTime, currentUser.DeviceId, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
         await stampCache.InvalidateAsync(user.Id, cancellationToken);
         return Result.Success();
     }
