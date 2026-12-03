@@ -7,7 +7,7 @@
 
 يدير النظام عمل المناديب من التخطيط حتى الإغلاق اليومي، ويتتبعهم جغرافياً، ويحتسب صافي الربح الحقيقي لكل مندوب وموزع ووكيل لحظة وقوع العملية.
 
-📄 وثيقة المتطلبات: [docs/requirements](docs/requirements) · 🗺️ خطة العمل (السبرنتات): [docs/plan](docs/plan/README.md) · 🏛️ المعمارية: [docs/architecture.md](docs/architecture.md) · 🔌 عقد الـ API: [docs/api](docs/api/README.md) · 🔗 عقد التكامل مع الـ ERP: [docs/integration/contract](docs/integration/contract/README.md) · 🧩 إضافة ميزة: [docs/how-to-add-feature.md](docs/how-to-add-feature.md) · 🗄️ قاعدة البيانات: [docs/database](docs/database/README.md) · 🧰 التقنيات: [docs/engineering/tech-stack.md](docs/engineering/tech-stack.md) · 📊 التحليل الشامل (لقطة 2026-11-29): [docs/system-analysis.md](docs/system-analysis.md)
+📄 وثيقة المتطلبات: [docs/requirements](docs/requirements) · 🗺️ خطة العمل (السبرنتات): [docs/plan](docs/plan/README.md) · 📈 التقدم وتقارير البوابات: [docs/progress](docs/progress/README.md) · 🏛️ المعمارية: [docs/architecture.md](docs/architecture.md) · 🔌 عقد الـ API: [docs/api](docs/api/README.md) · 🔗 عقد التكامل مع الـ ERP: [docs/integration/contract](docs/integration/contract/README.md) · 🧩 إضافة ميزة: [docs/how-to-add-feature.md](docs/how-to-add-feature.md) · 🗄️ قاعدة البيانات: [docs/database](docs/database/README.md) · 🧰 التقنيات: [docs/engineering/tech-stack.md](docs/engineering/tech-stack.md) · 📊 التحليل الشامل (لقطة 2026-11-29): [docs/system-analysis.md](docs/system-analysis.md)
 
 ## هيكل المستودع
 
