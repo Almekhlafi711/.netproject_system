@@ -1,5 +1,6 @@
 # خط التكامل المستمر (F0.1، القرار D0.2): يعمل عند كل دفع إلى أي فرع، وعند كل Pull Request.
-# الخادم: بناء بالتحذيرات أخطاءً، ثم الاختبارات الثلاث (الوحدة، المعمارية، التكامل على SQL Server 2022 حقيقي).
+# الخادم: بناء بالتحذيرات أخطاءً، ثم الاختبارات الثلاث (الوحدة، المعمارية، التكامل على SQL Server 2022 حقيقي)،
+# ومنها مطابقة عقد الـ API المحفوظ docs/api/openapi.json (F0.3) ومصفوفة الصلاحيات للكود.
 # الواجهة: الأنواع (TypeScript strict)، ESLint، Vitest.
 # Docker (F0.2): بناء الصورتين وتشغيل compose، ثم /health ودخول admin.
 # أي اختبار يفشل يُسقط الخط، ويظهر اسمه وسببه في سجل الخطوة وفي ملخص التشغيل.
@@ -79,7 +80,7 @@ jobs:
       - name: Build
         run: dotnet build SmartRep.slnx -c Release --no-restore
 
-      # الوحدة + المعمارية + التكامل (ومنها: نموذج كل وحدة يطابق آخر Migration فيها)
+      # الوحدة + المعمارية + التكامل (ومنها: نموذج كل وحدة يطابق آخر Migration فيها، والعقد المحفوظ يطابق الكود)
       - name: Test
         run: >-
           dotnet test --solution SmartRep.slnx -c Release --no-build
@@ -105,6 +106,18 @@ jobs:
           path: TestResults
           if-no-files-found: ignore
           retention-days: 14
+
+      # العقود المولَّدة من الكود (عقد الـ API ومصفوفة الصلاحيات) حين تخالف المحفوظ: النسخة الجديدة جاهزة للمراجعة
+      - name: Upload generated contracts
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-contracts
+          path: |
+            /tmp/openapi.generated.json
+            /tmp/permission-matrix.generated.md
+          if-no-files-found: ignore
+          retention-days: 7
 
   frontend:
     name: Frontend — types, lint & tests

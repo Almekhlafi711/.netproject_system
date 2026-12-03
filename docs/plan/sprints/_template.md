@@ -63,5 +63,7 @@
 
 ## أثر على الواجهة
 
+<!-- المصدر: رسالة فشل OpenApiContractTests أو فرق docs/api/openapi.json في السبرنت (docs/api/README.md) -->
+
 | التغيير في الـ API | الشاشة |
 |---|---|
