@@ -36,7 +36,11 @@ public sealed class IntegrationModule : IModule
         services.AddScoped<IIntegrationDbContext>(sp => sp.GetRequiredService<IntegrationDbContext>());
         services.AddApplicationHandlers(Application.AssemblyReference.Assembly);
 
-        services.AddOptions<ErpOptions>().Bind(configuration.GetSection(ErpOptions.SectionName));
+        services.AddOptions<ErpOptions>().Bind(configuration.GetSection(ErpOptions.SectionName))
+            .Validate(
+                o => o.BaseUrl is { IsAbsoluteUri: true, Scheme: "http" or "https" },
+                "Erp:BaseUrl يجب أن يكون عنواناً مطلقاً يبدأ بـ http أو https.")
+            .ValidateOnStart();
 
         // عميل HTTP مُدار (يعيد استخدام الاتصالات) مع مرونة قياسية:
         // إعادة المحاولة بتأخير متزايد، قاطع دائرة يوقف الطلبات مؤقتاً إن تعطّل ERP، ومهلة لكل محاولة
@@ -90,6 +94,8 @@ public sealed class IntegrationModule : IModule
                 options.Systems[system.Key] = system.Get<CompanySystemEndpoint>() ?? new CompanySystemEndpoint();
             }
         });
+        services.AddOptions<CompanySystemsOptions>().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<CompanySystemsOptions>, CompanySystemsOptionsValidator>();
 
         foreach (var system in SourceSystems.All)
         {

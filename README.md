@@ -55,6 +55,32 @@ docs/                         الوثائق وقرارات المعمارية (
 - SQL Server 2022 (نسخة Developer المجانية تكفي للتطوير)
 - Node.js 22 أو أحدث (للواجهات)
 - أداة EF Core: `dotnet tool install --global dotnet-ef`
+- أو Docker وحده للتشغيل السريع (القسم التالي)
+
+## التشغيل بـ Docker (أمر واحد)
+
+أسرع طريقة: الخادم ومحاكي أنظمة الشركة وSQL Server 2022 في حاويات، ولا يلزم على الجهاز إلا Docker.
+
+```bash
+./scripts/docker-env.sh            # مرة واحدة: ينشئ .env بأسرار عشوائية ويطبع كلمة مرور admin (ويندوز: scripts/docker-env.ps1)
+docker compose up -d --build       # يبني ويشغّل؛ الخادم ينشئ القاعدة ويطبّق الـ Migrations ويزرع admin
+```
+
+| الرابط | الوصف |
+|---|---|
+| http://localhost:5101/health | فحص الصحة (يفحص القاعدة) |
+| http://localhost:5101/scalar | توثيق الـ API التفاعلي |
+| http://localhost:5201/scalar | محاكي أنظمة الشركة (الـ ERP) |
+| `localhost,1433` بالمستخدم `sa` | القاعدة (كلمة المرور في `.env`) |
+
+- **بيانات العرض** (الشركة التجريبية الكاملة) تُزرع من الجهاز بعد التشغيل، وتحتاج .NET SDK 10:
+  `./scripts/docker-demo-data.sh` (ويندوز: `scripts/docker-demo-data.ps1`). للعرض الكامل ابدأ بقاعدة جديدة:
+  `docker compose down -v` ثم `up` ثم السكربت.
+- **الواجهة** على الخادم في Docker: `SMARTREP_API_URL=http://localhost:5101 npm run dev:web` من مجلد `frontend`.
+- **الأسرار** من متغيرات البيئة فقط (`.env` لا يُرفع)؛ ونقص أي منها يوقف `docker compose` برسالة تسمّيه. والإعداد
+  الخاطئ (عنوان نظام أو مفتاح) يوقف الخادم عند بدء التشغيل برسالة تسمّي المفتاح.
+- `docker compose down` يوقف ويحفظ البيانات، و`docker compose down -v` يحذفها.
+- هذا تشغيل التطوير والعرض؛ نشر الإنتاج (بروكسي TLS، حسابات قاعدة أقل صلاحية) في سبرنت 14.
 
 ## تشغيل الخادم أول مرة
 

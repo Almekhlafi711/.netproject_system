@@ -31,6 +31,10 @@ if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>(
 
 var app = builder.Build();
 
+// الإعدادات تُفحص قبل أي عمل على القاعدة (القرار T-3): إعداد ناقص أو خاطئ يوقف التشغيل برسالة تسمّي المفتاح.
+// ValidateOnStart وحده لا يكفي هنا لأنه يعمل عند RunAsync، أي بعد تهيئة القاعدة
+app.Services.GetService<Microsoft.Extensions.Options.IStartupValidator>()?.Validate();
+
 // تهيئة القاعدة أولاً (Migrations + الزرع)، لأن تسجيل مهام Hangfire يحتاج القاعدة موجودة
 await app.InitializeDatabaseAsync(modules);
 

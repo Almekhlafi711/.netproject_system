@@ -10,7 +10,7 @@ namespace SmartRep.IntegrationTests;
 ///  - كل schema وجدول وعمود له وصف عربي (MS_Description) مأخوذ من تعليقات الكود، فلا يُضاف عمود بلا توثيق.
 ///  - قيود CHECK ترفض البيانات المستحيلة حتى لو كُتبت بـ SQL مباشر متجاوزةً الكود.
 ///  - جداول التدقيق والأرشيف من نوع Ledger للإضافة فقط.
-///  - نموذج كل وحدة يطابق آخر Migration فيها.
+///  - نموذج كل وحدة يطابق آخر Migration فيها، والقراءة بنسخة مثبتة (READ_COMMITTED_SNAPSHOT).
 /// </summary>
 [Collection(ApiCollection.Name)]
 public sealed class DatabaseDesignTests(SmartRepApiFactory factory)
@@ -74,6 +74,18 @@ public sealed class DatabaseDesignTests(SmartRepApiFactory factory)
             """, ct);
 
         Assert.Equal(["gov.ArchiveVersions", "gov.AuditLogs"], ledgers);
+    }
+
+    /// <summary>القرار DB-1: القراءة بنسخة مثبتة، فلا تحجب التقارير الطويلة الترحيلَ ولا يحجبها.</summary>
+    [Fact]
+    public async Task Database_UsesReadCommittedSnapshot()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = await OpenAsync(ct);
+        var value = await ReadListAsync(connection,
+            "SELECT CAST(is_read_committed_snapshot_on AS nvarchar(1)) FROM sys.databases WHERE database_id = DB_ID()", ct);
+
+        Assert.Equal(["1"], value);
     }
 
     /// <summary>

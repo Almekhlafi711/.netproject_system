@@ -1,6 +1,7 @@
 # خط التكامل المستمر (F0.1، القرار D0.2): يعمل عند كل دفع إلى أي فرع، وعند كل Pull Request.
 # الخادم: بناء بالتحذيرات أخطاءً، ثم الاختبارات الثلاث (الوحدة، المعمارية، التكامل على SQL Server 2022 حقيقي).
 # الواجهة: الأنواع (TypeScript strict)، ESLint، Vitest.
+# Docker (F0.2): بناء الصورتين وتشغيل compose، ثم /health ودخول admin.
 # أي اختبار يفشل يُسقط الخط، ويظهر اسمه وسببه في سجل الخطوة وفي ملخص التشغيل.
 name: CI
 
@@ -136,3 +137,40 @@ jobs:
 
       - name: Test
         run: npm run test:web
+
+  # F0.2: النظام يعمل في Docker بأمر واحد. يبني الصورتين ويشغّل compose كما يفعل المطور، ثم يتحقق من معيار القبول:
+  # القاعدة تُنشأ، و/health يعيد 200، ويدخل admin بالـ API.
+  docker:
+    name: Docker — compose up, health & login
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # أسرار عشوائية لهذا التشغيل فقط؛ لا تُطبع في السجل
+      - name: Generate .env
+        run: ./scripts/docker-env.sh > /dev/null
+
+      - name: Build & start
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Health
+        run: curl --fail --silent --show-error http://127.0.0.1:5101/health
+
+      - name: Admin login
+        run: |
+          set -a; . ./.env; set +a
+          curl --fail-with-body --silent --show-error -o login.json \
+            -X POST http://127.0.0.1:5101/api/v1/auth/login -H 'Content-Type: application/json' \
+            -d "{\"userName\":\"admin\",\"password\":\"$SMARTREP_ADMIN_PASSWORD\",\"deviceId\":\"ci-smoke\",\"deviceName\":\"ci\",\"platform\":\"web\"}"
+          python3 -c "import json; d = json.load(open('login.json')); assert d['accessToken'] and d['user']['userName'] == 'admin'; print('admin logged in')"
+
+      - name: Container logs
+        if: ${{ failure() }}
+        run: docker compose logs --no-color
+
+      - name: Stop
+        if: ${{ always() }}
+        run: docker compose down -v

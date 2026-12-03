@@ -1,0 +1,85 @@
+# ============================================================================
+# SmartRep بأمر واحد (F0.2): الخادم + محاكي أنظمة الشركة + SQL Server 2022.
+#
+#   ./scripts/docker-env.sh        (أو scripts/docker-env.ps1 في ويندوز) — ينشئ .env بأسرار عشوائية، مرة واحدة
+#   docker compose up -d --build   — يبني ويشغّل؛ والخادم ينشئ القاعدة ويطبّق الـ Migrations ويزرع المسؤول
+#
+# الخادم: http://localhost:5101 (الصحة /health، التوثيق /scalar) · المحاكي: http://localhost:5201/scalar
+# الأسرار من متغيرات البيئة فقط (.env لا يُرفع)؛ وغيابها يوقف التشغيل برسالة تسمّيها.
+# هذا ملف التطوير والعرض المحلي؛ نشر الإنتاج (بروكسي TLS، حسابات أقل صلاحية) في F14.2.
+# ============================================================================
+name: smartrep
+
+x-company-system-key: &simulator-key ${SMARTREP_SIMULATOR_API_KEY:?اضبط SMARTREP_SIMULATOR_API_KEY في .env (scripts/docker-env.sh)}
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SMARTREP_SQL_PASSWORD:?اضبط SMARTREP_SQL_PASSWORD في .env (scripts/docker-env.sh)}
+    ports:
+      # للوصول من الجهاز (SSMS، أداة بيانات العرض)؛ على localhost فقط افتراضياً
+      - "${SMARTREP_BIND_ADDRESS:-127.0.0.1}:${SMARTREP_SQL_PORT:-1433}:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  simulator:
+    build:
+      context: .
+      dockerfile: backend/src/Tools/SmartRep.CompanySimulator/Dockerfile
+    image: smartrep/company-simulator:dev
+    environment:
+      ApiKey: *simulator-key
+    ports:
+      - "${SMARTREP_BIND_ADDRESS:-127.0.0.1}:${SMARTREP_SIMULATOR_PORT:-5201}:8080"
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/src/Host/SmartRep.Api/Dockerfile
+    image: smartrep/api:dev
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      simulator:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${SMARTREP_ENVIRONMENT:-Development}
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=${SMARTREP_DATABASE:-SmartRep};User Id=sa;Password=${SMARTREP_SQL_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      Jwt__SigningKey: ${SMARTREP_JWT_SIGNING_KEY:?اضبط SMARTREP_JWT_SIGNING_KEY في .env (scripts/docker-env.sh)}
+      Seed__MigrateOnStartup: "true"
+      Seed__AdminPassword: ${SMARTREP_ADMIN_PASSWORD:?اضبط SMARTREP_ADMIN_PASSWORD في .env (scripts/docker-env.sh)}
+      # أنظمة الشركة كلها من المحاكي داخل شبكة compose (عقد التكامل v1)
+      Erp__BaseUrl: http://simulator:8080/
+      Erp__ApiKey: *simulator-key
+      CompanySystems__hr__BaseUrl: http://simulator:8080/hr/v1/
+      CompanySystems__hr__ApiKey: *simulator-key
+      CompanySystems__accounting__BaseUrl: http://simulator:8080/accounting/v1/
+      CompanySystems__accounting__ApiKey: *simulator-key
+      CompanySystems__inventory__BaseUrl: http://simulator:8080/inventory/v1/
+      CompanySystems__inventory__ApiKey: *simulator-key
+      CompanySystems__crm__BaseUrl: http://simulator:8080/crm/v1/
+      CompanySystems__crm__ApiKey: *simulator-key
+      CompanySystems__sales__BaseUrl: http://simulator:8080/sales/v1/
+      CompanySystems__sales__ApiKey: *simulator-key
+    ports:
+      - "${SMARTREP_BIND_ADDRESS:-127.0.0.1}:${SMARTREP_API_PORT:-5101}:8080"
+    volumes:
+      - api-files:/app/App_Data/files
+      - api-keys:/home/app/.aspnet/DataProtection-Keys
+    restart: unless-stopped
+
+volumes:
+  sqlserver-data:
+  api-files:
+  api-keys:

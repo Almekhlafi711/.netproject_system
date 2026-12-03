@@ -1,0 +1,15 @@
+# سياق بناء صور Docker هو جذر المستودع (F0.2)، لأن قواعد المحللات (.editorconfig) وإصدار الـ SDK (global.json) في الجذر،
+# والبناء يعامل التحذيرات أخطاءً فلا يصح بدونها. يُسمح بما يحتاجه البناء فقط: الواجهة والوثائق والاختبارات ونواتج
+# البناء المحلية والملفات المرفوعة والسجلات خارج السياق، فيبقى صغيراً ولا تتسرب ملفات محلية إلى الصورة.
+*
+!.editorconfig
+!global.json
+!backend/
+backend/**/bin/
+backend/**/obj/
+backend/**/TestResults/
+backend/**/logs/
+backend/**/App_Data/files/
+backend/**/*.user
+backend/**/Dockerfile*
+backend/tests/

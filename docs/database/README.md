@@ -92,11 +92,14 @@
 
 ### النشر في الإنتاج
 
-1. `Seed:MigrateOnStartup=false` في إعدادات التطبيق.
-2. تطبيق الـ Migrations بحساب `smartrep_migrator` (خطوة النشر)، ثم مزامنة الأوصاف.
-3. تنفيذ `security-least-privilege.sql` (آمن للتكرار بعد كل نشر).
-4. اتصال التطبيق بحساب عضو في `smartrep_app` فقط.
-5. تفعيل TDE مرة واحدة بعد حفظ نسخة الشهادة خارج الخادم.
+1. عند إنشاء القاعدة، بحساب مسؤول القاعدة مرة واحدة:
+   `ALTER DATABASE SmartRep SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;` (القرار DB-1). الـ Migration
+   `F0_2_ReadCommittedSnapshot` تجده مفعّلاً فتتخطاه، لأن حساب النشر لا يملك صلاحية `ALTER DATABASE`.
+2. `Seed:MigrateOnStartup=false` في إعدادات التطبيق.
+3. تطبيق الـ Migrations بحساب `smartrep_migrator` (خطوة النشر)، ثم مزامنة الأوصاف.
+4. تنفيذ `security-least-privilege.sql` (آمن للتكرار بعد كل نشر).
+5. اتصال التطبيق بحساب عضو في `smartrep_app` فقط.
+6. تفعيل TDE مرة واحدة بعد حفظ نسخة الشهادة خارج الخادم.
 
 ## 6. التوثيق داخل القاعدة
 

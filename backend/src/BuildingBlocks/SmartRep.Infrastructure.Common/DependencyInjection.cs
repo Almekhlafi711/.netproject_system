@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using SmartRep.Application.Abstractions.Files;
 using SmartRep.Infrastructure.Common.Files;
 using SmartRep.Application.Abstractions.Security;
+using SmartRep.Infrastructure.Common.Persistence;
 using SmartRep.Infrastructure.Common.Persistence.Interceptors;
 using SmartRep.Infrastructure.Common.Security;
 using SmartRep.Infrastructure.Common.Web;
@@ -21,7 +23,11 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
 
         // مخزن الملفات (المرفقات)
-        services.AddOptions<FileStorageOptions>().Bind(configuration.GetSection(FileStorageOptions.SectionName));
+        services.AddOptions<FileStorageOptions>().Bind(configuration.GetSection(FileStorageOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<FileStorageOptions>, FileStorageOptionsValidator>();
+
+        // سلسلة اتصال القاعدة تُفحص عند بدء التشغيل مع بقية الإعدادات
+        DatabaseOptions.Register(services, configuration);
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
 

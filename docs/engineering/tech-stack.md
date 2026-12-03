@@ -30,7 +30,7 @@
 | الاختبار | xUnit v3، Shouldly، NSubstitute، NetArchTest، Mvc.Testing | 4.0 / 4.3 / 6.2 / 1.3 / 10.0 |
 | الواجهة | React 19، TypeScript 5.9 strict، Vite 7، TanStack Query وRouter، Tailwind 4، React Hook Form + Zod 4، Leaflet، SignalR client | — |
 | اختبار الواجهة | Vitest 5، Testing Library، jsdom | — |
-| النشر | Docker + Compose (F0.2، F14.2)، GitHub Actions (F0.1) | — |
+| النشر | Docker + Compose (F0.2 ✅، الإنتاج F14.2)، GitHub Actions (F0.1 ✅) | — |
 
 ---
 
@@ -44,7 +44,7 @@
 | 2 | تاريخ الويب | معمارية **API + تطبيق صفحة واحدة (SPA)**: الخادم لا يرسم صفحات، والواجهة تستهلك العقد نفسه الذي يستهلكه الـ ERP والتطبيق المؤجل | عقد واحد لكل المستهلكين | ✅ |
 | 3 | الشبكات وأساسيات HTTP | HTTPS إلزامي (`UseHttpsRedirection` + HSTS)؛ رؤوس أمان بوسيط خاص؛ كوكي التجديد `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`؛ CORS بقائمة أصول محددة؛ رؤوس خاصة `Idempotency-Key` و`X-Api-Key`؛ ضغط الاستجابة وTLS في البروكسي العكسي | لا HTTP صريح خارج التطوير؛ لا أصل `*` | ✅ (البروكسي ⬜ F14.2) |
 | 4 | هيكل ASP.NET Core | استضافة `WebApplication` الدنيا؛ `Program.cs` قصير يستدعي امتدادات في `Host/Extensions` (الأمان، التوثيق، القياس، الثبات، خط المعالجة)؛ كل وحدة تسجّل نفسها بـ `Add<Module>Module` و`Map<Module>Endpoints` | لا منطق في `Program.cs` | ✅ |
-| 5 | الإعدادات | `appsettings.json` (بلا أسرار) + `appsettings.Development.json` + متغيرات البيئة + user-secrets (4 مشاريع)؛ نمط Options بفئات (`JwtOptions`، `CompanySystemsOptions`، `ErpOptions`، `FileStorageOptions`، `SeedOptions`)؛ **وإعدادات العمل** في `gov.SystemPolicies` تتغير وقت التشغيل دون نشر | الإعداد الثابت في Options، وقاعدة العمل في السياسات؛ **كل Options بـ `ValidateOnStart`** | 🟡 (اليوم `JwtOptions` وحدها؛ الباقي ضمن F0.2، T-3) |
+| 5 | الإعدادات | `appsettings.json` (بلا أسرار) + `appsettings.Development.json` + متغيرات البيئة + user-secrets (4 مشاريع)؛ نمط Options بفئات (`JwtOptions`، `CompanySystemsOptions`، `ErpOptions`، `FileStorageOptions`، `SeedOptions`)؛ **وإعدادات العمل** في `gov.SystemPolicies` تتغير وقت التشغيل دون نشر | الإعداد الثابت في Options، وقاعدة العمل في السياسات؛ **كل Options بـ `ValidateOnStart`** | ✅ (F0.2: القاعدة، المرفقات، الـ ERP، أنظمة الشركة، JWT — تُفحص قبل تهيئة القاعدة) |
 | 6 | حقن الاعتماديات | الحاوية المدمجة؛ Scrutor يمسح المعالجات والمدققات ويزيّنها (`ValidationDecorator`، `LoggingDecorator`)؛ الأعمار: `DbContext` والمعالجات Scoped، `TimeProvider` وHybridCache Singleton؛ الوصول لوحدة أخرى عبر واجهة دليل (`I*Directory`) لا عبر `DbContext`ها | لا `new` لخدمة؛ لا Service Locator؛ لا Singleton يحمل Scoped | ✅ (اختيار محوّل الـ ERP بالإعداد ⬜ F0.7) |
 | 7 | الوسائط (Middleware) | الترتيب: معالج الاستثناءات ← سجل الطلبات ← رؤوس الأمان ← HSTS ← HTTPS ← CORS ← المصادقة ← التفويض ← حد الطلبات؛ ثم `/health` والمسارات | الترتيب جزء من الأمان: لا وسيط قبل معالج الاستثناءات، وحد الطلبات بعد المصادقة ليُقسَم بالمستخدم | ✅ |
 
@@ -76,7 +76,7 @@
 | # | الوحدة | ماذا نستخدم وكيف | المعيار الملزم | الحالة |
 |---|---|---|---|---|
 | 21 | الأداء | HybridCache (بصمة الأمان دقيقتان، والسياسات؛ وقواعد الخصم في F3.5)؛ إسقاط واستعلام واحد وترقيم؛ رصيد مادي O(1)؛ Columnstore للتقارير؛ `CancellationToken` في كل مسار (823 موضعاً)؛ ضغط الاستجابة في البروكسي؛ **لا Output Cache**: كل استجابة بنطاق المستخدم | الأهداف: الواجهة الرئيسية ≤ 3 ث، الترحيل p95 ≤ 1 ث، التقرير ≤ 3 ث، 100 مندوب متزامن — **تُقاس** في اختبار الحمل | 🟡 (Columnstore F11.6، الحمل F14.3) |
-| 22 | Docker لعدة خدمات | Dockerfile متعدد المراحل للـ API والمحاكي؛ Compose للتطوير (API + SQL Server 2022 + المحاكي) وللإنتاج (البروكسي العكسي + الويب الثابت + الـ API + SQL Server) | صورة التشغيل `aspnet:10.0` بمستخدم غير root؛ `HEALTHCHECK`؛ الأسرار من البيئة؛ `.dockerignore` | ⬜ (F0.2، F14.2) |
+| 22 | Docker لعدة خدمات | Dockerfile متعدد المراحل للـ API والمحاكي؛ Compose للتطوير (API + SQL Server 2022 + المحاكي) وللإنتاج (البروكسي العكسي + الويب الثابت + الـ API + SQL Server) | صورة التشغيل `aspnet:10.0` بمستخدم غير root؛ `HEALTHCHECK`؛ الأسرار من البيئة؛ `.dockerignore` | 🟡 (التطوير والعرض ✅ F0.2، ويُفحص في CI؛ الإنتاج F14.2) |
 | 23 | الرصد | Serilog منظم + سجل الطلبات؛ رسائل سجل مولَّدة بـ `LoggerMessage` (25)؛ OpenTelemetry للتتبع والقياسات (ASP.NET Core، HttpClient) بمصدّر OTLP؛ `/health` بفحص القاعدة | معرّف التتبع في كل سجل وخطأ؛ لا بيانات شخصية ولا أسرار في السجلات | 🟡 (قياسات العمل T-4 ضمن F14.2) |
 | 24 | خدمات الخلفية | `BackgroundService` لمعالج Outbox في كل وحدة؛ Hangfire للمهام المجدولة (إقفال اليوم، أعمار الائتمان، التنبؤ، الإرسال للخارج، المزامنة لكل مسار، التصعيد كل 5 دقائق، تنظيف مفاتيح التكرار، انتهاء المنح) ولوحته في التطوير فقط | كل مهمة **آمنة للتكرار** وتعمل بحساب النظام ونطاق الشركة، وبدفعات | ✅ |
 
