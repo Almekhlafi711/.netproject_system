@@ -6,20 +6,20 @@
 
 ```
 ┌──────────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
-│  تطبيق الويب (React) │   │ تطبيق المندوب (Expo) │   │ أنظمة خارجية (ERP…)  │
-│  الإدارة والمشرفون   │   │  Android / iOS       │   │  OAuth Client Creds  │
+│  تطبيق الويب (React) │   │ تطبيق المندوب (Expo) │   │ عملاء API خارجيون    │
+│  الإدارة والمشرفون   │   │ مؤجل: هيكل فقط       │   │ يسحبون دفعات الأيام  │
 └──────────┬───────────┘   └──────────┬───────────┘   └──────────┬───────────┘
-           │  HTTPS + JWT              │ HTTPS + JWT              │
+           │  HTTPS + JWT              │ HTTPS + JWT              │ HTTPS + X-Api-Key
            └───────────────┬───────────┴──────────────────────────┘
                            ▼
-          ┌─────────────────────────────────────────┐
-          │        SmartRep.Api  (ASP.NET Core 10)    │
-          │  Rate limit → Auth → Permission → Scope  │
-          │ ┌────────┬────────┬────────┬───────────┐ │
-          │ │Identity│  Org   │  Gov   │ … 9 وحدات │ │  ← Modular Monolith
-          │ └────────┴────────┴────────┴───────────┘ │
+          ┌──────────────────────────────────────────┐      ┌──────────────────────┐
+          │        SmartRep.Api  (ASP.NET Core 10)    │ ───► │  أنظمة الشركة (ERP)  │
+          │  Auth → Permission → Rate limit → Scope   │ ◄─── │ المحاسبة، المبيعات…  │
+          │ ┌────────┬────────┬────────┬────────────┐ │      │ المحاكي في التطوير   │
+          │ │Identity│  Org   │  Gov   │ … 10 وحدات │ │      └──────────────────────┘
+          │ └────────┴────────┴────────┴────────────┘ │  ← Modular Monolith (13 وحدة)
           │  Outbox workers · Hangfire jobs · SignalR │
-          └────────────────────┬────────────────────┘
+          └────────────────────┬─────────────────────┘
                                ▼
                   ┌─────────────────────────┐
                   │   SQL Server 2022       │
@@ -27,6 +27,12 @@
                   │ Ledger لسجل التدقيق     │
                   └─────────────────────────┘
 ```
+
+- **أنظمة الشركة** تملك بياناتها الأساسية (الفروع الآن، ثم الموظفون والأصناف والعملاء والمستودعات): يسحبها الخادم
+  بالمزامنة عبر منفذ محايد (`ICompanySystemsClient`)، ويرفع إليها ما ينشئه (ADR-0004، ADR-0007). في التطوير والاختبارات
+  يقوم مقامها `SmartRep.CompanySimulator`.
+- **عملاء الـ API الخارجيون** لا يدخلون بجلسة مستخدم: لكل نظام عميل بمفتاح يُخزَّن مجزّأً ونطاقات محددة (ADR-0003).
+- **تطبيق المندوب** مؤجل بقرار؛ المجلد `frontend/apps/mobile` هيكل فقط، والتتبع يعمل الآن من المتصفح.
 
 ## 2. لماذا Modular Monolith؟
 
@@ -49,28 +55,28 @@
 
 **اتجاه الاعتماد دائماً نحو الداخل:** النطاق لا يعرف قاعدة البيانات ولا HTTP، فتُختبر قواعد العمل بسرعة دون أي بنية تحتية.
 
-## 4. رحلة طلب واحد (مثال: إنشاء فرع)
+## 4. رحلة طلب واحد (مثال: إنشاء منطقة بيعية)
 
 ```
-POST /api/v1/org/branches
+POST /api/v1/org/territories
  │
  ├─ SecurityHeadersMiddleware      رؤوس الأمان
  ├─ Authentication (JWT)           التوقيع + الصلاحية الزمنية + بصمة الأمان (NFR-05)
  ├─ Authorization                  RequirePermission("org.structure.manage")  ← 403
  ├─ RateLimiter                    حد الطلبات لكل مستخدم                      ← 429
- ├─ Endpoint (BranchEndpoints)     يحوّل الطلب إلى CreateBranchCommand
+ ├─ Endpoint (StructureEndpoints)  يربط الطلب بـ CreateTerritoryCommand
  ├─ LoggingDecorator               يسجل الاسم والمدة والنتيجة
  ├─ ValidationDecorator            FluentValidation                          ← 400
- ├─ CreateBranchHandler            قواعد العمل + فحص التكرار                  ← 409
+ ├─ CreateTerritoryHandler         الفرع ضمن نطاق المستخدم (وإلا 404)، والرمز غير مكرر ← 409
  └─ SaveChanges
      ├─ AuditableEntityInterceptor  CreatedBy / CreatedAt
      ├─ AuditTrailInterceptor       سطر في gov.AuditLogs (نفس المعاملة)        FR-37
-     ├─ InsertOutboxMessages        BranchCreatedDomainEvent ← org.OutboxMessages
+     ├─ InsertOutboxMessages        أحداث النطاق إن وُجدت ← org.OutboxMessages
      └─ SessionContextInterceptor   SESSION_CONTEXT لـ Row-Level Security    NFR-06
  ← 201 Created + Location
 ```
 
-بعدها بثوانٍ يلتقط `OutboxBackgroundService` الحدث ويستدعي معالجيه في الخلفية.
+بعدها بثوانٍ يلتقط `OutboxBackgroundService` الأحداث ويستدعي معالجيها في الخلفية.
 
 ## 5. الأمان
 

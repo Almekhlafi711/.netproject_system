@@ -13,7 +13,7 @@ namespace SmartRep.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// يشغّل الـ API في الذاكرة على قاعدة اختبار مستقلة تُحذف وتُنشأ من جديد في بداية كل تشغيل للاختبارات،
-/// فتبدأ الاختبارات دائماً من حالة معروفة (الشركة، الفرع الرئيسي، الأدوار، المستخدمون التجريبيون).
+/// فتبدأ الاختبارات دائماً من حالة معروفة (الشركة وفروعها من المحاكي، الأدوار، المستخدمون التجريبيون).
 /// سلسلة الاتصال تُقرأ من متغير البيئة SMARTREP_TEST_DB، وإلا تُستخدم نسخة SQL Server المحلية.
 /// </summary>
 public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
