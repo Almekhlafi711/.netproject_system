@@ -1,0 +1,138 @@
+# خط التكامل المستمر (F0.1، القرار D0.2): يعمل عند كل دفع إلى أي فرع، وعند كل Pull Request.
+# الخادم: بناء بالتحذيرات أخطاءً، ثم الاختبارات الثلاث (الوحدة، المعمارية، التكامل على SQL Server 2022 حقيقي).
+# الواجهة: الأنواع (TypeScript strict)، ESLint، Vitest.
+# أي اختبار يفشل يُسقط الخط، ويظهر اسمه وسببه في سجل الخطوة وفي ملخص التشغيل.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# دفعتان متتاليتان للفرع نفسه: تُلغى الأقدم ويُكمل الخط على آخر commit فقط
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  backend:
+    name: Backend — build & tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          # كلمة مرور حاوية مؤقتة تعيش داخل هذا التشغيل فقط وتُحذف معه؛ ليست سراً ولا تفتح أي نظام آخر
+          MSSQL_SA_PASSWORD: Ci_Passw0rd_2026
+        ports:
+          - 1433:1433
+        # لا تبدأ الخطوات حتى تقبل القاعدة الاتصال فعلاً، لا مجرد أن تعمل الحاوية
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci_Passw0rd_2026 -Q 'SELECT 1' -b -o /dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 20s
+
+    env:
+      # اختبارات التكامل تحذف قاعدة SmartRep_Tests وتبنيها من الـ Migrations في بداية كل تشغيل
+      SMARTREP_TEST_DB: Server=localhost,1433;Database=SmartRep_Tests;User Id=sa;Password=Ci_Passw0rd_2026;TrustServerCertificate=True;Encrypt=False
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # SDK من نطاق الميزات نفسه المستخدم محلياً؛ والاختيار النهائي يحكمه global.json
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.1xx
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore SmartRep.slnx
+
+      # Directory.Build.props: التحذيرات أخطاء، المحللات latest-recommended، ونمط الكود جزء من البناء
+      - name: Build
+        run: dotnet build SmartRep.slnx -c Release --no-restore
+
+      # الوحدة + المعمارية + التكامل (ومنها: نموذج كل وحدة يطابق آخر Migration فيها)
+      - name: Test
+        run: >-
+          dotnet test --solution SmartRep.slnx -c Release --no-build
+          --results-directory "${{ github.workspace }}/TestResults"
+          --report-xunit-trx --report-xunit-markdown
+
+      - name: Test summary
+        if: ${{ !cancelled() }}
+        working-directory: ${{ github.workspace }}
+        run: |
+          if compgen -G "TestResults/*.md" > /dev/null; then
+            # حد ملخص الخطوة في GitHub قرابة 1 MB؛ يكفي لأسماء الاختبارات الفاشلة وأسبابها
+            cat TestResults/*.md | head -c 900000 >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "لم تُنتَج تقارير اختبار (توقف الخط قبل الاختبارات)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: TestResults
+          if-no-files-found: ignore
+          retention-days: 14
+
+  frontend:
+    name: Frontend — types, lint & tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint:web
+
+      - name: Test
+        run: npm run test:web

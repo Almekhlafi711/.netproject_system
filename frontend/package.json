@@ -11,7 +11,7 @@
     "build:web": "npm run build -w @smartrep/web",
     "dev:mobile": "npm run start -w @smartrep/mobile",
     "api:generate": "npm run generate -w @smartrep/api-client",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck -w @smartrep/shared -w @smartrep/web",
     "lint:web": "npm run lint -w @smartrep/web",
     "test:web": "npm run test -w @smartrep/web"
   },

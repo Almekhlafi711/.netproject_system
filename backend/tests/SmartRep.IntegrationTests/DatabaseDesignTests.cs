@@ -1,4 +1,6 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SmartRep.IntegrationTests.Infrastructure;
 
 namespace SmartRep.IntegrationTests;
@@ -8,6 +10,7 @@ namespace SmartRep.IntegrationTests;
 ///  - كل schema وجدول وعمود له وصف عربي (MS_Description) مأخوذ من تعليقات الكود، فلا يُضاف عمود بلا توثيق.
 ///  - قيود CHECK ترفض البيانات المستحيلة حتى لو كُتبت بـ SQL مباشر متجاوزةً الكود.
 ///  - جداول التدقيق والأرشيف من نوع Ledger للإضافة فقط.
+///  - نموذج كل وحدة يطابق آخر Migration فيها.
 /// </summary>
 [Collection(ApiCollection.Name)]
 public sealed class DatabaseDesignTests(SmartRepApiFactory factory)
@@ -71,6 +74,33 @@ public sealed class DatabaseDesignTests(SmartRepApiFactory factory)
             """, ct);
 
         Assert.Equal(["gov.ArchiveVersions", "gov.AuditLogs"], ledgers);
+    }
+
+    /// <summary>
+    /// تغيير كيان أو إعداد جدول دون Migration يفشل هنا، في CI، قبل أن يصل إلى قاعدة حقيقية فيظهر خطأ وقت التشغيل.
+    /// يكتشف سياقات الوحدات آلياً، فوحدة جديدة تدخل الفحص دون تعديل الاختبار.
+    /// </summary>
+    [Fact]
+    public void EveryModuleModel_MatchesItsLastMigration()
+    {
+        _ = factory.Server;
+        using var scope = factory.Services.CreateScope();
+
+        var contexts = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => a.GetName().Name?.StartsWith("SmartRep.", StringComparison.Ordinal) == true)
+            .SelectMany(a => a.GetTypes())
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(DbContext).IsAssignableFrom(t))
+            .Select(t => scope.ServiceProvider.GetService(t))
+            .OfType<DbContext>()
+            .ToList();
+
+        var pending = contexts
+            .Where(db => db.Database.HasPendingModelChanges())
+            .Select(db => db.GetType().Name)
+            .ToList();
+
+        Assert.True(contexts.Count >= 13, $"وُجد {contexts.Count} سياقاً فقط من سياقات الوحدات الثلاث عشرة.");
+        Assert.True(pending.Count == 0, $"نماذج تغيّرت بلا Migration: {string.Join(", ", pending)}");
     }
 
     private async Task<SqlConnection> OpenAsync(CancellationToken ct)

@@ -78,7 +78,7 @@
 | السبرنت | الميزة | التغيير | النوع |
 |---|---|---|---|
 | 0 | F0.2 | تفعيل `READ_COMMITTED_SNAPSHOT` (DB-1) وإنشاء القاعدة في الحاوية من الـ Migrations | إعداد |
-| 0 | F0.1 | فحص `has-pending-model-changes` لكل وحدة في CI | CI |
+| 0 | F0.1 | ✅ اختبار `EveryModuleModel_MatchesItsLastMigration`: نموذج كل وحدة يطابق آخر Migration فيها، ويعمل في CI | اختبار |
 | 1 | F1.5 | `identity.SignInEvents` (المستخدم، الجهاز، العنوان، النتيجة من سبع، الوقت) للإضافة فقط + فهرس `(UserId, OccurredAtUtc)` + احتفاظ 12 شهراً | جديد، حساب، مهمة |
 | 1 | F1.2 | تنظيف توكنات التجديد المنتهية والملغاة الأقدم من 30 يوماً | مهمة |
 | 1 | F1.9، F1.10 | `identity.SalesReps` نسخة الـ ERP + رمز المندوب على المستخدم (فريد مرشَّح) | جديد، عمود، قيد |
@@ -177,7 +177,7 @@
 | **SQL الخام** | RLS والقيود الخاصة وColumnstore عبر `migrationBuilder.Sql` بثوابت في ملف واحد لكل وحدة (كما في `RowLevelSecuritySql.cs`) |
 | **الإنتاج** | `MigrateOnStartup=false`؛ `dotnet ef migrations script --idempotent` لكل وحدة ← مراجعة ← تطبيق بحساب `smartrep_migrator` ← مزامنة الأوصاف ← سكربت أقل الصلاحيات |
 | **CI** | بناء القاعدة من الصفر وتشغيل اختبارات التكامل والتصميم على حاوية SQL Server 2022 في كل دفع (F0.1) |
-| **فحص الانجراف** | `dotnet ef migrations has-pending-model-changes` لكل وحدة في CI: يفشل إن تغيّر النموذج بلا Migration |
+| **فحص الانجراف** | اختبار `EveryModuleModel_MatchesItsLastMigration` (`HasPendingModelChanges` لكل سياق، يكتشف الوحدات آلياً) في CI: يفشل إن تغيّر النموذج بلا Migration |
 
 ### النسخ الاحتياطي والاستعادة (F14.2)
 
@@ -190,7 +190,7 @@
 
 ---
 
-## 7. قرارات جديدة تحتاج موافقتك
+## 7. القرارات (✅ معتمدة 2026-12-02)
 
 | الرمز | القرار المقترح | السبب |
 |---|---|---|
@@ -209,5 +209,5 @@
 | سلامة سلسلة الـ Ledger | `sp_verify_database_ledger` | ⬜ (F2.9) |
 | تغطية RLS لكل جدول تجاري | اختبار جديد يقرأ `sys.security_predicates` | ⬜ (F14.4) |
 | القراءة والكتابة خارج النطاق ممنوعة في القاعدة | اختبار لكل جدول تحت RLS | 🟡 (يتوسع مع كل سبرنت) |
-| لا تغيير نموذج بلا Migration | CI | ⬜ (F0.1) |
+| لا تغيير نموذج بلا Migration | `EveryModuleModel_MatchesItsLastMigration` في CI | ✅ (F0.1) |
 | حساب التطبيق لا يعدّل البنية ولا السجلات للإضافة فقط | تحقق السكربت | 🟡 (يُؤتمت في F14.4) |
