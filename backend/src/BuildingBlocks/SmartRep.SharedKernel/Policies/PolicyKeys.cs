@@ -30,6 +30,7 @@ public static class PolicyKeys
     public const string RefreshTokenDays = "security.token.refresh_days";
     public const string MaxFailedLogins = "security.login.max_failed_attempts";
     public const string RequireApprovedDevice = "security.device.require_approval";
+    public const string SignInEventsRetentionMonths = "security.sign_in_events.retention_months";
 
     public const string GpsIntervalSeconds = "tracking.gps.interval_seconds";
     public const string VisitGeofenceMeters = "tracking.visit.geofence_meters";
@@ -60,6 +61,7 @@ public static class PolicyKeys
         new(RefreshTokenDays, "7", PolicyValueType.WholeNumber, "security", "عمر توكن التجديد بالأيام", 1, 30),
         new(MaxFailedLogins, "5", PolicyValueType.WholeNumber, "security", "عدد محاولات الدخول الفاشلة قبل قفل الحساب مؤقتاً", 3, 10),
         new(RequireApprovedDevice, "false", PolicyValueType.Boolean, "security", "اشتراط اعتماد جهاز المندوب قبل السماح له بالدخول (FR-34)"),
+        new(SignInEventsRetentionMonths, "12", PolicyValueType.WholeNumber, "security", "مدة الاحتفاظ بسجل محاولات الدخول بالأشهر، يُحذف ما قبلها بمهمة ليلية؛ ونسخة كل محاولة في سجل التدقيق باقية (UC-01)", 1, 60),
 
         // ----- التتبع (FR-18..21، NFR-15) -----
         new(GpsIntervalSeconds, "60", PolicyValueType.WholeNumber, "tracking", "تكرار التقاط موقع المندوب بالثواني (توازن بين الدقة والبطارية)", 15, 600),

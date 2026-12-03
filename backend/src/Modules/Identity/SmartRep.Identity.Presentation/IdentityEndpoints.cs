@@ -5,6 +5,7 @@ using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Access;
+using SmartRep.Identity.Application.Auth;
 using SmartRep.Identity.Application.Users;
 using SmartRep.Infrastructure.Common.Security;
 using SmartRep.Infrastructure.Common.Web;
@@ -29,6 +30,11 @@ public sealed record PermissionGrantListRequest(
     int Page = 1, int PageSize = PageRequest.DefaultPageSize, Guid? UserId = null, string? Status = null);
 
 public sealed record SetDeviceStatusRequest(bool IsApproved, bool IsBlocked);
+
+/// <summary>فلاتر سجل محاولات الدخول: الحساب، والنتيجة، والفترة (UTC)، والبحث في الاسم المُدخل أو العنوان.</summary>
+public sealed record SignInEventListRequest(
+    int Page = 1, int PageSize = PageRequest.DefaultPageSize, string? Search = null, Guid? UserId = null, string? Outcome = null,
+    DateTime? FromUtc = null, DateTime? ToUtc = null);
 
 /// <summary>
 /// إدارة المستخدمين والأجهزة تحت <c>/api/v1/identity</c> (لمسؤول النظام)، وعرض الأدوار بصلاحياتها الأساسية الثابتة،
@@ -127,6 +133,14 @@ public static class IdentityEndpoints
             .WithName("RevokePermissionGrant")
             .WithSummary("سحب صلاحية إضافية بسبب (يسري فوراً)")
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        identity.MapGet("sign-in-events", async ([AsParameters] SignInEventListRequest r, IQueryHandler<GetSignInEventsQuery, PagedResult<SignInEventItem>> handler, CancellationToken ct) =>
+                (await handler.Handle(new GetSignInEventsQuery(new PageRequest(r.Page, r.PageSize, r.Search), r.UserId, r.Outcome, r.FromUtc, r.ToUtc), ct)).ToOk())
+            .RequirePermission(Permissions.Identity.UsersRead)
+            .WithTags("Identity - Users")
+            .WithName("GetSignInEvents")
+            .WithSummary("سجل محاولات الدخول بنتائجها (UC-01): الأحدث أولاً، بالحساب أو النتيجة أو الفترة")
+            .ProducesValidationProblem();
 
         identity.MapGet("access-options", async (IQueryHandler<GetAccessOptionsQuery, AccessOptions> handler, CancellationToken ct) =>
                 (await handler.Handle(new GetAccessOptionsQuery(), ct)).ToOk())

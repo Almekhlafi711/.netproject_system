@@ -6,8 +6,8 @@ using SmartRep.SharedKernel.Results;
 namespace SmartRep.Application.Abstractions.Behaviors;
 
 /// <summary>
-/// مُغلِّف (Decorator) يُشغِّل قواعد FluentValidation قبل أي معالج أوامر.
-/// النتيجة: المعالج نفسه يستقبل بيانات سليمة دائماً، ولا يكرر فحوص الحقول.
+/// مُغلِّف (Decorator) يُشغِّل قواعد FluentValidation قبل أي معالج أوامر أو استعلامات (فلاتر الاستعلام مدخلات كذلك).
+/// النتيجة: المعالج نفسه يستقبل بيانات سليمة دائماً، ولا يكرر فحوص الحقول. بلا مُحقِّق للطلب لا عمل إضافياً.
 /// يُسجَّل تلقائياً على كل المعالجات في <see cref="DependencyInjection.DecorateApplicationHandlers"/>.
 /// </summary>
 public static class ValidationDecorator
@@ -42,9 +42,24 @@ public static class ValidationDecorator
         }
     }
 
-    private static async Task<List<ValidationFailure>> ValidateAsync<TCommand>(
-        TCommand command,
-        IEnumerable<IValidator<TCommand>> validators,
+    public sealed class QueryHandler<TQuery, TResponse>(
+        IQueryHandler<TQuery, TResponse> innerHandler,
+        IEnumerable<IValidator<TQuery>> validators)
+        : IQueryHandler<TQuery, TResponse>
+        where TQuery : IQuery<TResponse>
+    {
+        public async Task<Result<TResponse>> Handle(TQuery query, CancellationToken cancellationToken)
+        {
+            var failures = await ValidateAsync(query, validators, cancellationToken);
+            return failures.Count == 0
+                ? await innerHandler.Handle(query, cancellationToken)
+                : Result.Failure<TResponse>(CreateValidationError(failures));
+        }
+    }
+
+    private static async Task<List<ValidationFailure>> ValidateAsync<TRequest>(
+        TRequest request,
+        IEnumerable<IValidator<TRequest>> validators,
         CancellationToken cancellationToken)
     {
         var validatorList = validators.ToList();
@@ -53,7 +68,7 @@ public static class ValidationDecorator
             return [];
         }
 
-        var context = new ValidationContext<TCommand>(command);
+        var context = new ValidationContext<TRequest>(request);
         var results = await Task.WhenAll(validatorList.Select(v => v.ValidateAsync(context, cancellationToken)));
         return results.SelectMany(r => r.Errors).Where(f => f is not null).ToList();
     }

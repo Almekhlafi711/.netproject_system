@@ -112,7 +112,7 @@
 
 ## 4. نقاط الـ API المحمية بصلاحية
 
-213 نقطة من 232. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
+214 نقطة من 233. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
 
 ### `archive`
 
@@ -247,6 +247,7 @@
 | POST | `/api/v1/identity/permission-grants/{id:guid}/revoke` | `identity.permissions.grant` | المدير العام، مسؤول النظام |
 | GET | `/api/v1/identity/permissions` | `identity.users.read` | المدير العام، مسؤول النظام |
 | GET | `/api/v1/identity/roles` | `identity.users.read` | المدير العام، مسؤول النظام |
+| GET | `/api/v1/identity/sign-in-events` | `identity.users.read` | المدير العام، مسؤول النظام |
 | GET | `/api/v1/identity/users` | `identity.users.read` | المدير العام، مسؤول النظام |
 | POST | `/api/v1/identity/users` | `identity.users.manage` | مسؤول النظام |
 | PUT | `/api/v1/identity/users/{id:guid}/access` | `identity.users.manage` | مسؤول النظام |

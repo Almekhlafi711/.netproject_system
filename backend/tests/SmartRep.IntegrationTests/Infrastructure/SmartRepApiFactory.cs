@@ -1,5 +1,7 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -20,6 +22,9 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
 {
     public const string AdminUser = "admin";
     public const string Password = "Test-Passw0rd-2026";
+
+    /// <summary>رأس في الاختبارات فقط يضبط عنوان IP للطلب: العميل في خادم الاختبار بلا عنوان، وبعض ما يُسجَّل يُختبر بعنوانه.</summary>
+    public const string RemoteIpHeader = "X-Test-Remote-IP";
 
     private static readonly string ConnectionString =
         Environment.GetEnvironmentVariable("SMARTREP_TEST_DB")
@@ -46,6 +51,7 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.ConfigureTestServices(services =>
         {
             services.AddDemoData();
+            services.AddSingleton<IStartupFilter, RemoteIpFromHeader>();
             services.AddHttpClient(HttpCompanySystemsClient.ClientName(SourceSystems.Accounting))
                 .ConfigurePrimaryHttpMessageHandler(() => Simulator.Server.CreateHandler());
         });
@@ -68,6 +74,23 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
 
         // سجلات أهدأ أثناء الاختبار: نخفي نصوص SQL ونُبقي التحذيرات والأخطاء
         builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
+    }
+
+    private sealed class RemoteIpFromHeader : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                if (IPAddress.TryParse(context.Request.Headers[RemoteIpHeader].ToString(), out var ip))
+                {
+                    context.Connection.RemoteIpAddress = ip;
+                }
+
+                return nextMiddleware(context);
+            });
+            next(app);
+        };
     }
 
     public async ValueTask InitializeAsync()

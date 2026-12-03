@@ -70,8 +70,13 @@ public sealed class IdentityModule : IModule
         services.AddApplicationHandlers(Application.AssemblyReference.Assembly);
     }
 
-    public void ConfigureJobs(IRecurringJobManager jobs) =>
+    public void ConfigureJobs(IRecurringJobManager jobs)
+    {
         jobs.AddOrUpdate<Jobs.IdentityJobs>("identity:expire-grants", j => j.ExpirePermissionGrantsAsync(CancellationToken.None), Cron.Hourly());
+
+        // ليلاً بعد تنظيف مفاتيح عدم التكرار (3 فجراً)، في وقت خمول العمل الميداني
+        jobs.AddOrUpdate<Jobs.IdentityJobs>("identity:purge-sign-in-events", j => j.PurgeSignInEventsAsync(CancellationToken.None), "20 3 * * *");
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder app)
     {

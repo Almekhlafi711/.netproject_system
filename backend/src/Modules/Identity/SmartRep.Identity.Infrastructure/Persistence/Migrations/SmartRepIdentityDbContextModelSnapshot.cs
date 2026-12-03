@@ -311,6 +311,69 @@ namespace SmartRep.Identity.Infrastructure.Persistence.Migrations
                     b.ToTable("UserDevices", "identity");
                 });
 
+            modelBuilder.Entity("SmartRep.Identity.Domain.SignIns.SignInEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CreatedAtUtc"), new[] { "CompanyId", "Outcome" });
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("SignInEvents", "identity", t =>
+                        {
+                            t.HasCheckConstraint("CK_SignInEvents_AccountMatchesOutcome", "([Outcome] = N'UnknownUser' AND [UserId] IS NULL AND [CompanyId] IS NULL) OR ([Outcome] <> N'UnknownUser' AND [UserId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SignInEvents_Outcome", "[Outcome] IN (N'Succeeded', N'InvalidPassword', N'UnknownUser', N'LockedOut', N'AccountDisabled', N'DeviceBlocked', N'DevicePendingApproval')");
+                        });
+                });
+
             modelBuilder.Entity("SmartRep.Identity.Domain.Tokens.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")

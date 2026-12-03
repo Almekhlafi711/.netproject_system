@@ -5,6 +5,7 @@ using SmartRep.Application.Abstractions.Auditing;
 using SmartRep.Identity.Application.Abstractions;
 using SmartRep.Identity.Domain.Access;
 using SmartRep.Identity.Domain.Devices;
+using SmartRep.Identity.Domain.SignIns;
 using SmartRep.Identity.Domain.Tokens;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.Infrastructure.Common.Persistence;
@@ -33,6 +34,8 @@ public sealed class SmartRepIdentityDbContext(DbContextOptions<SmartRepIdentityD
     public DbSet<TeamMembershipChange> TeamChanges => Set<TeamMembershipChange>();
 
     public DbSet<PermissionGrant> PermissionGrants => Set<PermissionGrant>();
+
+    public DbSet<SignInEvent> SignInEvents => Set<SignInEvent>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
@@ -164,6 +167,27 @@ public sealed class SmartRepIdentityDbContext(DbContextOptions<SmartRepIdentityD
             b.Property(c => c.Reason).HasMaxLength(300);
             b.HasIndex(c => new { c.BranchId, c.AtUtc });
             b.HasIndex(c => c.UserId);
+        });
+
+        builder.Entity<SignInEvent>(b =>
+        {
+            b.ToTable("SignInEvents");
+            b.HasKey(e => e.Id);
+            b.Property(e => e.UserName).HasMaxLength(SignInEvent.UserNameMaxLength).IsRequired();
+            b.Property(e => e.Outcome).HasConversion<string>().HasMaxLength(SignInEvent.OutcomeMaxLength);
+            b.Property(e => e.IpAddress).HasMaxLength(SignInEvent.IpAddressMaxLength);
+            b.Property(e => e.DeviceId).HasMaxLength(SignInEvent.DeviceIdMaxLength).IsRequired();
+            b.Property(e => e.Platform).HasMaxLength(SignInEvent.PlatformMaxLength).IsRequired();
+
+            // القائمة بالأحدث (والشركة والنتيجة مضمّنتان: العدّ والفلترة من الفهرس دون الرجوع للجدول)، وسجل حساب بعينه،
+            // وحذف ما تجاوز مدة الاحتفاظ
+            b.HasIndex(e => e.CreatedAtUtc).IncludeProperties(e => new { e.CompanyId, e.Outcome });
+            b.HasIndex(e => new { e.UserId, e.CreatedAtUtc });
+
+            // الاسم غير الموجود وحده بلا حساب، وكل نتيجة غيره لحساب بعينه (قيم النتيجة نفسها يقيّدها قيد التعداد الآلي)
+            b.HasCheck(
+                "AccountMatchesOutcome",
+                "([Outcome] = N'UnknownUser' AND [UserId] IS NULL AND [CompanyId] IS NULL) OR ([Outcome] <> N'UnknownUser' AND [UserId] IS NOT NULL)");
         });
 
         ModuleModel.ConfigureShared(builder, SchemaName, ownsAuditLog: false);

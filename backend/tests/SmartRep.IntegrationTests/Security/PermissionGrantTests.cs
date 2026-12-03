@@ -161,6 +161,9 @@ public sealed class PermissionGrantTests(SmartRepApiFactory factory)
         expired.Items.Count.ShouldBe(2);
         (await gm.GetFromJsonAsync<Page<GrantItem>>($"/api/v1/identity/permission-grants?userId={employeeId}&status=Active", ct))!.TotalCount.ShouldBe(0);
 
+        // حالة غير معروفة تُرفض بسببها (كانت تُتجاهل فيعود السجل كله: مُحقِّق الاستعلام لم يكن يعمل قبل F1.5)
+        (await gm.GetAsync($"/api/v1/identity/permission-grants?userId={employeeId}&status=Bogus", ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
         // إعادة المنح بعد الانتهاء سجل جديد (والقديم يُسجَّل منتهياً)، والمهمة الدورية تسجل الباقي
         await GrantAsync(gm, employeeId, PlansRead, "تجديد المهمة بعد انتهائها", null, ct);
         await using (var scope = factory.Services.CreateAsyncScope())

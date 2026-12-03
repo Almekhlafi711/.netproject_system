@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Identity.Domain.Access;
 using SmartRep.Identity.Domain.Devices;
+using SmartRep.Identity.Domain.SignIns;
 using SmartRep.Identity.Domain.Tokens;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.SharedKernel.Results;
@@ -28,6 +29,9 @@ public interface IIdentityDbContext : IUnitOfWork
 
     /// <summary>الصلاحيات الإضافية الممنوحة للموظفين فوق صلاحيات وظائفهم (ADR-0006).</summary>
     DbSet<PermissionGrant> PermissionGrants { get; }
+
+    /// <summary>سجل محاولات الدخول بنتائجها (للإضافة فقط، UC-01).</summary>
+    DbSet<SignInEvent> SignInEvents { get; }
 
     /// <summary>
     /// ينفذ العمل في معاملة واحدة داخل استراتيجية إعادة المحاولة: يُثبَّت إن نجح، ويُلغى كله إن فشل أو رمى استثناءً، فلا
