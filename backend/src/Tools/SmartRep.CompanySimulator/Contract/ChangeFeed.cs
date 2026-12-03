@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace SmartRep.CompanySimulator.Contract;
 
@@ -45,6 +46,29 @@ public static class ChangeFeed
         }
 
         var parts = Encoding.UTF8.GetString(Convert.FromBase64String(cursor)).Split('|', 2);
-        return (new DateTime(long.Parse(parts[0], CultureInfo.InvariantCulture), DateTimeKind.Utc), parts[1]);
+        if (parts.Length != 2 || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks))
+        {
+            throw new FormatException("مؤشر غير صالح.");
+        }
+
+        return (new DateTime(ticks, DateTimeKind.Utc), parts[1]);
+    }
+
+    /// <summary>
+    /// رد الجلب بصيغة العقد: الصفحة، أو 400 بصيغة ProblemDetails لمؤشر لم يصدر عن هذا المورد. النوع المعلن يجعل نموذج
+    /// السجل جزءاً من العقد المنشور.
+    /// </summary>
+    public static Results<Ok<ChangePage<T>>, ProblemHttpResult> Respond<T>(
+        IEnumerable<T> source, Func<T, DateTime> modifiedAt, Func<T, string> id, DateTime? changedSince, string? cursor, int? limit)
+    {
+        try
+        {
+            return TypedResults.Ok(Page(source, modifiedAt, id, changedSince, cursor, limit));
+        }
+        catch (FormatException)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "مؤشر غير صالح",
+                detail: "استخدم nextCursor كما أعادته الصفحة السابقة، أو اترك cursor فارغاً للبدء من أول السجلات.");
+        }
     }
 }

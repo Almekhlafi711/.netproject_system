@@ -44,16 +44,17 @@ public static class OpenApiContract
 
     /// <summary>
     /// «أثر على الواجهة» بين نسختين من العقد: العمليات (الطريقة والمسار) والنماذج المضافة والمحذوفة والمعدّلة،
-    /// وأي فرق آخر في المستند. قائمة فارغة = لا فرق.
+    /// وأي فرق آخر في المستند. قائمة فارغة = لا فرق. <paramref name="consumers"/> من يكسره الحذف: الواجهات لعقد
+    /// الـ API، والأنظمة المرتبطة لعقد التكامل (F0.7).
     /// </summary>
-    public static IReadOnlyList<string> Impact(string approved, string generated)
+    public static IReadOnlyList<string> Impact(string approved, string generated, string consumers = "الواجهات")
     {
         var before = JsonNode.Parse(approved)?.AsObject() ?? [];
         var after = JsonNode.Parse(generated)?.AsObject() ?? [];
         var lines = new List<string>();
 
-        AppendSection(lines, "نقاط الـ API", Operations(before), Operations(after));
-        AppendSection(lines, "النماذج", Schemas(before), Schemas(after));
+        AppendSection(lines, "نقاط الـ API", Operations(before), Operations(after), consumers);
+        AppendSection(lines, "النماذج", Schemas(before), Schemas(after), consumers);
 
         var otherKeys = before.Select(p => p.Key).Union(after.Select(p => p.Key), StringComparer.Ordinal)
             .Where(k => k is not "paths" and not "components")
@@ -67,14 +68,15 @@ public static class OpenApiContract
         return lines;
     }
 
-    private static void AppendSection(List<string> lines, string title, Dictionary<string, JsonNode?> before, Dictionary<string, JsonNode?> after)
+    private static void AppendSection(
+        List<string> lines, string title, Dictionary<string, JsonNode?> before, Dictionary<string, JsonNode?> after, string consumers)
     {
         var added = after.Keys.Where(k => !before.ContainsKey(k)).Order(StringComparer.Ordinal).ToList();
         var removed = before.Keys.Where(k => !after.ContainsKey(k)).Order(StringComparer.Ordinal).ToList();
         var changed = before.Keys.Where(k => after.TryGetValue(k, out var node) && !JsonNode.DeepEquals(before[k], node)).Order(StringComparer.Ordinal).ToList();
 
         Append(lines, $"{title} المضافة", added);
-        Append(lines, $"{title} المحذوفة (تكسر ما يستخدمها في الواجهات)", removed);
+        Append(lines, $"{title} المحذوفة (تكسر ما يستخدمها في {consumers})", removed);
         Append(lines, $"{title} المعدّلة", changed);
     }
 

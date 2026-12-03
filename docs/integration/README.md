@@ -113,7 +113,9 @@
   عشرية، مفتاح منع تكرار في كل إرسال، أخطاء بصيغة ProblemDetails.
 - **المحاكي** (`Tools/SmartRep.CompanySimulator`) يحل محل `SmartRep.MockErp`: ينفّذ العقد كاملاً ببيانات شركة توزيع
   واقعية، فتصل البيانات الأساسية إلى منصتنا في التطوير **بالطريق نفسه الذي ستصل به في الإنتاج**، لا بزرع مباشر في القاعدة.
-- عند معرفة نظام الشركة الحقيقي: يُكتب محوّل له فقط.
+- **العقد منشور** (F0.7): ملف OpenAPI لكل مجال في [`contract/v1`](contract/README.md)، يولّده المحاكي ويطابقه اختبار، وهو ما
+  يُعطى لأي جهة تربط معنا. نظام يلتزم به يكفيه الإعداد؛ ونظام لا يلتزم به يُكتب له محوّل يجتاز اختبارات التوافق ويُختار
+  بالإعداد (§8).
 
 ## 8. التنفيذ (المرحلة 0.3: إطار التكامل)
 
@@ -127,7 +129,11 @@
 | `SourceSystems` | `SharedKernel/Integration` | أسماء الأنظمة الخمسة (لا نصوص حرة) |
 | `ExternalRecord`، `IReplicaApplier<T>`، `ReplicaTally` | `Application.Abstractions/Integration` | عقد ما بين وحدة التكامل والوحدة المالكة للنسخة |
 | `IOutboundQueue` | `Application.Abstractions/Integration` | الوحدة المالكة للمستند تضعه في طابور الإرسال (آمن للتكرار) |
-| `ICompanySystemsClient` + `HttpCompanySystemsClient` | وحدة التكامل | المنفذ والمحوّل HTTP بمرونة قياسية |
+| `ICompanySystemsClient` | `Integration.Application/CompanySystems` | المنفذ: الجلب صفحة صفحة، والإرسال بمفتاح منع تكرار، والفحص |
+| `CompanySystemsRouter` | `Integration.Infrastructure/CompanySystems` | ما تراه المنصة من المنفذ: يوجّه كل نظام إلى محوّله المختار في الإعداد (F0.7) |
+| `HttpCompanySystemsClient` (`http-v1`) | `Integration.Infrastructure/CompanySystems` | المحوّل الافتراضي: العقد المنشور عبر HTTP بمرونة قياسية |
+| `CompanySystemAuth` | `Integration.Infrastructure/CompanySystems` | طريقتا المصادقة بالمفتاح: `ApiKey` (رأس قابل للضبط) و`Bearer` |
+| `AddCompanySystems`، `AddCompanySystemProvider<T>` | `Integration.Infrastructure/CompanySystems` | تسجيل الإعداد وفحصه والمحوّلات بأسمائها، تستخدمه الوحدة واختبارات التوافق |
 | `SyncFeedCatalog` | `Integration.Application/Sync` | كل مسارات المزامنة في مكان واحد بترتيبها |
 | `SyncOrchestrator` + `SyncWatermark` | `Integration.Application/Sync` | تشغيل المسار صفحة صفحة وحساب نقطة المزامنة |
 | `OutboundQueue` + `OutboundDispatcher` | `Integration.Application/Outbound` | الطابور والإرسال وإعادة المحاولة |
@@ -159,21 +165,52 @@
   "accounting": { "BaseUrl": "https://<host>/accounting/v1/", "ApiKey": "..." },
   "inventory":  { "BaseUrl": "https://<host>/inventory/v1/",  "ApiKey": "..." },
   "crm":        { "BaseUrl": "https://<host>/crm/v1/",        "ApiKey": "..." },
-  "sales":      { "BaseUrl": "https://<host>/sales/v1/",      "ApiKey": "..." }
+  "sales":      { "BaseUrl": "https://<host>/sales/v1/",      "ApiKey": "...", "Auth": "Bearer" }
 }
 ```
 
+| المفتاح | الافتراضي | المعنى |
+|---|---|---|
+| `BaseUrl` | فارغ | عنوان مطلق http أو https منتهٍ بـ «/». الفارغ = النظام «غير مضبوط» |
+| `ApiKey` | — | إلزامي لنظام له عنوان. من مخزن الأسرار أو متغير البيئة `CompanySystems__{system}__ApiKey` |
+| `Provider` | `http-v1` | المحوّل الذي يخاطب النظام (F0.7). `http-v1` لأي نظام يلتزم بالعقد المنشور؛ غيره يُسجَّل في الكود ثم يُختار هنا |
+| `Auth` | `ApiKey` | مما يدعمه المحوّل؛ `http-v1` يدعم `ApiKey` و`Bearer` (المفتاح في `Authorization: Bearer`) |
+| `ApiKeyHeader` | `X-Api-Key` | رأس المفتاح مع `Auth=ApiKey`، لنظام يقرؤه من رأس آخر |
+
 النظام بلا عنوان مطلق صالح يُعد «غير مضبوط»: لا يُزامَن منه ولا يُرسل إليه، والمستندات تنتظره في الطابور دون احتساب محاولات.
-في التطوير تشير الأنظمة الخمسة إلى المحاكي: `dotnet run --project backend/src/Tools/SmartRep.CompanySimulator` (المنفذ 5201).
+المحوّل غير المسجَّل، وطريقة المصادقة التي لا يدعمها محوّلها، ورأس المفتاح غير الصالح: كلها توقف الخادم عند بدء التشغيل
+برسالة تسمّي المفتاح، ولو كان النظام غير مضبوط. في التطوير تشير الأنظمة الخمسة إلى المحاكي:
+`dotnet run --project backend/src/Tools/SmartRep.CompanySimulator` (المنفذ 5201).
+
+### ربط نظام ERP جديد
+
+1. **يلتزم بالعقد المنشور** ([`contract/v1`](contract/README.md)): يكفي الإعداد أعلاه (`BaseUrl` و`ApiKey`، و`Auth` إن قرأ
+   المفتاح من `Authorization`).
+2. **لا يلتزم به** (واجهته الخاصة، أو مصادقة غير المفتاح):
+   1. محوّل يطبّق `ICompanySystemsClient` ويترجم بين واجهة النظام وسجلات العقد، وطريقة مصادقته داخله (رمز OAuth مثلاً:
+      معالج في سلسلة عميله يضع الرمز في كل محاولة).
+   2. يُسجَّل في `IntegrationModule` بعد `AddCompanySystems`، مثلاً:
+      `services.AddCompanySystemProvider<OdooCompanySystemsClient>(new("odoo", ["OAuth"]))`.
+   3. **اختبارات التوافق** (`tests/SmartRep.IntegrationTests/Conformance`): هدف يرث `ConformanceTarget` بإعداد يختار المحوّل
+      (`Provider=odoo`) على بيئة تجريبية من النظام، و`Feeds` تغيّر فيه سجلاً وتعطّل آخر لكل مسار؛ وصنف اختبارات يرث
+      `CompanySystemConformance<الهدف>`. يجتازها قبل أن يُضبط لشركة.
+   4. `"Provider": "odoo"` في إعداد المجالات التي يخدمها.
+
+اختبارات التوافق تمر بالمنفذ كما تبنيه المنصة (`AddCompanySystems` ← الموجّه ← المحوّل المختار ← النظام)، لكل مسار في
+`SyncFeedCatalog`: الفحص (المضبوط متاح، وغير المضبوط يظهر كذلك)؛ القراءة كاملة بصفحات من سجل واحد تعيد كل سجل مرة
+بترتيب العقد وأوقات UTC؛ `changedSince` لا يعيد إلا ما عُدِّل بعده؛ السجل المعطّل يصل `isActive=false` ولا يختفي (ملف
+الشركة سجل واحد لا يُعطَّل، فاختبار التعطيل له متخطّى عمداً: اختباران، واحد لكل طريقة مصادقة)؛ المفتاح الخاطئ يُفشل الجلب
+ويُظهر النظام غير متاح. **الإرسال** يُضاف إليها مع أول مورد إرسال في العقد (طلب العميل، سبرنت 3).
 
 ### إضافة مسار مزامنة جديد (في كل وحدة)
 
 1. سجل العقد في `Application.Abstractions/Integration/Contracts/` يرث `ExternalRecord` بحقول النظام المصدر.
-2. المورد في المحاكي: `ChangeFeed.Page(...)` على بيانات واقعية.
+2. المورد في المحاكي: `ChangeFeed.Respond(...)` على بيانات واقعية، ثم إعادة توليد العقد المنشور (`contract/README.md`).
 3. الكيان في الوحدة المالكة يطبّق `IExternallyOwned`، ثم Migration (أعمدة الربط وفهرسها آليان).
 4. منفّذ `IReplicaApplier<TRecord>` في الوحدة المالكة بالقواعد الخمس الموثقة على الواجهة، ويُسجَّل في وحدتها.
 5. سطر في `SyncFeedCatalog.All` بالاسم والنظام والمورد والترتيب والجدول.
-6. اختبارات: إعادة الدفعة، والترتيب، والتعطيل، وعدم المساس بالحقول المحلية.
+6. تعديلات المسار في هدف المحاكي (`SimulatorTarget.Feeds`): اختبارات التوافق تشمل المسار الجديد آلياً وتفشل حتى تُضاف.
+7. اختبارات: إعادة الدفعة، والترتيب، والتعطيل، وعدم المساس بالحقول المحلية.
 
 ### ما أثبتته الاختبارات
 
@@ -183,3 +220,6 @@
 - **التكامل (6) على قاعدة حقيقية:** مزامنة كاملة بثلاث صفحات مع سجل التشغيل، والتقاط سجل متأخر بنافذة التداخل، وحجز
   النقطة قبل السجل الفاشل ثم تطبيقه بعد تصحيحه، وثبات النقطة عند الانقطاع، والطابور يضيف المستند مرة واحدة ويعالج كل
   نتيجة، وحصر الصلاحيات في مسؤول التقنية.
+- **التوافق والعقد المنشور (F0.7):** المحاكي يجتاز اختبارات التوافق بمحوّل `http-v1` مختاراً من الإعداد، مرة بـ `ApiKey`
+  ومرة بـ `Bearer`؛ والموجّه يخدم كل نظام بمحوّله المضبوط؛ والمفتاح يصل بالطريقة المضبوطة وحدها؛ وكل ملف منشور يطابق
+  المحاكي، وكل حقل تقرؤه المنصة موصوف فيه بنوعه.

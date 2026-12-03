@@ -17,8 +17,9 @@ public static class CompanySystemsMap
         var groups = new Dictionary<string, RouteGroupBuilder>(StringComparer.Ordinal);
         foreach (var system in Systems)
         {
-            var group = app.MapGroup($"/{system}/v1").WithTags(system);
-            group.MapGet("ping", () => Results.Ok(new { system, status = "ok", atUtc = DateTime.UtcNow }))
+            var group = app.MapGroup($"/{system}/v1").WithTags(system).ProducesProblem(StatusCodes.Status401Unauthorized);
+            group.MapGet("ping", () => TypedResults.Ok(new PingResponse(system, "ok", DateTime.UtcNow)))
+                .WithName($"Ping_{system}")
                 .WithSummary("فحص الاتصال");
             groups[system] = group;
         }
@@ -27,3 +28,6 @@ public static class CompanySystemsMap
         Accounting.AccountingArea.Map(groups["accounting"], control);
     }
 }
+
+/// <summary>رد فحص الاتصال.</summary>
+public sealed record PingResponse(string System, string Status, DateTime AtUtc);

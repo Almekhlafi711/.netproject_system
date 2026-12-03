@@ -31,7 +31,7 @@ public sealed class ConfigurationValidationTests
     {
         var options = Systems(("hr", new CompanySystemEndpoint()));
 
-        Assert.True(new CompanySystemsOptionsValidator().Validate(null, options).Succeeded);
+        Assert.True(Validator().Validate(null, options).Succeeded);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class ConfigurationValidationTests
     {
         var options = Systems(("accounting", Endpoint("https://erp.example.com/accounting/v1/", "key")));
 
-        Assert.True(new CompanySystemsOptionsValidator().Validate(null, options).Succeeded);
+        Assert.True(Validator().Validate(null, options).Succeeded);
     }
 
     [Theory]
@@ -49,10 +49,45 @@ public sealed class ConfigurationValidationTests
     [InlineData("accounting", "https://erp.example.com/accounting/v1/", "", "ApiKey")]
     public void CompanySystems_InvalidEndpoint_FailsWithTheKeyAndReason(string system, string url, string apiKey, string reason)
     {
-        var result = new CompanySystemsOptionsValidator().Validate(null, Systems((system, Endpoint(url, apiKey))));
+        var result = Validator().Validate(null, Systems((system, Endpoint(url, apiKey))));
 
         Assert.True(result.Failed);
         Assert.Contains($"CompanySystems:{system}", result.FailureMessage);
+        Assert.Contains(reason, result.FailureMessage);
+    }
+
+    [Theory]
+    [InlineData("http-v1", "ApiKey", "X-Api-Key")]
+    [InlineData("HTTP-V1", "bearer", "X-Api-Key")]
+    [InlineData("http-v1", "ApiKey", "X-Company-Key")]
+    public void CompanySystems_ProviderAndAuth_FromTheRegisteredAdapter_Pass(string provider, string auth, string header)
+    {
+        var endpoint = new CompanySystemEndpoint
+        {
+            Provider = provider, BaseUrl = new Uri("https://erp.example.com/accounting/v1/"), ApiKey = "key", Auth = auth, ApiKeyHeader = header,
+        };
+
+        Assert.True(Validator().Validate(null, Systems(("accounting", endpoint))).Succeeded);
+    }
+
+    /// <summary>F0.7: المحوّل وطريقة المصادقة من الإعداد يُفحصان عند بدء التشغيل، ولو كان النظام غير مضبوط (خطأ إملائي يُكتشف مبكراً).</summary>
+    [Theory]
+    [InlineData("sap", "ApiKey", "X-Api-Key", "https://erp.example.com/accounting/v1/", "Provider «sap» محوّل غير مسجَّل")]
+    [InlineData("sap", "ApiKey", "X-Api-Key", "", "Provider «sap» محوّل غير مسجَّل")]
+    [InlineData("http-v1", "Basic", "X-Api-Key", "https://erp.example.com/accounting/v1/", "Auth «Basic» لا يدعمها المحوّل http-v1")]
+    [InlineData("http-v1", "ApiKey", "X Api Key", "https://erp.example.com/accounting/v1/", "ApiKeyHeader «X Api Key»")]
+    [InlineData("http-v1", "ApiKey", "Authorization", "https://erp.example.com/accounting/v1/", "Auth=Bearer")]
+    public void CompanySystems_UnknownProviderOrAuth_FailsWithTheKeyAndReason(string provider, string auth, string header, string url, string reason)
+    {
+        var endpoint = new CompanySystemEndpoint
+        {
+            Provider = provider, BaseUrl = url.Length == 0 ? null : new Uri(url), ApiKey = "key", Auth = auth, ApiKeyHeader = header,
+        };
+
+        var result = Validator().Validate(null, Systems(("accounting", endpoint)));
+
+        Assert.True(result.Failed);
+        Assert.Contains("CompanySystems:accounting", result.FailureMessage);
         Assert.Contains(reason, result.FailureMessage);
     }
 
@@ -82,6 +117,8 @@ public sealed class ConfigurationValidationTests
 
         return options;
     }
+
+    private static CompanySystemsOptionsValidator Validator() => new([HttpCompanySystemsClient.Provider]);
 
     private static CompanySystemEndpoint Endpoint(string url, string apiKey) => new() { BaseUrl = new Uri(url), ApiKey = apiKey };
 

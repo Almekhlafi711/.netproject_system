@@ -1,0 +1,128 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "عقد التكامل v1 — المبيعات",
+    "description": "عقد واحد لكل نظام ERP يُربط بالمنصة الذكية لإدارة المناديب، أياً كان منتجه. ما يملكه الـ ERP تسحبه المنصة، وما تنشئه\nالمنصة يُرسل إليه.\n\n**المصادقة:** مفتاح في الرأس `X-Api-Key`، أو الرأس `Authorization: Bearer <المفتاح>`. يُختار في إعداد المنصة لكل مجال.\n\n**الجلب (ما تغيّر):** `GET {المورد}?changedSince=&cursor=&limit=` يعيد `{ \"items\": [...], \"nextCursor\": \"...\" | null }`.\n- السجلات مرتبة تصاعدياً بوقت التعديل `modifiedAtUtc` ثم بالمعرّف `externalId`، ولا يتكرر سجل بين الصفحات ولا يُتخطى،\n  حتى إن تشارك سجلان الوقت نفسه.\n- `changedSince` (UTC، ISO 8601): ما عُدِّل بعده فقط؛ وبدونه كل السجلات. `cursor`: من `nextCursor` في الصفحة السابقة.\n  `limit`: من 1 إلى 1000 (افتراضياً 500). `nextCursor` فارغ في آخر صفحة.\n- المعرّف الخارجي `externalId` ثابت لا يتغير. السجل المعطّل يُعاد بـ `isActive: false` ولا يُحذف.\n- الأوقات UTC، والمبالغ بأربع خانات عشرية.\n\n**الإرسال:** `POST {المورد}` بالرأس `Idempotency-Key` (معرّف المستند في المنصة). الإرسال الثاني بالمفتاح نفسه يعيد المرجع\nنفسه دون قيد جديد: `{ \"reference\": \"...\", \"duplicate\": true }`. الرفض بسبب المحتوى 400 أو 404 أو 409 أو 422، وغيره يُعاد\nآلياً. تُضاف موارد الإرسال مع وحداتها.\n\n**الأخطاء:** بصيغة ProblemDetails (RFC 9457). **الفحص:** `GET ping`.",
+    "version": "v1"
+  },
+  "paths": {
+    "/sales/v1/ping": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "فحص الاتصال",
+        "operationId": "Ping_sales",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PingResponse": {
+        "required": [
+          "system",
+          "status",
+          "atUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "atUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "رد فحص الاتصال."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "description": "مفتاح الوصول في الرأس X-Api-Key",
+        "name": "X-Api-Key",
+        "in": "header"
+      },
+      "Bearer": {
+        "type": "http",
+        "description": "المفتاح نفسه في الرأس Authorization: Bearer",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKey": []
+    },
+    {
+      "Bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "sales"
+    }
+  ]
+}

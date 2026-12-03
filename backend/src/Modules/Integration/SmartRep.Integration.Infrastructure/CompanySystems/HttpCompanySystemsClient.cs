@@ -11,8 +11,10 @@ using SmartRep.Integration.Application.CompanySystems;
 namespace SmartRep.Integration.Infrastructure.CompanySystems;
 
 /// <summary>
-/// المحوّل HTTP لعقد التكامل v1 (ADR-0004). لكل نظام عميل HTTP مُدار باسمه، عليه مرونة قياسية: مهلة لكل محاولة،
-/// وإعادة بتأخير متزايد، وقاطع دائرة يوقف الطلبات مؤقتاً عن نظام متعطل فلا نُغرقه ولا ننتظره بلا داع.
+/// المحوّل HTTP لعقد التكامل v1 (ADR-0004)، باسم <c>http-v1</c> (F0.7): يخاطب أي نظام يلتزم بالعقد المنشور في
+/// <c>docs/integration/contract/v1</c>. لكل نظام عميل HTTP مُدار باسمه، بعنوانه ومصادقته (<see cref="CompanySystemAuth"/>)،
+/// عليه مرونة قياسية: مهلة لكل محاولة، وإعادة بتأخير متزايد، وقاطع دائرة يوقف الطلبات مؤقتاً عن نظام متعطل فلا نُغرقه
+/// ولا ننتظره بلا داع.
 ///
 /// صيغة العقد:
 ///  - الجلب:  GET {resource}?limit=&amp;changedSince=&amp;cursor=  ←  { "items": [...], "nextCursor": "..." | null }
@@ -21,9 +23,12 @@ namespace SmartRep.Integration.Infrastructure.CompanySystems;
 /// </summary>
 public sealed class HttpCompanySystemsClient(IHttpClientFactory httpClients, IOptions<CompanySystemsOptions> options) : ICompanySystemsClient
 {
+    public const string ProviderName = "http-v1";
     public const string ClientNamePrefix = "company:";
-    public const string ApiKeyHeader = "X-Api-Key";
     public const string IdempotencyHeader = "Idempotency-Key";
+
+    /// <summary>المحوّل كما يُسجَّل: طريقتا المصادقة بالمفتاح اللتان يقبلهما العقد.</summary>
+    public static CompanySystemProvider Provider { get; } = new(ProviderName, [CompanySystemAuth.ApiKey, CompanySystemAuth.Bearer]);
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan HealthTimeout = TimeSpan.FromSeconds(3);

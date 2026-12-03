@@ -12,12 +12,27 @@ public sealed class CompanySystemsOptions
     public Dictionary<string, CompanySystemEndpoint> Systems { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
-/// <summary>اتصال نظام واحد.</summary>
+/// <summary>اتصال نظام واحد: بأي محوّل يُخاطَب، وأين، وكيف يصادَق.</summary>
 public sealed class CompanySystemEndpoint
 {
+    /// <summary>
+    /// المحوّل الذي يخاطب هذا النظام (F0.7). الافتراضي <c>http-v1</c>: عقد التكامل v1 عبر HTTP، ويكفي أي نظام يلتزم
+    /// بالعقد المنشور. نظام لا يلتزم به يُكتب له محوّل ويُختار هنا باسمه، دون تغيير في الكود.
+    /// </summary>
+    public string Provider { get; init; } = HttpCompanySystemsClient.ProviderName;
+
     /// <summary>عنوان العقد لهذا النظام، منتهياً بشرطة مائلة، مثل <c>https://erp.company.com/hr/v1/</c>.</summary>
     public Uri? BaseUrl { get; init; }
 
-    /// <summary>مفتاح الوصول، يُرسل في الرأس <c>X-Api-Key</c>.</summary>
+    /// <summary>
+    /// طريقة المصادقة مع النظام (F0.7)، مما يدعمه المحوّل المختار: <c>ApiKey</c> (الافتراضي) يرسل المفتاح في الرأس
+    /// <see cref="ApiKeyHeader"/>، و<c>Bearer</c> يرسله في <c>Authorization: Bearer</c>.
+    /// </summary>
+    public string Auth { get; init; } = CompanySystemAuth.ApiKey;
+
+    /// <summary>مفتاح الوصول.</summary>
     public string? ApiKey { get; init; }
+
+    /// <summary>رأس المفتاح مع <c>Auth=ApiKey</c>: <c>X-Api-Key</c> كما في العقد، ويُغيَّر لنظام يقرؤه من رأس آخر.</summary>
+    public string ApiKeyHeader { get; init; } = CompanySystemAuth.DefaultApiKeyHeader;
 }

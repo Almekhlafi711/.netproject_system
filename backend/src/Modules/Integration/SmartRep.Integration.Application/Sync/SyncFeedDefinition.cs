@@ -40,6 +40,11 @@ public abstract class SyncFeedDefinition
 
     public abstract Type RecordType { get; }
 
+    /// <summary>
+    /// جلب صفحة من المصدر بنوع سجل هذا المسار، دون تطبيقها. به تقرأ المزامنة، واختبارات التوافق التي يجتازها كل محوّل.
+    /// </summary>
+    public abstract Task<ChangePage<ExternalRecord>> FetchPageAsync(ICompanySystemsClient client, ChangeQuery query, CancellationToken cancellationToken);
+
     /// <summary>جلب صفحة وتطبيقها بالوحدة المالكة. <paramref name="services"/> نطاق خدمات جديد لكل صفحة.</summary>
     internal abstract Task<FeedPage> RunPageAsync(
         IServiceProvider services, ICompanySystemsClient client, ChangeQuery query, ReplicaContext context, CancellationToken cancellationToken);
@@ -51,6 +56,12 @@ public sealed class SyncFeedDefinition<TRecord>(string name, string sourceSystem
     where TRecord : ExternalRecord
 {
     public override Type RecordType => typeof(TRecord);
+
+    public override async Task<ChangePage<ExternalRecord>> FetchPageAsync(ICompanySystemsClient client, ChangeQuery query, CancellationToken cancellationToken)
+    {
+        var page = await client.GetChangesAsync<TRecord>(SourceSystem, Resource, query, cancellationToken);
+        return new ChangePage<ExternalRecord>(page.Items, page.NextCursor);
+    }
 
     internal override async Task<FeedPage> RunPageAsync(
         IServiceProvider services, ICompanySystemsClient client, ChangeQuery query, ReplicaContext context, CancellationToken cancellationToken)

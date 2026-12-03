@@ -7,7 +7,7 @@
 
 يدير النظام عمل المناديب من التخطيط حتى الإغلاق اليومي، ويتتبعهم جغرافياً، ويحتسب صافي الربح الحقيقي لكل مندوب وموزع ووكيل لحظة وقوع العملية.
 
-📄 وثيقة المتطلبات: [docs/requirements](docs/requirements) · 🗺️ خطة العمل (السبرنتات): [docs/plan](docs/plan/README.md) · 🏛️ المعمارية: [docs/architecture.md](docs/architecture.md) · 🔌 عقد الـ API: [docs/api](docs/api/README.md) · 🧩 إضافة ميزة: [docs/how-to-add-feature.md](docs/how-to-add-feature.md) · 🗄️ قاعدة البيانات: [docs/database](docs/database/README.md) · 🧰 التقنيات: [docs/engineering/tech-stack.md](docs/engineering/tech-stack.md) · 📊 التحليل الشامل (لقطة 2026-11-29): [docs/system-analysis.md](docs/system-analysis.md)
+📄 وثيقة المتطلبات: [docs/requirements](docs/requirements) · 🗺️ خطة العمل (السبرنتات): [docs/plan](docs/plan/README.md) · 🏛️ المعمارية: [docs/architecture.md](docs/architecture.md) · 🔌 عقد الـ API: [docs/api](docs/api/README.md) · 🔗 عقد التكامل مع الـ ERP: [docs/integration/contract](docs/integration/contract/README.md) · 🧩 إضافة ميزة: [docs/how-to-add-feature.md](docs/how-to-add-feature.md) · 🗄️ قاعدة البيانات: [docs/database](docs/database/README.md) · 🧰 التقنيات: [docs/engineering/tech-stack.md](docs/engineering/tech-stack.md) · 📊 التحليل الشامل (لقطة 2026-11-29): [docs/system-analysis.md](docs/system-analysis.md)
 
 ## هيكل المستودع
 
@@ -177,7 +177,7 @@ cd backend
 dotnet test     # الثلاثة معاً؛ أو مشروع واحد: dotnet test --project tests/SmartRep.UnitTests
 ```
 
-الحالة الحالية: **293 اختباراً ناجحاً في الخادم** (142 وحدة، 65 معمارية، 86 تكامل) و**42 في الواجهة**، وكلها تعمل في
+الحالة الحالية: **331 اختباراً في الخادم** (142 وحدة، 65 معمارية، 124 تكامل؛ تنجح كلها إلا اثنين متخطَّيين عمداً، انظر [التكامل](docs/integration/README.md#ربط-نظام-erp-جديد)) و**42 في الواجهة**، وكلها تعمل في
 [خط CI](.github/workflows/ci.yml) مع كل دفع. منها: مطابقة مجموع كل تقسيم للربحية للإجمالي،
 وسريان سحب الصلاحية من دور على أعضائه في الطلب التالي، ونقل مندوب بين الفرق مع انتقال عملائه لنطاق مشرفه الجديد،
 وإيقاف طلب موزع خاسر قبل توريده، وسحب عميل API لدفعة يوم مغلق وتأكيدها مرة واحدة وفقده الوصول فور تدوير مفتاحه، والإشعار الدائن ضمن حد فاتورته حتى كشف الحساب والربحية، وتطابق إنجاز الأهداف
@@ -186,7 +186,9 @@ dotnet test     # الثلاثة معاً؛ أو مشروع واحد: dotnet tes
 - **ArchitectureTests:** تمنع كسر الطبقات أو اعتماد وحدة على أخرى، وزرع العرض في الخادم، والحزم المعرّفة بلا استخدام.
 - **UnitTests:** قواعد العمل (التقريب، فصل المهام، السياسات، الفروع).
 - **IntegrationTests:** تشغّل الخادم كاملاً على قاعدة SQL Server حقيقية `SmartRep_Tests` (تُحذف وتُنشأ في كل تشغيل)، ومنها
-  مطابقة الوثائق المولَّدة من الكود: نموذج كل وحدة لآخر Migration فيها، و[عقد الـ API](docs/api/README.md)، و[مصفوفة الصلاحيات](docs/security/permission-matrix.md).
+  مطابقة الوثائق المولَّدة من الكود: نموذج كل وحدة لآخر Migration فيها، و[عقد الـ API](docs/api/README.md)، و[مصفوفة الصلاحيات](docs/security/permission-matrix.md)،
+  و[عقد التكامل المنشور](docs/integration/contract/README.md) للمحاكي؛ واختبارات التوافق التي يجتازها كل محوّل مع نظام ERP
+  (لا تحتاج قاعدة).
   تستخدم SQL Server المحلي، ولخادم آخر (كالذي في Docker) عيّن `SMARTREP_TEST_DB` بسلسلة الاتصال.
 
 ### اختبارات الواجهة

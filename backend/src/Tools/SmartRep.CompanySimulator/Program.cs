@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
 using SmartRep.CompanySimulator.Contract;
 using SmartRep.CompanySimulator.Legacy;
@@ -13,23 +14,27 @@ using SmartRep.CompanySimulator.Systems.Accounting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
+builder.Services.AddContractDocuments();
+
+// الأرقام أرقام في العقد (لا «رقم أو نص»): كما يرسلها نظام حقيقي، وكما يصفها المستند المنشور
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 builder.Services.AddSingleton<Inbox>();
 builder.Services.AddSingleton<AccountingStore>();
 builder.Services.AddSingleton<LegacyErpStore>();
 
 var app = builder.Build();
 app.MapOpenApi();
-app.MapScalarApiReference();
+app.MapScalarApiReference(options => options.AddDocument("v1", "المحاكي كاملاً").AddDocuments(CompanySystemsMap.Systems));
 
-// حماية بمفتاح API في الرأس X-Api-Key كما تفعل أغلب أنظمة الشركات في تكاملاتها
+// حماية بمفتاح API كما تفعل أغلب أنظمة الشركات في تكاملاتها: في الرأس X-Api-Key أو Authorization: Bearer (العقد يقبل الاثنين)
 var apiKey = app.Configuration["ApiKey"] ?? "simulator-dev-key";
 string[] protectedPrefixes = ["/erp", CompanySystemsMap.ControlPrefix, .. CompanySystemsMap.Systems.Select(s => "/" + s)];
 app.Use(async (context, next) =>
 {
-    if (protectedPrefixes.Any(p => context.Request.Path.StartsWithSegments(p))
-        && !string.Equals(context.Request.Headers["X-Api-Key"], apiKey, StringComparison.Ordinal))
+    if (protectedPrefixes.Any(p => context.Request.Path.StartsWithSegments(p)) && !ContractDocuments.IsAuthorized(context.Request, apiKey))
     {
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "مفتاح الوصول مفقود أو غير صحيح",
+            detail: "أرسل المفتاح في الرأس X-Api-Key أو Authorization: Bearer.").ExecuteAsync(context);
         return;
     }
 

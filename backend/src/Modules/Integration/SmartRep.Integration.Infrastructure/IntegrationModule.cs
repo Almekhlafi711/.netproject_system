@@ -81,39 +81,12 @@ public sealed class IntegrationModule : IModule
     }
 
     /// <summary>
-    /// أنظمة الشركة (ADR-0004): عميل HTTP مُدار لكل نظام بعنوانه ومفتاحه ومرونة قياسية، والمنسّق والطابور والمرسِل،
-    /// ومسارات المزامنة المعرّفة في الكتالوج.
+    /// أنظمة الشركة (ADR-0004): الاتصال بكل نظام بمحوّله المختار في الإعداد (F0.7)، والمنسّق والطابور والمرسِل، ومسارات
+    /// المزامنة المعرّفة في الكتالوج.
     /// </summary>
     private static void RegisterCompanySystems(IServiceCollection services, IConfiguration configuration)
     {
-        var section = configuration.GetSection(CompanySystemsOptions.SectionName);
-        services.Configure<CompanySystemsOptions>(options =>
-        {
-            foreach (var system in section.GetChildren())
-            {
-                options.Systems[system.Key] = system.Get<CompanySystemEndpoint>() ?? new CompanySystemEndpoint();
-            }
-        });
-        services.AddOptions<CompanySystemsOptions>().ValidateOnStart();
-        services.AddSingleton<IValidateOptions<CompanySystemsOptions>, CompanySystemsOptionsValidator>();
-
-        foreach (var system in SourceSystems.All)
-        {
-            services.AddHttpClient(HttpCompanySystemsClient.ClientName(system), (sp, client) =>
-                {
-                    if (sp.GetRequiredService<IOptions<CompanySystemsOptions>>().Value.Systems.TryGetValue(system, out var endpoint))
-                    {
-                        client.BaseAddress = endpoint.BaseUrl;
-                        if (!string.IsNullOrEmpty(endpoint.ApiKey))
-                        {
-                            client.DefaultRequestHeaders.Add(HttpCompanySystemsClient.ApiKeyHeader, endpoint.ApiKey);
-                        }
-                    }
-                })
-                .AddStandardResilienceHandler();
-        }
-
-        services.AddSingleton<ICompanySystemsClient, HttpCompanySystemsClient>();
+        services.AddCompanySystems(configuration.GetSection(CompanySystemsOptions.SectionName));
         foreach (var feed in SyncFeedCatalog.All)
         {
             services.AddSingleton(feed);

@@ -110,11 +110,15 @@ public static class AccountingArea
     public static void Map(RouteGroupBuilder accounting, RouteGroupBuilder control)
     {
         accounting.MapGet("company", (DateTime? changedSince, string? cursor, int? limit, AccountingStore store) =>
-                Results.Ok(ChangeFeed.Page([store.Company], c => c.ModifiedAtUtc, c => c.ExternalId, changedSince, cursor, limit)))
+                ChangeFeed.Respond([store.Company], c => c.ModifiedAtUtc, c => c.ExternalId, changedSince, cursor, limit))
+            .WithName("GetCompany")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithSummary("ملف الشركة (سجل واحد)");
 
         accounting.MapGet("branches", (DateTime? changedSince, string? cursor, int? limit, AccountingStore store) =>
-                Results.Ok(ChangeFeed.Page(store.Branches, b => b.ModifiedAtUtc, b => b.ExternalId, changedSince, cursor, limit)))
+                ChangeFeed.Respond(store.Branches, b => b.ModifiedAtUtc, b => b.ExternalId, changedSince, cursor, limit))
+            .WithName("GetBranches")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithSummary("الفروع برموز مراكز تكلفتها");
 
         control.MapPut("accounting/company", (CompanyChange change, AccountingStore store) =>

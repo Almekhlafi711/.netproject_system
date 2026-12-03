@@ -107,7 +107,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # العقود المولَّدة من الكود (عقد الـ API ومصفوفة الصلاحيات) حين تخالف المحفوظ: النسخة الجديدة جاهزة للمراجعة
+      # العقود المولَّدة من الكود (عقد الـ API، ومصفوفة الصلاحيات، وعقد التكامل المنشور لكل مجال) حين تخالف المحفوظ:
+      # النسخة الجديدة جاهزة للمراجعة
       - name: Upload generated contracts
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
@@ -116,6 +117,7 @@ jobs:
           path: |
             /tmp/openapi.generated.json
             /tmp/permission-matrix.generated.md
+            /tmp/integration-contract-*.generated.json
           if-no-files-found: ignore
           retention-days: 7
 
