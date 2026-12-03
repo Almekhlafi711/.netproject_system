@@ -103,9 +103,16 @@ internal sealed class CreateUserValidator : AbstractValidator<CreateUserCommand>
     }
 }
 
+/// <summary>
+/// إنشاء مستخدم (F1.4): وحدات نطاقه صحيحة، وهو وأدواره وفريقه الأول معاً أو لا شيء، فلا يبقى مستخدم بلا دور إن فشلت
+/// إضافة الأدوار. والفريق الأول يُسجَّل في سجل التنقلات كأي تغيير لاحق، فيلحق به الهيكل (مشرف الفريق) وبقية الوحدات.
+/// </summary>
 internal sealed class CreateUserHandler(
     UserManager<AppUser> userManager,
+    IIdentityDbContext db,
     EffectivePermissions effectivePermissions,
+    ScopeAssignment scopeAssignment,
+    Staffing.StaffingService staffing,
     ICurrentUser currentUser) : ICommandHandler<CreateUserCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(CreateUserCommand command, CancellationToken cancellationToken)
@@ -124,12 +131,18 @@ internal sealed class CreateUserHandler(
 
         // إن لم يُحدد النطاق نأخذ النطاق الافتراضي لأعلى دور (الجدول 3-1)
         var level = command.ScopeLevel ?? command.Roles.Select(r => Roles.DefaultScope[r]).Max();
-        var scopeCheck = AccessPolicyGuard.ValidateScope(level, command.BranchId, command.TeamId, command.WarehouseId);
+        var scopeCheck = await scopeAssignment.ValidateAsync(
+            currentUser.Scope.CompanyId, level, command.BranchId, command.TeamId, command.WarehouseId, cancellationToken);
         if (scopeCheck.IsFailure)
         {
             return scopeCheck.Error;
         }
 
+        return await db.InTransactionAsync(() => CreateAsync(command, level), cancellationToken);
+    }
+
+    private async Task<Result<Guid>> CreateAsync(CreateUserCommand command, ScopeLevel level)
+    {
         var user = new AppUser
         {
             Id = SequentialGuid.New(),
@@ -140,22 +153,29 @@ internal sealed class CreateUserHandler(
             CompanyId = currentUser.Scope.CompanyId,
             ScopeLevel = (int)level,
             BranchId = command.BranchId,
-            TeamId = command.TeamId,
             WarehouseId = command.WarehouseId,
 
             // كلمة المرور مؤقتة يعرفها المسؤول، فنُلزم المستخدم بتغييرها عند أول دخول
             MustChangePassword = true,
         };
+        staffing.ChangeTeam(user, command.TeamId, Staffing.StaffingService.KindOf(command.Roles), "الفريق الأول عند إنشاء المستخدم");
 
         var created = await userManager.CreateAsync(user, command.TemporaryPassword);
         if (!created.Succeeded)
         {
-            return IdentityErrors.PasswordRejected(string.Join(" ", created.Errors.Select(e => e.Description)));
+            return IdentityErrors.PasswordRejected(Describe(created));
         }
 
-        await userManager.AddToRolesAsync(user, command.Roles);
+        var roles = await userManager.AddToRolesAsync(user, command.Roles);
+        if (!roles.Succeeded)
+        {
+            return IdentityErrors.AccessNotSaved(Describe(roles));
+        }
+
         return user.Id;
     }
+
+    private static string Describe(IdentityResult result) => string.Join(" ", result.Errors.Select(e => e.Description));
 }
 
 // ---------------------------------------------------------------------------
@@ -178,15 +198,36 @@ internal sealed class UpdateUserAccessValidator : AbstractValidator<UpdateUserAc
     }
 }
 
+/// <summary>
+/// تعديل أدوار المستخدم ونطاقه (F1.4): وحدات النطاق صحيحة، والأدوار والنطاق والفريق والبصمة معاً أو لا شيء، فلا يفقد
+/// المستخدم أدواره القديمة إن فشلت إضافة الجديدة.
+/// </summary>
 internal sealed class UpdateUserAccessHandler(
     UserManager<AppUser> userManager,
+    IIdentityDbContext db,
     EffectivePermissions effectivePermissions,
+    ScopeAssignment scopeAssignment,
     ICurrentUser currentUser,
     ISecurityStampCache stampCache,
     Staffing.StaffingService staffing,
     ISessionSignal sessions) : ICommandHandler<UpdateUserAccessCommand>
 {
     public async Task<Result> Handle(UpdateUserAccessCommand command, CancellationToken cancellationToken)
+    {
+        var applied = await db.InTransactionAsync(() => ApplyAsync(command, cancellationToken), cancellationToken);
+        if (applied.IsFailure)
+        {
+            return applied;
+        }
+
+        // تغيير الصلاحيات أو النطاق = تغيير أمني: البصمة الجديدة (في المعاملة) تُبطل كل التوكنات الحالية للمستخدم،
+        // وإشارة لحظية لمتصفحه المفتوح فيجدد جلسته وتظهر صلاحياته الجديدة فوراً
+        await stampCache.InvalidateAsync(command.UserId, cancellationToken);
+        await sessions.SessionChangedAsync([command.UserId], "access", cancellationToken);
+        return Result.Success();
+    }
+
+    private async Task<Result> ApplyAsync(UpdateUserAccessCommand command, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByIdAsync(command.UserId.ToString());
         if (user is null || user.CompanyId != currentUser.Scope.CompanyId)
@@ -209,30 +250,39 @@ internal sealed class UpdateUserAccessHandler(
             return Result.Failure(IdentityErrors.GrantsConflictWithRoles);
         }
 
-        var scopeCheck = AccessPolicyGuard.ValidateScope(command.ScopeLevel, command.BranchId, command.TeamId, command.WarehouseId);
+        var scopeCheck = await scopeAssignment.ValidateAsync(
+            user.CompanyId, command.ScopeLevel, command.BranchId, command.TeamId, command.WarehouseId, cancellationToken);
         if (scopeCheck.IsFailure)
         {
             return scopeCheck;
         }
 
         var currentRoles = await userManager.GetRolesAsync(user);
-        await userManager.RemoveFromRolesAsync(user, currentRoles.Except(command.Roles));
-        await userManager.AddToRolesAsync(user, command.Roles.Except(currentRoles));
+        var saved = await userManager.RemoveFromRolesAsync(user, currentRoles.Except(command.Roles));
+        if (saved.Succeeded)
+        {
+            saved = await userManager.AddToRolesAsync(user, command.Roles.Except(currentRoles));
+        }
 
-        user.ScopeLevel = (int)command.ScopeLevel;
-        user.BranchId = command.BranchId;
-        user.WarehouseId = command.WarehouseId;
+        if (saved.Succeeded)
+        {
+            user.ScopeLevel = (int)command.ScopeLevel;
+            user.BranchId = command.BranchId;
+            user.WarehouseId = command.WarehouseId;
 
-        // تغيير الفريق يمر بخدمة التوزيع نفسها: سجل وحدث تلحق به العملاء والخطط والاعتمادات وقائد الفريق
-        staffing.ChangeTeam(user, command.TeamId, Staffing.StaffingService.KindOf(command.Roles), "تعديل نطاق المستخدم من مسؤول النظام");
-        await userManager.UpdateAsync(user);
+            // تغيير الفريق يمر بخدمة التوزيع نفسها: سجل وحدث تلحق به العملاء والخطط والاعتمادات وقائد الفريق
+            staffing.ChangeTeam(user, command.TeamId, Staffing.StaffingService.KindOf(command.Roles), "تعديل نطاق المستخدم من مسؤول النظام");
+            saved = await userManager.UpdateAsync(user);
+        }
 
-        // تغيير الصلاحيات أو النطاق = تغيير أمني: بصمة جديدة تُبطل كل التوكنات الحالية للمستخدم،
-        // وإشارة لحظية لمتصفحه المفتوح فيجدد جلسته وتظهر صلاحياته الجديدة فوراً
-        await userManager.UpdateSecurityStampAsync(user);
-        await stampCache.InvalidateAsync(user.Id, cancellationToken);
-        await sessions.SessionChangedAsync([user.Id], "access", cancellationToken);
-        return Result.Success();
+        if (saved.Succeeded)
+        {
+            saved = await userManager.UpdateSecurityStampAsync(user);
+        }
+
+        return saved.Succeeded
+            ? Result.Success()
+            : Result.Failure(IdentityErrors.AccessNotSaved(string.Join(" ", saved.Errors.Select(e => e.Description))));
     }
 }
 

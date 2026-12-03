@@ -14,6 +14,12 @@ internal sealed class InventoryDirectory(InventoryDbContext db) : IInventoryDire
         await db.Locations.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
             .Where(l => l.CompanyId == companyId && l.Kind == LocationKind.Warehouse && l.IsActive)
             .OrderBy(l => l.Code)
-            .Select(l => new DirectoryWarehouse(l.Id, l.BranchId, l.Code, l.Name))
+            .Select(l => new DirectoryWarehouse(l.Id, l.BranchId, l.Code, l.Name, l.IsActive))
             .ToListAsync(cancellationToken);
+
+    public Task<DirectoryWarehouse?> FindCompanyWarehouseAsync(Guid companyId, Guid warehouseId, CancellationToken cancellationToken) =>
+        db.Locations.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(l => l.Id == warehouseId && l.CompanyId == companyId && l.Kind == LocationKind.Warehouse)
+            .Select(l => new DirectoryWarehouse(l.Id, l.BranchId, l.Code, l.Name, l.IsActive))
+            .FirstOrDefaultAsync(cancellationToken);
 }

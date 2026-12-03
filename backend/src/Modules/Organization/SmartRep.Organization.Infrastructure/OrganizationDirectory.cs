@@ -50,6 +50,16 @@ internal sealed class OrganizationDirectory(OrganizationDbContext db) : IOrganiz
     public Task<DirectoryTeam?> GetTeamAsync(Guid teamId, CancellationToken cancellationToken) =>
         Teams(db.Teams.AsNoTracking().Where(t => t.Id == teamId)).FirstOrDefaultAsync(cancellationToken);
 
+    public Task<DirectoryBranch?> FindCompanyBranchAsync(Guid companyId, Guid branchId, CancellationToken cancellationToken) =>
+        db.Branches.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(b => b.Id == branchId && b.CompanyId == companyId)
+            .Select(b => new DirectoryBranch(b.Id, b.CompanyId, b.Code, b.Name, b.IsActive))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<DirectoryTeam?> FindCompanyTeamAsync(Guid companyId, Guid teamId, CancellationToken cancellationToken) =>
+        Teams(db.Teams.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking().Where(t => t.Id == teamId && t.CompanyId == companyId))
+            .FirstOrDefaultAsync(cancellationToken);
+
     // المرشح يُطبَّق قبل الإسقاط إلى السجل (EF لا يترجم شرطاً على خصائص سجل مُنشأ بالمُنشئ)
     private IQueryable<DirectoryTeam> Teams(IQueryable<Domain.Teams.Team> teams) =>
         from t in teams

@@ -9,6 +9,7 @@ using SmartRep.Identity.Domain.Tokens;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.Infrastructure.Common.Persistence;
 using SmartRep.Infrastructure.Common.Persistence.Outbox;
+using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Identity.Infrastructure.Persistence;
 
@@ -36,6 +37,28 @@ public sealed class SmartRepIdentityDbContext(DbContextOptions<SmartRepIdentityD
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    // EnableRetryOnFailure لا يقبل معاملة يبدأها المستخدم إلا داخل الاستراتيجية (مثل وحدتي المبيعات والتوزيع)
+    public Task<TResult> InTransactionAsync<TResult>(Func<Task<TResult>> work, CancellationToken cancellationToken)
+        where TResult : Result
+    {
+        var strategy = Database.CreateExecutionStrategy();
+        return strategy.ExecuteAsync(async () =>
+        {
+            ChangeTracker.Clear();
+            await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+            var result = await work();
+            if (result.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                ChangeTracker.Clear();
+                return result;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return result;
+        });
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

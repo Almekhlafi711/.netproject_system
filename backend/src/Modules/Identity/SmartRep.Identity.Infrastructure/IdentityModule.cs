@@ -60,6 +60,7 @@ public sealed class IdentityModule : IModule
 
         services.AddScoped<TokenIssuer>();
         services.AddScoped<Application.Access.EffectivePermissions>();
+        services.AddScoped<Application.Users.ScopeAssignment>();
 
         // عقد بين الوحدات: دليل المستخدمين للمراسلات وغيرها
         services.AddScoped<IUserDirectory, UserDirectory>();

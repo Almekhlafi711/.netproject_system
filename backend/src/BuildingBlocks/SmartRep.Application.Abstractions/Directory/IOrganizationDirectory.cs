@@ -46,4 +46,13 @@ public interface IOrganizationDirectory
     Task<IReadOnlyList<DirectoryTeam>> GetTeamsAsync(Guid branchId, CancellationToken cancellationToken);
 
     Task<DirectoryTeam?> GetTeamAsync(Guid teamId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// فرع في الشركة، نشطاً كان أو موقوفاً، دون مرشح نطاق المستخدم الحالي: للتحقق من وحدة نطاق مستخدم يسنده مسؤول النظام
+    /// (نطاقه إداري فلا يرى الفروع بالمرشح). null إن لم يوجد في هذه الشركة.
+    /// </summary>
+    Task<DirectoryBranch?> FindCompanyBranchAsync(Guid companyId, Guid branchId, CancellationToken cancellationToken);
+
+    /// <summary>فريق في الشركة، نشطاً كان أو موقوفاً، دون مرشح النطاق (مثل <see cref="FindCompanyBranchAsync"/>).</summary>
+    Task<DirectoryTeam?> FindCompanyTeamAsync(Guid companyId, Guid teamId, CancellationToken cancellationToken);
 }

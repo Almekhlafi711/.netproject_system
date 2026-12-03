@@ -4,6 +4,7 @@ using SmartRep.Identity.Domain.Access;
 using SmartRep.Identity.Domain.Devices;
 using SmartRep.Identity.Domain.Tokens;
 using SmartRep.Identity.Domain.Users;
+using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Identity.Application.Abstractions;
 
@@ -27,6 +28,13 @@ public interface IIdentityDbContext : IUnitOfWork
 
     /// <summary>الصلاحيات الإضافية الممنوحة للموظفين فوق صلاحيات وظائفهم (ADR-0006).</summary>
     DbSet<PermissionGrant> PermissionGrants { get; }
+
+    /// <summary>
+    /// ينفذ العمل في معاملة واحدة داخل استراتيجية إعادة المحاولة: يُثبَّت إن نجح، ويُلغى كله إن فشل أو رمى استثناءً، فلا
+    /// يبقى نصفه (مثل مستخدم بلا أدوار). يبدأ بمتتبع تغييرات فارغ، فيحمّل العمل ما يعدّله بنفسه، وقد يُعاد تنفيذه كاملاً.
+    /// </summary>
+    Task<TResult> InTransactionAsync<TResult>(Func<Task<TResult>> work, CancellationToken cancellationToken)
+        where TResult : Result;
 }
 
 /// <summary>توكن وصول موقَّع مع وقت انتهائه.</summary>

@@ -51,6 +51,38 @@ public static class IdentityErrors
     public static readonly Error ScopeRequiresUnit = Error.Validation(
         "Identity.ScopeRequiresUnit", "مستوى النطاق المختار يتطلب تحديد الفرع/الفريق/المستودع المرتبط به.");
 
+    // ---------- صحة وحدة النطاق (S5): الفرع/الفريق/المستودع موجودة ونشطة وفي شركة المسؤول ومتوافقة ----------
+    public static readonly Error ScopeUnitWithoutBranch = Error.BusinessRule(
+        "Identity.ScopeUnitWithoutBranch", "الفريق والمستودع يتبعان فرعاً؛ حدّد فرع المستخدم معهما.");
+
+    public static readonly Error ScopeBranchNotFound = Error.BusinessRule(
+        "Identity.ScopeBranchNotFound", "الفرع المختار غير موجود في شركتك.");
+
+    public static Error ScopeBranchInactive(string branch) => Error.BusinessRule(
+        "Identity.ScopeBranchInactive", $"الفرع «{branch}» موقوف؛ لا يُسند إليه مستخدم. اختر فرعاً نشطاً.");
+
+    public static readonly Error ScopeTeamNotFound = Error.BusinessRule(
+        "Identity.ScopeTeamNotFound", "الفريق المختار غير موجود في شركتك.");
+
+    public static Error ScopeTeamInactive(string team) => Error.BusinessRule(
+        "Identity.ScopeTeamInactive", $"الفريق «{team}» موقوف؛ لا يُسند إليه مستخدم. اختر فريقاً نشطاً.");
+
+    public static Error ScopeTeamInOtherBranch(string team) => Error.BusinessRule(
+        "Identity.ScopeTeamInOtherBranch", $"الفريق «{team}» تابع لفرع آخر غير فرع المستخدم المختار.");
+
+    public static readonly Error ScopeWarehouseNotFound = Error.BusinessRule(
+        "Identity.ScopeWarehouseNotFound", "المستودع المختار غير موجود في شركتك.");
+
+    public static Error ScopeWarehouseInactive(string warehouse) => Error.BusinessRule(
+        "Identity.ScopeWarehouseInactive", $"المستودع «{warehouse}» موقوف؛ لا يُسند إليه مستخدم. اختر مستودعاً نشطاً.");
+
+    public static Error ScopeWarehouseInOtherBranch(string warehouse) => Error.BusinessRule(
+        "Identity.ScopeWarehouseInOtherBranch", $"المستودع «{warehouse}» تابع لفرع آخر غير فرع المستخدم المختار.");
+
+    /// <summary>تعذّر حفظ أدوار المستخدم أو نطاقه؛ لم يُحفظ شيء من العملية (الإنشاء والتعديل كلٌّ في معاملة واحدة).</summary>
+    public static Error AccessNotSaved(string details) => Error.Failure(
+        "Identity.AccessNotSaved", $"تعذّر حفظ أدوار المستخدم أو نطاقه، ولم يُحفظ شيء من العملية. {details}".TrimEnd());
+
     public static Error PasswordRejected(string details) =>
         Error.Validation("Identity.PasswordRejected", details);
 

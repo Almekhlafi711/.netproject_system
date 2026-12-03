@@ -20,7 +20,7 @@ internal sealed class WarehouseStock(InventoryDbContext db, TimeProvider time) :
         await db.Locations.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
             .Where(l => l.BranchId == branchId && l.Kind == LocationKind.Warehouse && l.IsActive)
             .OrderBy(l => l.Code)
-            .Select(l => new DirectoryWarehouse(l.Id, l.BranchId, l.Code, l.Name))
+            .Select(l => new DirectoryWarehouse(l.Id, l.BranchId, l.Code, l.Name, l.IsActive))
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, decimal>> GetBalancesAsync(Guid warehouseId, CancellationToken cancellationToken) =>
