@@ -251,52 +251,6 @@ internal static class OrderPosting
     }
 }
 
-/// <summary>أثر قرار اعتماد طلبية تجاوزت الحد الائتماني: الاعتماد يرحّلها ويصرفها، والرفض يلغيها بلا أثر.</summary>
-public sealed class PartnerOrderApprovalEffect(IDistributionDbContext db, IDistributionUnitOfWork uow, IWarehouseStock stock, DistributionClock clock) : IApprovalEffect
-{
-    public string Type => ApprovalTypes.PartnerOrder;
-
-    public async Task<Result> ApplyAsync(ApprovalOutcome outcome, CancellationToken cancellationToken)
-    {
-        var approver = new Actor(outcome.DecidedById, outcome.DecidedByName);
-        if (outcome.Decision != ApprovalDecision.Approve)
-        {
-            var pending = await db.Orders.IgnoreQueryFilters([QueryFilters.DataScope]).FirstOrDefaultAsync(o => o.Id == outcome.SourceId, cancellationToken);
-            if (pending is null)
-            {
-                return Result.Failure(DistributionErrors.OrderNotFound);
-            }
-
-            var rejected = pending.Reject(approver.Name, outcome.Note);
-            if (rejected.IsSuccess)
-            {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-
-            return rejected;
-        }
-
-        var posted = await uow.InTransactionAsync(async transaction =>
-        {
-            var order = await db.Orders.IgnoreQueryFilters([QueryFilters.DataScope]).Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == outcome.SourceId, cancellationToken);
-            if (order is null || order.Status != PartnerOrderStatus.PendingApproval)
-            {
-                return DistributionErrors.OrderNotPending;
-            }
-
-            var result = await OrderPosting.PostAsync(order, transaction, uow, stock, approver, clock, approver.Name, outcome.Note, cancellationToken);
-            if (result.IsFailure)
-            {
-                return result.Error;
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
-            return Result.Success(true);
-        }, cancellationToken);
-        return posted.IsSuccess ? Result.Success() : Result.Failure(posted.Error);
-    }
-}
-
 public sealed record CancelPartnerOrderCommand(Guid Id) : ICommand;
 
 internal sealed class CancelPartnerOrderHandler(IDistributionDbContext db, IApprovalService approvals) : ICommandHandler<CancelPartnerOrderCommand>

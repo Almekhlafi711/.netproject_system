@@ -136,6 +136,18 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
                     b.Property<int>("EscalationCount")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ExecutedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Execution")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ExecutionError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -202,6 +214,12 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ApprovalRequests", "gov", t =>
                         {
+                            t.HasCheckConstraint("CK_ApprovalRequests_Execution", "[Execution] IN (N'None', N'Pending', N'Executed', N'Failed')");
+
+                            t.HasCheckConstraint("CK_ApprovalRequests_ExecutionErrorWhenFailed", "([Execution] = N'Failed' AND [ExecutionError] IS NOT NULL) OR ([Execution] <> N'Failed' AND [ExecutionError] IS NULL)");
+
+                            t.HasCheckConstraint("CK_ApprovalRequests_ExecutionFollowsDecision", "([Execution] = N'None' AND [Status] IN (N'Pending', N'Cancelled')) OR ([Execution] <> N'None' AND [Status] IN (N'Approved', N'Rejected', N'Returned'))");
+
                             t.HasCheckConstraint("CK_ApprovalRequests_Levels", "[CurrentLevel] BETWEEN 1 AND 3 AND [RequiredLevel] BETWEEN 1 AND 3");
 
                             t.HasCheckConstraint("CK_ApprovalRequests_Status", "[Status] IN (N'Pending', N'Approved', N'Rejected', N'Returned', N'Cancelled')");
@@ -245,7 +263,7 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ApprovalSteps", "gov", t =>
                         {
-                            t.HasCheckConstraint("CK_ApprovalSteps_Action", "[Action] IN (N'Submitted', N'Approved', N'Rejected', N'Returned', N'Escalated', N'Cancelled')");
+                            t.HasCheckConstraint("CK_ApprovalSteps_Action", "[Action] IN (N'Submitted', N'Approved', N'Rejected', N'Returned', N'Escalated', N'Cancelled', N'Executed', N'ExecutionFailed')");
                         });
                 });
 

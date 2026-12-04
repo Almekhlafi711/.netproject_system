@@ -23,7 +23,7 @@ namespace SmartRep.Field.Application.Finance;
 
 // ============================================================================
 // مالية الميدان: المصروفات (UC-20)، الإغلاق اليومي والمطابقة (UC-19)، العهد والأصول (UC-22).
-// كل ما يتجاوز صلاحية منفذه يدخل محرك الاعتماد الموحد، وأثر القرار ينفّذه هذا الملف (IApprovalEffect).
+// كل ما يتجاوز صلاحية منفذه يدخل محرك الاعتماد الموحد، وأثر قراره في ملف لكل نوع (ExpenseApprovalEffect وأخواته).
 // ============================================================================
 
 /// <summary>ملف مرفوع من الواجهة (صورة إيصال، محضر تسليم).</summary>
@@ -138,28 +138,6 @@ public static class FieldFinanceText
         ExpenseCategory.Communication => "اتصالات",
         _ => "أخرى",
     };
-}
-
-public sealed class ExpenseApprovalEffect(IFieldDbContext db) : IApprovalEffect
-{
-    public string Type => ApprovalTypes.Expense;
-
-    public async Task<Result> ApplyAsync(ApprovalOutcome outcome, CancellationToken cancellationToken)
-    {
-        var expense = await db.Expenses.IgnoreQueryFilters([QueryFilters.DataScope]).FirstOrDefaultAsync(e => e.Id == outcome.SourceId, cancellationToken);
-        if (expense is null)
-        {
-            return Result.Failure(FieldErrors.ExpenseNotFound);
-        }
-
-        var decided = expense.Decide(outcome.Decision == ApprovalDecision.Approve, outcome.DecidedByName, outcome.Note);
-        if (decided.IsSuccess)
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        return decided;
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -301,47 +279,6 @@ internal sealed class SubmitClosingHandler(ClosingService closing) : ICommandHan
         closing.CloseAsync(command.ActualCash, command.Denominations, command.Notes, command.Position, cancellationToken);
 }
 
-public sealed class ClosingApprovalEffect(IFieldDbContext db, TimeProvider time) : IApprovalEffect
-{
-    public string Type => ApprovalTypes.DailyClosing;
-
-    public async Task<Result> ApplyAsync(ApprovalOutcome outcome, CancellationToken cancellationToken)
-    {
-        var closing = await db.Closings.IgnoreQueryFilters([QueryFilters.DataScope]).FirstOrDefaultAsync(c => c.Id == outcome.SourceId, cancellationToken);
-        if (closing is null)
-        {
-            return Result.Failure(FieldErrors.ClosingNotFound);
-        }
-
-        var approve = outcome.Decision == ApprovalDecision.Approve;
-        var decided = closing.Decide(approve, outcome.DecidedByName, outcome.Note);
-        if (decided.IsFailure)
-        {
-            return decided;
-        }
-
-        var trip = await db.Trips.IgnoreQueryFilters([QueryFilters.DataScope]).FirstAsync(t => t.Id == closing.TripId, cancellationToken);
-        if (approve)
-        {
-            var closed = trip.Close(time.GetUtcNow().UtcDateTime, false);
-            if (closed.IsFailure)
-            {
-                return closed;
-            }
-
-            trip.AnnounceClosed(await ClosingService.VisitFactsAsync(db, trip.Id, cancellationToken));
-        }
-        else
-        {
-            // الإعادة: تعود الرحلة مفتوحة فيعيد المندوب العد ويقدّم إغلاقاً جديداً
-            trip.ReopenForCorrection();
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        return Result.Success();
-    }
-}
-
 // ---------------------------------------------------------------------------
 // العهد
 // ---------------------------------------------------------------------------
@@ -460,24 +397,3 @@ internal sealed class SettleCustodyHandler(IFieldDbContext db, FieldAccess acces
     }
 }
 
-public sealed class CustodyApprovalEffect(IFieldDbContext db, TimeProvider time) : IApprovalEffect
-{
-    public string Type => ApprovalTypes.Custody;
-
-    public async Task<Result> ApplyAsync(ApprovalOutcome outcome, CancellationToken cancellationToken)
-    {
-        var custody = await db.Custodies.IgnoreQueryFilters([QueryFilters.DataScope]).FirstOrDefaultAsync(c => c.Id == outcome.SourceId, cancellationToken);
-        if (custody is null)
-        {
-            return Result.Failure(FieldErrors.CustodyNotFound);
-        }
-
-        var decided = custody.Decide(outcome.Decision == ApprovalDecision.Approve, outcome.DecidedByName, outcome.Note, time.GetUtcNow().UtcDateTime);
-        if (decided.IsSuccess)
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        return decided;
-    }
-}

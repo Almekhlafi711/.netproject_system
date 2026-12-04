@@ -21,32 +21,33 @@ public enum ApprovalAction
     Returned = 3,
     Escalated = 4,
     Cancelled = 5,
+
+    /// <summary>نُفِّذ أثر القرار في الوحدة صاحبة المستند.</summary>
+    Executed = 6,
+
+    /// <summary>تعذّر تنفيذ أثر القرار، والسبب في ملاحظة الخطوة.</summary>
+    ExecutionFailed = 7,
 }
 
 /// <summary>
-/// مستويات الاعتماد الثلاثة (UC-21): المشرف الميداني لفريقه، ثم مدير المبيعات لفرعه، ثم الإدارة العليا
-/// (المدير المالي أو المدير العام) للشركة. المستوى المطلوب يحدده مبلغ الطلب وفق حدود السياسات (FR-40).
+/// تنفيذ أثر القرار النهائي (الحالة 3.8.3): الاعتماد قرار والتنفيذ أثر يليه. None ما دام الطلب لم يُحسم أو أُلغي؛ Pending
+/// حُسم والأثر يُنفَّذ في الخلفية؛ ثم Executed أو Failed بسببه.
 /// </summary>
-public static class ApprovalLevels
+public enum ApprovalExecution
 {
-    public const int Supervisor = 1;
-    public const int SalesManager = 2;
-    public const int Executive = 3;
-
-    public static string Name(int level) => level switch
-    {
-        Supervisor => "المشرف الميداني",
-        SalesManager => "مدير المبيعات",
-        _ => "الإدارة العليا",
-    };
-
-    /// <summary>المستوى بحسب المبلغ: حتى الحد الأول للمشرف، وحتى الثاني لمدير المبيعات، وما فوقه للإدارة.</summary>
-    public static int ForAmount(decimal amount, decimal level1Max, decimal level2Max) =>
-        amount <= level1Max ? Supervisor : amount <= level2Max ? SalesManager : Executive;
+    None = 0,
+    Pending = 1,
+    Executed = 2,
+    Failed = 3,
 }
 
-/// <summary>من يقرر: المستخدم ومستواه الأعلى بين أدواره.</summary>
-public sealed record Approver(Guid Id, string Name, int Level);
+/// <summary>قرار المعتمِد كما يصل للنطاق.</summary>
+public enum Decision
+{
+    Approve = 0,
+    Reject = 1,
+    Return = 2,
+}
 
 /// <summary>
 /// طلب الاعتماد (FR-38): يمر بالمستويات تصاعدياً حتى يبلغ المستوى المطلوب، أو يُرفض/يُعاد في أي مستوى.
@@ -56,6 +57,9 @@ public sealed record Approver(Guid Id, string Name, int Level);
 /// </summary>
 public sealed class ApprovalRequest : AuditableAggregateRoot
 {
+    /// <summary>أقصى طول لملاحظة القرار أو الخطوة أو سبب التعذر.</summary>
+    public const int MaxNoteLength = 500;
+
     private readonly List<ApprovalStep> _steps = [];
 
     private ApprovalRequest(Guid id)
@@ -128,6 +132,15 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
 
     public string? DecisionNote { get; private set; }
 
+    /// <summary>حالة تنفيذ أثر القرار النهائي في الوحدة صاحبة المستند.</summary>
+    public ApprovalExecution Execution { get; private set; }
+
+    /// <summary>سبب تعذّر التنفيذ كما بلّغت به الوحدة (نقص مخزون، مستند أُلغي...).</summary>
+    public string? ExecutionError { get; private set; }
+
+    /// <summary>وقت معرفة نتيجة التنفيذ، نُفِّذ أو تعذّر.</summary>
+    public DateTime? ExecutedAtUtc { get; private set; }
+
     public IReadOnlyCollection<ApprovalStep> Steps => _steps.AsReadOnly();
 
     public static ApprovalRequest Submit(
@@ -161,7 +174,10 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
         return request;
     }
 
-    /// <summary>قرار معتمِد. يعيد ما إذا كان القرار نهائياً (يجب تنفيذ أثره) أم أُحيل للمستوى التالي.</summary>
+    /// <summary>
+    /// قرار معتمِد. يعيد ما إذا كان القرار نهائياً أم أُحيل للمستوى التالي. النهائي يرفع <see cref="ApprovalDecidedEvent"/>،
+    /// فيُحفظ مع القرار في معاملة واحدة (الـ Outbox)، ومنه يُنفَّذ الأثر بعده.
+    /// </summary>
     public Result<bool> Decide(Approver approver, Decision decision, string? note, DateTime nowUtc, TimeSpan decisionWindow)
     {
         if (Status != ApprovalStatus.Pending)
@@ -188,16 +204,16 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
         switch (decision)
         {
             case Decision.Reject:
-                Close(ApprovalStatus.Rejected, ApprovalAction.Rejected, approver, cleanNote, nowUtc);
+                Close(decision, ApprovalStatus.Rejected, ApprovalAction.Rejected, approver, cleanNote, nowUtc);
                 return true;
             case Decision.Return:
-                Close(ApprovalStatus.Returned, ApprovalAction.Returned, approver, cleanNote, nowUtc);
+                Close(decision, ApprovalStatus.Returned, ApprovalAction.Returned, approver, cleanNote, nowUtc);
                 return true;
         }
 
         if (approver.Level >= RequiredLevel)
         {
-            Close(ApprovalStatus.Approved, ApprovalAction.Approved, approver, cleanNote, nowUtc);
+            Close(decision, ApprovalStatus.Approved, ApprovalAction.Approved, approver, cleanNote, nowUtc);
             return true;
         }
 
@@ -240,61 +256,38 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
         return Result.Success();
     }
 
-    private void Close(ApprovalStatus status, ApprovalAction action, Approver approver, string? note, DateTime nowUtc)
+    /// <summary>
+    /// نتيجة تنفيذ القرار كما بلّغت بها الوحدة صاحبة المستند: <paramref name="failure"/> فارغ إن نُفِّذ، وإلا فسبب تعذّره.
+    /// يعيد false إن لم يكن الطلب بانتظار تنفيذ (سُجلت النتيجة من قبل، فهذا حدث مُعاد).
+    /// </summary>
+    public bool RecordExecution(string? failure, DateTime nowUtc)
+    {
+        if (Execution != ApprovalExecution.Pending)
+        {
+            return false;
+        }
+
+        var reason = string.IsNullOrWhiteSpace(failure) ? null : Truncate(failure.Trim(), MaxNoteLength);
+        Execution = reason is null ? ApprovalExecution.Executed : ApprovalExecution.Failed;
+        ExecutionError = reason;
+        ExecutedAtUtc = nowUtc;
+        AddStep(reason is null ? ApprovalAction.Executed : ApprovalAction.ExecutionFailed, CurrentLevel, null, "النظام", reason, nowUtc);
+        return true;
+    }
+
+    private static string Truncate(string value, int length) => value.Length <= length ? value : value[..length];
+
+    private void Close(Decision decision, ApprovalStatus status, ApprovalAction action, Approver approver, string? note, DateTime nowUtc)
     {
         Status = status;
         DecidedAtUtc = nowUtc;
         DecidedByName = approver.Name;
         DecisionNote = note;
+        Execution = ApprovalExecution.Pending;
         AddStep(action, approver.Level, approver.Id, approver.Name, note, nowUtc);
+        Raise(new ApprovalDecidedEvent(Id, Type, SourceId, decision, approver.Id, approver.Name, note));
     }
 
     private void AddStep(ApprovalAction action, int level, Guid? actorId, string actorName, string? note, DateTime nowUtc) =>
         _steps.Add(new ApprovalStep(SequentialGuid.New(), Id, action, level, actorId, actorName, note, nowUtc));
-}
-
-/// <summary>قرار المعتمِد كما يصل للنطاق.</summary>
-public enum Decision
-{
-    Approve = 0,
-    Reject = 1,
-    Return = 2,
-}
-
-/// <summary>خطوة في سجل الطلب (تقديم، اعتماد، رفض، إعادة، تصعيد، إلغاء) — إضافة فقط.</summary>
-public sealed class ApprovalStep : Entity
-{
-    internal ApprovalStep(Guid id, Guid requestId, ApprovalAction action, int level, Guid? actorId, string actorName, string? note, DateTime atUtc)
-        : base(id)
-    {
-        RequestId = requestId;
-        Action = action;
-        Level = level;
-        ActorId = actorId;
-        ActorName = actorName;
-        Note = note;
-        AtUtc = atUtc;
-    }
-
-    private ApprovalStep()
-    {
-    }
-
-    public Guid RequestId { get; private set; }
-
-    public ApprovalAction Action { get; private set; }
-
-    /// <summary>المستوى الإداري للخطوة.</summary>
-    public int Level { get; private set; }
-
-    /// <summary>المستخدم صاحب الخطوة (فارغ للتصعيد الآلي).</summary>
-    public Guid? ActorId { get; private set; }
-
-    /// <summary>اسم صاحب الخطوة.</summary>
-    public string ActorName { get; private set; } = null!;
-
-    /// <summary>ملاحظة الخطوة.</summary>
-    public string? Note { get; private set; }
-
-    public DateTime AtUtc { get; private set; }
 }

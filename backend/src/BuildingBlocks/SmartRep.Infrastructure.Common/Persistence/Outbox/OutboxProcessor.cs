@@ -11,10 +11,12 @@ namespace SmartRep.Infrastructure.Common.Persistence.Outbox;
 /// <summary>
 /// يقرأ رسائل الـ Outbox غير المعالجة لوحدة واحدة، ويستدعي معالجات كل حدث.
 /// نجاح المعالجة يعلّم الرسالة «معالجة»، والفشل يسجّل الخطأ ويزيد عدد المحاولات لإعادتها لاحقاً.
+/// معالجات كل رسالة تعمل في نطاق خدمات خاص بها: ما عدّله معالج فشل في منتصف عمله (كيان متتبَّع لم يُحفظ) يُرمى معه،
+/// فلا يحفظه معالج الرسالة التالية في الدفعة نفسها.
 /// </summary>
 public sealed partial class OutboxProcessor<TContext>(
     TContext dbContext,
-    IServiceProvider serviceProvider,
+    IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
     ILogger<OutboxProcessor<TContext>> logger)
     where TContext : DbContext, IModuleDbContext
@@ -69,7 +71,8 @@ public sealed partial class OutboxProcessor<TContext>(
         var domainEvent = JsonSerializer.Deserialize(message.Content, eventType)!;
         var handlerType = typeof(IDomainEventHandler<>).MakeGenericType(eventType);
 
-        foreach (var handler in serviceProvider.GetServices(handlerType))
+        await using var scope = scopeFactory.CreateAsyncScope();
+        foreach (var handler in scope.ServiceProvider.GetServices(handlerType))
         {
             var task = (Task)handlerType.GetMethod(nameof(IDomainEventHandler<IDomainEvent>.Handle))!
                 .Invoke(handler, [domainEvent, cancellationToken])!;

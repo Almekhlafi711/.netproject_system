@@ -5,7 +5,7 @@
 
 | الوحدات (schemas) | الجداول | الأعمدة | قيود CHECK | الفهارس | العلاقات |
 |---|---|---|---|---|---|
-| 13 | 114 | 1639 | 118 | 180 | 39 |
+| 13 | 114 | 1642 | 121 | 180 | 39 |
 
 ## الفهرس
 
@@ -530,7 +530,13 @@ erDiagram
 | `IsDeleted` | bit | لا |  | حذف منطقي: السجل المحذوف يُخفى من كل الاستعلامات ويبقى للتاريخ والتدقيق. |
 | `DeletedAtUtc` | datetime2(7) | نعم |  | وقت الحذف المنطقي (UTC). |
 | `DeletedBy` | uniqueidentifier | نعم |  | المستخدم الذي حذف السجل منطقياً. |
+| `ExecutedAtUtc` | datetime2(7) | نعم |  | وقت معرفة نتيجة التنفيذ، نُفِّذ أو تعذّر. |
+| `Execution` | nvarchar(20) | لا |  | حالة تنفيذ أثر القرار النهائي في الوحدة صاحبة المستند. القيم المسموحة: None، Pending، Executed، Failed. |
+| `ExecutionError` | nvarchar(500) | نعم |  | سبب تعذّر التنفيذ كما بلّغت به الوحدة (نقص مخزون، مستند أُلغي...). |
 
+- قيد `CK_ApprovalRequests_Execution`: `([Execution]=N'Failed' OR [Execution]=N'Executed' OR [Execution]=N'Pending' OR [Execution]=N'None')`
+- قيد `CK_ApprovalRequests_ExecutionErrorWhenFailed`: `([Execution]=N'Failed' AND [ExecutionError] IS NOT NULL OR [Execution]<>N'Failed' AND [ExecutionError] IS NULL)`
+- قيد `CK_ApprovalRequests_ExecutionFollowsDecision`: `([Execution]=N'None' AND ([Status]=N'Cancelled' OR [Status]=N'Pending') OR [Execution]<>N'None' AND ([Status]=N'Returned' OR [Status]=N'Rejected' OR [Status]=N'Approved'))`
 - قيد `CK_ApprovalRequests_Levels`: `([CurrentLevel]>=(1) AND [CurrentLevel]<=(3) AND ([RequiredLevel]>=(1) AND [RequiredLevel]<=(3)))`
 - قيد `CK_ApprovalRequests_Status`: `([Status]=N'Cancelled' OR [Status]=N'Returned' OR [Status]=N'Rejected' OR [Status]=N'Approved' OR [Status]=N'Pending')`
 - فهرس `IX_ApprovalRequests_CompanyId_Status_DueAtUtc` على (CompanyId, Status, DueAtUtc)
@@ -538,20 +544,20 @@ erDiagram
 
 ### `gov.ApprovalSteps`
 
-خطوة في سجل الطلب (تقديم، اعتماد، رفض، إعادة، تصعيد، إلغاء) — إضافة فقط. — عدد السطور الحالي: 0
+خطوة في سجل الطلب (تقديم، اعتماد، رفض، إعادة، تصعيد، إلغاء، تنفيذ الأثر أو تعذّره) — إضافة فقط. — عدد السطور الحالي: 0
 
 | العمود | النوع | فارغ؟ | مفتاح | الوصف |
 |---|---|---|---|---|
 | `Id` | uniqueidentifier | لا | PK | المعرّف الفريد للسجل (GUID متسلسل يولَّد في الكود لتسريع الفهرسة). |
 | `RequestId` | uniqueidentifier | لا | FK → gov.ApprovalRequests | مرجع (مفتاح أجنبي) إلى السجل الأب في الجدول gov.ApprovalRequests. |
-| `Action` | nvarchar(20) | لا |  | الإجراء المنفّذ. القيم المسموحة: Submitted، Approved، Rejected، Returned، Escalated، Cancelled. |
+| `Action` | nvarchar(20) | لا |  | الإجراء المنفّذ. القيم المسموحة: Submitted، Approved، Rejected، Returned، Escalated، Cancelled، Executed = نُفِّذ أثر القرار في الوحدة صاحبة المستند.، ExecutionFailed = تعذّر تنفيذ أثر القرار، والسبب في ملاحظة الخطوة.. |
 | `Level` | int | لا |  | المستوى الإداري للخطوة. |
 | `ActorId` | uniqueidentifier | نعم |  | المستخدم صاحب الخطوة (فارغ للتصعيد الآلي). |
 | `ActorName` | nvarchar(200) | لا |  | اسم صاحب الخطوة. |
 | `Note` | nvarchar(500) | نعم |  | ملاحظة الخطوة. |
 | `AtUtc` | datetime2(7) | لا |  | وقت الحدث (UTC). |
 
-- قيد `CK_ApprovalSteps_Action`: `([Action]=N'Cancelled' OR [Action]=N'Escalated' OR [Action]=N'Returned' OR [Action]=N'Rejected' OR [Action]=N'Approved' OR [Action]=N'Submitted')`
+- قيد `CK_ApprovalSteps_Action`: `([Action]=N'ExecutionFailed' OR [Action]=N'Executed' OR [Action]=N'Cancelled' OR [Action]=N'Escalated' OR [Action]=N'Returned' OR [Action]=N'Rejected' OR [Action]=N'Approved' OR [Action]=N'Submitted')`
 - فهرس `IX_ApprovalSteps_RequestId` على (RequestId)
 
 ### `gov.ArchiveAttachments`
@@ -732,7 +738,7 @@ erDiagram
 
 ### `gov.__EFMigrationsHistory`
 
-سجل تغييرات البنية (Migrations) المطبّقة على هذه الوحدة، يديره EF Core ولا يُعدَّل يدوياً. — عدد السطور الحالي: 5
+سجل تغييرات البنية (Migrations) المطبّقة على هذه الوحدة، يديره EF Core ولا يُعدَّل يدوياً. — عدد السطور الحالي: 6
 
 | العمود | النوع | فارغ؟ | مفتاح | الوصف |
 |---|---|---|---|---|
@@ -2942,7 +2948,7 @@ erDiagram
 
 ### `erp.SyncRuns`
 
-سجل تشغيل مزامنة واحد بأعداده: ما جُلب وما أُضيف وما حُدّث وما عُطّل وما لم يتغير وما فشل، والمدة. هو دليل المسؤول على أن النسخة المحلية مطابقة لنظام الشركة، ومصدر لوحة حالة التكامل. — عدد السطور الحالي: 2
+سجل تشغيل مزامنة واحد بأعداده: ما جُلب وما أُضيف وما حُدّث وما عُطّل وما لم يتغير وما فشل، والمدة. هو دليل المسؤول على أن النسخة المحلية مطابقة لنظام الشركة، ومصدر لوحة حالة التكامل. — عدد السطور الحالي: 4
 
 | العمود | النوع | فارغ؟ | مفتاح | الوصف |
 |---|---|---|---|---|

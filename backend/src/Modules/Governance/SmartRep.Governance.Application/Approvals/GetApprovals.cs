@@ -1,6 +1,4 @@
-using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using SmartRep.Application.Abstractions.Approvals;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Governance.Application.Abstractions;
@@ -9,9 +7,7 @@ using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Governance.Application.Approvals;
 
-// ============================================================================
-// مركز الاعتمادات: صندوق القرار بحسب منظور المستخدم، والإحصاءات، والقرار نفسه.
-// ============================================================================
+// مركز الاعتمادات: صندوق القرار بحسب منظور المستخدم.
 
 public sealed record ApprovalStepView(string Action, int Level, string LevelName, string ActorName, string? Note, DateTime AtUtc);
 
@@ -19,7 +15,7 @@ public sealed record ApprovalCard(
     Guid Id, string Type, Guid SourceId, string Title, string? Reference, string Reason, decimal Amount, decimal DocumentValue,
     string RequestedByName, DateTime RequestedAtUtc, int RequiredLevel, int CurrentLevel, string CurrentLevelName, string Status,
     DateTime DueAtUtc, bool Overdue, int EscalationCount, DateTime? DecidedAtUtc, string? DecidedByName, string? DecisionNote,
-    bool CanDecide, bool IsMine, IReadOnlyList<ApprovalStepView> Steps);
+    string Execution, string? ExecutionError, DateTime? ExecutedAtUtc, bool CanDecide, bool IsMine, IReadOnlyList<ApprovalStepView> Steps);
 
 /// <summary>منظور الصندوق: بانتظار قراري، كل المعلّق في نطاقي، طلباتي، المحسوم.</summary>
 public enum ApprovalBox
@@ -75,53 +71,10 @@ internal sealed class GetApprovalsHandler(IGovernanceDbContext db, ICurrentUser 
                 r.Id, r.Type, r.SourceId, r.Title, r.Reference, r.Reason, r.Amount, r.DocumentValue, r.RequestedByName, r.RequestedAtUtc,
                 r.RequiredLevel, r.CurrentLevel, ApprovalLevels.Name(r.CurrentLevel), r.Status.ToString(), r.DueAtUtc,
                 r.Status == ApprovalStatus.Pending && r.DueAtUtc < now, r.EscalationCount, r.DecidedAtUtc, r.DecidedByName, r.DecisionNote,
-                canDecide, r.RequestedById == me,
+                r.Execution.ToString(), r.ExecutionError, r.ExecutedAtUtc, canDecide, r.RequestedById == me,
                 r.Steps.OrderBy(s => s.AtUtc).Select(s => new ApprovalStepView(s.Action.ToString(), s.Level, ApprovalLevels.Name(s.Level), s.ActorName, s.Note, s.AtUtc)).ToList());
         });
 
         return (query.Box == ApprovalBox.Mine ? cards.Where(c => c.CanDecide) : cards).ToList();
     }
-}
-
-public sealed record ApprovalTypeCount(string Type, int Pending);
-
-public sealed record ApprovalStats(int AwaitingMe, int PendingInScope, int Overdue, int EscalatedOpen, int DecidedToday, double AverageDecisionHours, IReadOnlyList<ApprovalTypeCount> ByType);
-
-public sealed record GetApprovalStatsQuery : IQuery<ApprovalStats>;
-
-internal sealed class GetApprovalStatsHandler(IQueryHandler<GetApprovalsQuery, IReadOnlyList<ApprovalCard>> inbox, TimeProvider time)
-    : IQueryHandler<GetApprovalStatsQuery, ApprovalStats>
-{
-    public async Task<Result<ApprovalStats>> Handle(GetApprovalStatsQuery query, CancellationToken cancellationToken)
-    {
-        var pending = (await inbox.Handle(new GetApprovalsQuery(ApprovalBox.Pending, null), cancellationToken)).Value;
-        var history = (await inbox.Handle(new GetApprovalsQuery(ApprovalBox.History, null), cancellationToken)).Value;
-        var todayStart = time.GetUtcNow().UtcDateTime.AddHours(3).Date.AddHours(-3);
-        var decided = history.Where(h => h.DecidedAtUtc is not null && h.Status != "Cancelled").ToList();
-        return new ApprovalStats(
-            pending.Count(p => p.CanDecide),
-            pending.Count,
-            pending.Count(p => p.Overdue),
-            pending.Count(p => p.EscalationCount > 0),
-            decided.Count(h => h.DecidedAtUtc >= todayStart),
-            decided.Count == 0 ? 0 : Math.Round(decided.Average(h => (h.DecidedAtUtc!.Value - h.RequestedAtUtc).TotalHours), 1),
-            pending.GroupBy(p => p.Type).Select(g => new ApprovalTypeCount(g.Key, g.Count())).ToList());
-    }
-}
-
-public sealed record DecideApprovalCommand(Guid Id, ApprovalDecision Decision, string? Note) : ICommand<DecisionResult>;
-
-internal sealed class DecideApprovalValidator : AbstractValidator<DecideApprovalCommand>
-{
-    public DecideApprovalValidator()
-    {
-        RuleFor(c => c.Decision).IsInEnum();
-        RuleFor(c => c.Note).MaximumLength(500);
-    }
-}
-
-internal sealed class DecideApprovalHandler(ApprovalService approvals) : ICommandHandler<DecideApprovalCommand, DecisionResult>
-{
-    public Task<Result<DecisionResult>> Handle(DecideApprovalCommand command, CancellationToken cancellationToken) =>
-        approvals.DecideAsync(command.Id, command.Decision, command.Note, cancellationToken);
 }

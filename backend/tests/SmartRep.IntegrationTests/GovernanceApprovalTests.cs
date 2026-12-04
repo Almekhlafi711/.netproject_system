@@ -63,6 +63,7 @@ public sealed class GovernanceApprovalTests(SmartRepApiFactory factory)
         (await supervisor.PostAsJsonAsync($"/api/v1/gov/approvals/{expenseCard.Id}/decide", new { decision = "Reject" }, ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest); // الرفض بلا سبب
         var approved = await (await supervisor.PostAsJsonAsync($"/api/v1/gov/approvals/{expenseCard.Id}/decide", new { decision = "Approve" }, ct)).Content.ReadFromJsonAsync<Decision>(ct);
         approved!.Final.ShouldBeTrue();
+        (await ApprovalExecution.WaitAsync(supervisor, pendingExpense.Id, ct)).Execution.ShouldBe("Executed"); // الأثر يلي القرار (F2.2)
 
         // 4) عهدة نقدية مليون ريال: فوق حد المشرف ← مستويان
         var custodyResponse = await rep.PostAsJsonAsync("/api/v1/field/custodies", new { kind = "Cash", title = "سلفة مصروفات رحلة الحديدة", amount = 1_000_000 }, ct);
@@ -77,6 +78,7 @@ public sealed class GovernanceApprovalTests(SmartRepApiFactory factory)
         (await supervisor.PostAsJsonAsync($"/api/v1/gov/approvals/{custodyCard.Id}/decide", new { decision = "Approve" }, ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var final = await (await manager.PostAsJsonAsync($"/api/v1/gov/approvals/{custodyCard.Id}/decide", new { decision = "Approve" }, ct)).Content.ReadFromJsonAsync<Decision>(ct);
         final!.Final.ShouldBeTrue();
+        (await ApprovalExecution.WaitAsync(manager, custodyId, ct)).Execution.ShouldBe("Executed");
 
         // 5) التسليم ثم التسوية بإرجاع المتبقي
         (await keeper.PostAsync($"/api/v1/field/custodies/{custodyId}/deliver", null, ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);

@@ -9721,6 +9721,9 @@
           "decidedAtUtc",
           "decidedByName",
           "decisionNote",
+          "execution",
+          "executionError",
+          "executedAtUtc",
           "canDecide",
           "isMine",
           "steps"
@@ -9828,6 +9831,22 @@
               "null",
               "string"
             ]
+          },
+          "execution": {
+            "type": "string"
+          },
+          "executionError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "executedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "canDecide": {
             "type": "boolean"
@@ -14526,7 +14545,8 @@
           "status",
           "currentLevel",
           "requiredLevel",
-          "final"
+          "final",
+          "execution"
         ],
         "type": "object",
         "properties": {
@@ -14555,6 +14575,9 @@
           },
           "final": {
             "type": "boolean"
+          },
+          "execution": {
+            "type": "string"
           }
         }
       },

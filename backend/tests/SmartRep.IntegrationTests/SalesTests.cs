@@ -125,6 +125,7 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         var approved = await supervisor.PostAsJsonAsync($"/api/v1/sales/invoices/{pending.Id}/approve", new { note = "عميل استراتيجي" }, ct);
         approved.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await approved.Content.ReadFromJsonAsync<EngineDecision>(ct))!.Final.ShouldBeTrue(); // القرار عبر محرك الاعتماد (FR-38)
+        (await ApprovalExecution.WaitAsync(supervisor, pending.Id, ct)).Execution.ShouldBe("Executed"); // والأثر يليه (F2.2)
         (await rep.GetFromJsonAsync<Invoice>($"/api/v1/sales/invoices/{pending.Id}", ct))!.Number!.ShouldStartWith("INV-");
         (await VanQty(rep, item.ProductId, ct)).ShouldBe(vanBefore - 3);
 
@@ -146,6 +147,7 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         var returnId = await created.Content.ReadFromJsonAsync<Guid>(ct);
         var decision = await (await supervisor.PostAsJsonAsync($"/api/v1/sales/returns/{returnId}/approve", new { note = (string?)null }, ct)).Content.ReadFromJsonAsync<EngineDecision>(ct);
         decision!.Final.ShouldBeTrue();
+        (await ApprovalExecution.WaitAsync(supervisor, returnId, ct)).Execution.ShouldBe("Executed");
         var posted = (await supervisor.GetFromJsonAsync<List<ReturnRow>>($"/api/v1/sales/returns?invoiceId={cashInvoice.Id}", ct))!.Single(r => r.Id == returnId);
         posted.Number!.ShouldStartWith("SRT-");
         posted.CreditNoteAmount.ShouldBeGreaterThan(0);

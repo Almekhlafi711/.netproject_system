@@ -1,0 +1,73 @@
+using Microsoft.EntityFrameworkCore;
+using SmartRep.Application.Abstractions.Approvals;
+using SmartRep.Application.Abstractions.Data;
+using SmartRep.Application.Abstractions.Directory;
+using SmartRep.Sales.Application.Abstractions;
+using SmartRep.Sales.Application.Shared;
+using SmartRep.Sales.Domain;
+using SmartRep.Sales.Domain.Invoices;
+using SmartRep.SharedKernel.Results;
+
+namespace SmartRep.Sales.Application.Invoices;
+
+/// <summary>
+/// أثر قرار الاعتماد على الفاتورة: الاعتماد النهائي يرحّلها برقم رسمي ويخصم مخزون السيارة (بالمعتمِد الأخير)،
+/// والرفض أو الإعادة يلغيها دون أثر. يُنفَّذ بعد حفظ القرار وآمن للتكرار (F2.2).
+/// </summary>
+public sealed class InvoiceApprovalEffect(ISalesDbContext db, ISalesUnitOfWork uow, SalesClock clock, IVanStock van) : IApprovalEffect
+{
+    public string Type => ApprovalTypes.SalesInvoice;
+
+    public async Task<Result> ApplyAsync(ApprovalOutcome outcome, CancellationToken cancellationToken)
+    {
+        var approver = new Actor(outcome.DecidedById, outcome.DecidedByName);
+        if (outcome.Decision != ApprovalDecision.Approve)
+        {
+            var invoice = await db.Invoices.IgnoreQueryFilters([QueryFilters.DataScope]).FirstOrDefaultAsync(i => i.Id == outcome.SourceId, cancellationToken);
+            if (invoice is null)
+            {
+                return Result.Failure(SalesErrors.InvoiceNotFound);
+            }
+
+            if (AlreadyDecided(invoice))
+            {
+                return Result.Success();
+            }
+
+            var rejected = invoice.Reject(approver, outcome.Note ?? "رُفضت", clock.UtcNow);
+            if (rejected.IsSuccess)
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return rejected;
+        }
+
+        var posted = await uow.InTransactionAsync(async transaction =>
+        {
+            var invoice = await db.Invoices.IgnoreQueryFilters([QueryFilters.DataScope]).Include(i => i.Lines).FirstOrDefaultAsync(i => i.Id == outcome.SourceId, cancellationToken);
+            if (invoice is null)
+            {
+                return SalesErrors.InvoiceNotFound;
+            }
+
+            if (AlreadyDecided(invoice))
+            {
+                return true;
+            }
+
+            var result = await InvoicePosting.PostAsync(invoice, approver, true, outcome.Note, transaction, db, uow, van, clock, cancellationToken);
+            if (result.IsFailure)
+            {
+                return result.Error;
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success(true);
+        }, cancellationToken);
+        return posted.IsSuccess ? Result.Success() : Result.Failure(posted.Error);
+    }
+
+    /// <summary>حدث مُعاد (F2.2): خرج المستند من «بانتظار الاعتماد» بهذا القرار من قبل، فلا يُطبَّق مرتين (الإلغاء من المندوب ليس أثراً للقرار).</summary>
+    private static bool AlreadyDecided(Invoice invoice) => invoice.Status is not (InvoiceStatus.PendingApproval or InvoiceStatus.Cancelled);
+}

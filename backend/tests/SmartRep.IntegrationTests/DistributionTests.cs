@@ -180,6 +180,7 @@ public sealed class DistributionTests(SmartRepApiFactory factory)
         var decision = await (await gm.PostAsJsonAsync($"/api/v1/gov/approvals/{card.Id}/decide", new { decision = "Approve", note = "شريك جديد بضمان بنكي" }, ct))
             .Content.ReadFromJsonAsync<Decision>(ct);
         decision!.Final.ShouldBeTrue();
+        (await ApprovalExecution.WaitAsync(gm, created.Id, ct)).Execution.ShouldBe("Executed"); // الأثر يلي القرار (F2.2)
 
         var order = (await manager.GetFromJsonAsync<OrderDetail>($"/api/v1/distribution/orders/{created.Id}", ct))!;
         order.Status.ShouldBe("Posted");
