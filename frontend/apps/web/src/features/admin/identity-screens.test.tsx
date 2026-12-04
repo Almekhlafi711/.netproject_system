@@ -145,4 +145,19 @@ describe("سجل الدخول (F1.5)", () => {
     fireEvent.change(screen.getByLabelText("النتيجة"), { target: { value: "LockedOut" } });
     await waitFor(() => expect(fetchEvents).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, outcome: "LockedOut" })));
   });
+
+  it("يفتح على آخر 30 يوماً، ومسح «من» يعيد السجل كله (قرار بوابة سبرنت 1)", async () => {
+    const fetchEvents = vi.spyOn(identityApi, "signInEvents").mockResolvedValue(
+      { items: [], page: 1, pageSize: 50, totalCount: 0 } as Awaited<ReturnType<typeof identityApi.signInEvents>>);
+    wrap(<SignInEventsScreen />);
+
+    const since = new Date();
+    since.setDate(since.getDate() - 29);
+    since.setHours(0, 0, 0, 0);
+    await waitFor(() => expect(fetchEvents).toHaveBeenCalled());
+    expect(fetchEvents.mock.calls[0]![0]).toMatchObject({ fromUtc: since.toISOString(), toUtc: undefined });
+
+    fireEvent.change(screen.getByLabelText("من يوم"), { target: { value: "" } });
+    await waitFor(() => expect(fetchEvents).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, fromUtc: undefined })));
+  });
 });

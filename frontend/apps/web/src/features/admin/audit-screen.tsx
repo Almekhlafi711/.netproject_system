@@ -3,9 +3,7 @@ import { ListScreen } from "../../components/ui/list-screen";
 import { Badge, TextInput } from "../../components/ui/fields";
 import { LOCALE } from "../../lib/format";
 
-// ---------------------------------------------------------------------------
-// سجل التدقيق
-// ---------------------------------------------------------------------------
+// سجل التدقيق (FR-37، UC-28): كل تغيير بمنفّذه ووقته وقيمه قبل وبعد، للقراءة فقط.
 
 interface AuditRow {
   id: string;

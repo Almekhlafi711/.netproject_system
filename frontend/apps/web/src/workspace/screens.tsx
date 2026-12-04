@@ -13,9 +13,10 @@ function from<M>(load: () => Promise<M>) {
   return (name: keyof M): Screen => lazy(() => load().then((m) => ({ default: m[name] as Screen })));
 }
 
-const org = from(() => import("../features/org/structure-screens"));
+const territories = from(() => import("../features/org/territories-screen"));
+const teams = from(() => import("../features/org/teams-screen"));
 const branches = from(() => import("../features/org/branches-screen"));
-const admin = from(() => import("../features/admin/admin-screens"));
+const audit = from(() => import("../features/admin/audit-screen"));
 const policies = from(() => import("../features/admin/policies-screen"));
 const reports = from(() => import("../features/reports/reports-screen"));
 const settings = from(() => import("../features/settings/settings-screen"));
@@ -71,8 +72,8 @@ const team = from(() => import("../features/team/team-screens"));
 export const screens: Record<string, Screen> = {
   home: HomePage,
   "org.branches": branches("BranchesScreen"),
-  "org.territories": org("TerritoriesScreen"),
-  "org.teams": org("TeamsScreen"),
+  "org.territories": territories("TerritoriesScreen"),
+  "org.teams": teams("TeamsScreen"),
   "org.staffing": staffing("StaffingScreen"),
   "profit.dashboard": profitDashboard("ProfitDashboardScreen"),
   "profit.analysis": profit("ProfitAnalysisScreen"),
@@ -141,7 +142,7 @@ export const screens: Record<string, Screen> = {
   "admin.roles": roles("RolesScreen"),
   "admin.grants": grants("PermissionGrantsScreen"),
   "admin.signins": signIns("SignInEventsScreen"),
-  "admin.audit": admin("AuditScreen"),
+  "admin.audit": audit("AuditScreen"),
   "admin.policies": policies("PoliciesScreen"),
   "admin.erp": erp("ErpScreen"),
   "admin.apiclients": apiClients("ApiClientsScreen"),

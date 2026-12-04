@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Laptop, LogIn, Smartphone } from "lucide-react";
 import { errorMessage } from "@smartrep/shared";
-import { fmtDateTime } from "../../lib/format";
+import { fmtDateTime, toIso } from "../../lib/format";
 import { DataTable, type Column } from "../../components/ui/data-table";
 import { DateInput } from "../../components/ui/date-picker";
 import { Badge, SearchInput, SelectInput } from "../../components/ui/fields";
@@ -18,6 +18,16 @@ const dayStartUtc = (day: string) => (day ? new Date(`${day}T00:00:00`).toISOStr
 const dayEndUtc = (day: string) => (day ? new Date(`${day}T23:59:59.999`).toISOString() : undefined);
 
 /**
+ * يفتح على آخر 30 يوماً (اليوم و29 قبله) بقرار بوابة سبرنت 1: البحث النصي في السنة كلها يمسح الجدول (نصف ثانية بمئة ألف
+ * محاولة)، وفي الشهر الأخير أجزاء من الثانية. ومسح «من» يعيد السجل كله لمن أراده.
+ */
+function defaultFrom() {
+  const day = new Date();
+  day.setDate(day.getDate() - 29);
+  return toIso(day);
+}
+
+/**
  * سجل الدخول (F1.5، UC-01): كل محاولة بنتيجتها، ناجحة أو مرفوضة، حتى باسم غير موجود. للقراءة فقط، والأحدث أولاً،
  * ويُحتفظ به بحسب السياسة (12 شهراً افتراضياً).
  */
@@ -25,7 +35,7 @@ export function SignInEventsScreen() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [outcome, setOutcome] = useState<"" | SignInOutcome>("");
-  const [from, setFrom] = useState("");
+  const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState("");
   const events = useQuery({
     queryKey: ["identity", "sign-in-events", page, search, outcome, from, to],
@@ -69,7 +79,7 @@ export function SignInEventsScreen() {
   return (
     <section className="space-y-5">
       <PageHeader title="سجل الدخول" breadcrumb={["إدارة النظام", "سجل الدخول"]} icon={<LogIn className="size-5" />}
-        subtitle="كل محاولة دخول بنتيجتها، ناجحة أو مرفوضة، حتى باسم غير موجود. للقراءة فقط." />
+        subtitle="كل محاولة دخول بنتيجتها، ناجحة أو مرفوضة، حتى باسم غير موجود. للقراءة فقط. يفتح على آخر 30 يوماً، وامسح «من» للسجل كله." />
       <DataTable columns={columns} rows={events.data?.items} rowKey={(e) => e.id} total={events.data?.totalCount} page={page} pageSize={PAGE_SIZE}
         onPageChange={setPage} isLoading={events.isPending} error={events.error ? errorMessage(events.error) : null} exportName="sign-in-events"
         emptyText="لا محاولات مطابقة." quickSearch={false}
