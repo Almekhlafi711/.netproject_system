@@ -3,7 +3,6 @@ import { useAction } from "../../lib/use-action";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeftRight, Crown, GripVertical, History, MapPin, Store, UserMinus, UserRoundCog, Users } from "lucide-react";
 import { errorMessage } from "@smartrep/shared";
-import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { fmtDateTime, fmtNumber, fmtRelative } from "../../lib/format";
 import { FormModal } from "../../components/ui/form-modal";
@@ -14,8 +13,8 @@ import { Drawer } from "../../components/ui/overlay";
 import { PageHeader } from "../../components/ui/page-header";
 import { Skeleton, stagger } from "../../components/ui/motion";
 import { staffingApi, type StaffMember, type StaffTeam, type StaffingBoard } from "../admin/identity-api";
+import { orgApi } from "./org-api";
 
-interface Branch { id: string; name: string }
 
 type Pending =
   | { kind: "rep"; rep: StaffMember; from: string | null; to: StaffTeam | null }
@@ -36,7 +35,7 @@ export function StaffingScreen() {
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const isCompany = user?.scopeLevel === "Company";
-  const branches = useQuery({ queryKey: ["org", "branches", "all"], queryFn: () => api.get<{ items: Branch[] }>("/api/v1/org/branches?pageSize=100"), enabled: isCompany });
+  const branches = useQuery({ queryKey: ["org", "branches", "all"], queryFn: orgApi.allBranches, enabled: isCompany });
   const board = useQuery({ queryKey: ["staffing", "board", branchId], queryFn: () => staffingApi.board(branchId) });
   const b = board.data;
 

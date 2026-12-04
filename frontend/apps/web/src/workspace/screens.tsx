@@ -16,6 +16,7 @@ function from<M>(load: () => Promise<M>) {
 const org = from(() => import("../features/org/structure-screens"));
 const branches = from(() => import("../features/org/branches-screen"));
 const admin = from(() => import("../features/admin/admin-screens"));
+const policies = from(() => import("../features/admin/policies-screen"));
 const reports = from(() => import("../features/reports/reports-screen"));
 const settings = from(() => import("../features/settings/settings-screen"));
 const erp = from(() => import("../features/integration/erp-screen"));
@@ -141,7 +142,7 @@ export const screens: Record<string, Screen> = {
   "admin.grants": grants("PermissionGrantsScreen"),
   "admin.signins": signIns("SignInEventsScreen"),
   "admin.audit": admin("AuditScreen"),
-  "admin.policies": admin("PoliciesScreen"),
+  "admin.policies": policies("PoliciesScreen"),
   "admin.erp": erp("ErpScreen"),
   "admin.apiclients": apiClients("ApiClientsScreen"),
   "reports.center": reports("ReportsScreen"),

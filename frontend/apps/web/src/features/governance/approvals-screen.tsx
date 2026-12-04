@@ -13,7 +13,9 @@ import { PageHeader } from "../../components/ui/page-header";
 import { Skeleton, stagger } from "../../components/ui/motion";
 import { useWorkspace } from "../../workspace/workspace";
 import { fmtDateTime, fmtNumber, fmtRelative } from "../../lib/format";
-import { approvalsApi, decisionMessage, levelNames, statusInfo, stepLabels, type ApprovalBox, type ApprovalCard, type ApprovalDecision } from "./approvals-api";
+import {
+  approvalsApi, decisionMessage, executionInfo, levelNames, outcomeInfo, statusInfo, stepLabels, watchingExecution, type ApprovalBox, type ApprovalCard, type ApprovalDecision,
+} from "./approvals-api";
 
 type TypeInfo = { label: string; icon: ComponentType<LucideProps>; color: string; screen?: (c: ApprovalCard) => { key: string; screen: string; title: string; params?: Record<string, string> } };
 
@@ -38,7 +40,8 @@ const boxes: { key: ApprovalBox; label: string }[] = [
 /**
  * مركز الاعتمادات (FR-38، UC-21) على طريقة صناديق القرار في SAP Fiori و ServiceNow:
  * قائمة الطلبات بمهلتها ومستواها ← تفاصيل الطلب ومسار المستويات وسجل خطواته ← القرار (اعتماد، إعادة، رفض).
- * الطلب يصعد المستويات حتى المطلوب بحسب مبلغه، ويُصعَّد آلياً إن تجاوز المهلة.
+ * الطلب يصعد المستويات حتى المطلوب بحسب مبلغه، ويُصعَّد آلياً إن تجاوز المهلة. وبعد القرار يُطبَّق أثره على المستند في
+ * الخلفية خلال ثوانٍ («منفّذ»)، أو يتعذر فيبقى القرار ويظهر السبب (F2.2)؛ فتُحدَّث القائمة كل ثلاث ثوانٍ ما دام أثرُ قرارٍ حديث قيد التطبيق.
  */
 export function ApprovalsScreen() {
   const { open } = useWorkspace();
@@ -47,7 +50,11 @@ export function ApprovalsScreen() {
   const [selected, setSelected] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<ApprovalDecision | null>(null);
   const stats = useQuery({ queryKey: ["gov", "approvals", "stats"], queryFn: approvalsApi.stats, refetchInterval: 30_000 });
-  const list = useQuery({ queryKey: ["gov", "approvals", box], queryFn: () => approvalsApi.list(box), refetchInterval: 20_000 });
+  const list = useQuery({
+    queryKey: ["gov", "approvals", box],
+    queryFn: () => approvalsApi.list(box),
+    refetchInterval: (q) => (watchingExecution(q.state.data) ? 3_000 : 20_000),
+  });
 
   const items = useMemo(() => (list.data ?? []).filter((c) => !type || c.type === type), [list.data, type]);
   const current = items.find((c) => c.id === selected) ?? items[0];
@@ -114,7 +121,7 @@ export function ApprovalsScreen() {
                       <span className="mt-0.5 block truncate text-xs text-muted">{c.reason}</span>
                       <span className="mt-1.5 flex items-center justify-between gap-2">
                         <LevelDots current={c.currentLevel} required={c.requiredLevel} status={c.status} />
-                        {c.status === "Pending" ? <Sla card={c} /> : <Badge tone={statusInfo[c.status].tone}>{statusInfo[c.status].label}</Badge>}
+                        {c.status === "Pending" ? <Sla card={c} /> : <Badge tone={outcomeInfo(c).tone}>{outcomeInfo(c).label}</Badge>}
                       </span>
                     </span>
                   </button>
@@ -131,6 +138,7 @@ export function ApprovalsScreen() {
                 <div className="flex items-center gap-2">
                   <Badge tone="slate">{typeOf(current.type).label}</Badge>
                   <Badge tone={statusInfo[current.status].tone} dot>{statusInfo[current.status].label}</Badge>
+                  {current.execution !== "None" && <Badge tone={executionInfo[current.execution].tone}>{executionInfo[current.execution].label}</Badge>}
                   {current.escalationCount > 0 && <Badge tone="red">صُعِّد {current.escalationCount}×</Badge>}
                 </div>
                 <h2 className="mt-2 text-xl font-bold">{current.title}</h2>
@@ -146,6 +154,12 @@ export function ApprovalsScreen() {
               <Metric label="قيمة المستند" value={`${fmtNumber(current.documentValue, 0)} ر.ي`} />
               <Metric label={current.status === "Pending" ? "المهلة" : "حُسم"} value={current.status === "Pending" ? fmtDateTime(current.dueAtUtc) : current.decidedAtUtc ? fmtDateTime(current.decidedAtUtc) : "—"} alert={current.overdue} />
             </div>
+
+            {current.execution === "Failed" && (
+              <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+                القرار محفوظ، لكن أثره لم يُطبَّق على المستند: {current.executionError ?? "سبب غير معروف"}
+              </p>
+            )}
 
             <div className="rounded-xl bg-surface-alt p-4">
               <p className="mb-1 text-xs font-semibold text-muted">السبب</p>
@@ -192,7 +206,7 @@ export function ApprovalsScreen() {
 }
 
 function stepTone(action: string) {
-  return action === "Approved" ? "bg-success text-white" : action === "Rejected" ? "bg-danger text-white"
+  return action === "Approved" || action === "Executed" ? "bg-success text-white" : action === "Rejected" || action === "ExecutionFailed" ? "bg-danger text-white"
     : action === "Escalated" ? "bg-warning text-white" : action === "Returned" ? "bg-info text-white" : "bg-primary text-white";
 }
 

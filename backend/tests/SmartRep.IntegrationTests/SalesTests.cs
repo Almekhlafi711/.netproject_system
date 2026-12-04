@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Data.SqlClient;
 using SmartRep.IntegrationTests.Infrastructure;
 
 namespace SmartRep.IntegrationTests;
@@ -113,8 +114,24 @@ public sealed class SalesTests(SmartRepApiFactory factory)
             .Content.ReadFromJsonAsync<Quote>(ct);
         quote!.RequiresApproval.ShouldBeTrue();
         quote.Blocking.ShouldBeEmpty();
-        var pending = await (await PostKeyed(rep, "/api/v1/sales/invoices", new { customerId = customer.Id, paymentType = "Credit", lines = new[] { new { productId = item.ProductId, quantity = 1, discountPercent = discount } } }, ct))
-            .Content.ReadFromJsonAsync<Created>(ct);
+        // F2.2b: طلبها يُفتح في الخلفية بعد حفظها بثوانٍ. القرار من شاشتها قبل ذلك يقول هذا لا «غير موجود» فحسب (F2.11)؛
+        // ويُمسك فتحه هنا بقيد مؤقت فلا يعتمد الفحص على التوقيت
+        var hold = $"CK_Test_Hold_{Guid.NewGuid():N}"[..40];
+        await ExecuteAsync($"ALTER TABLE gov.ApprovalRequests WITH NOCHECK ADD CONSTRAINT {hold} CHECK (Type <> N'SalesInvoice')", ct);
+        Created? pending;
+        try
+        {
+            pending = await (await PostKeyed(rep, "/api/v1/sales/invoices", new { customerId = customer.Id, paymentType = "Credit", lines = new[] { new { productId = item.ProductId, quantity = 1, discountPercent = discount } } }, ct))
+                .Content.ReadFromJsonAsync<Created>(ct);
+            var early = await supervisor.PostAsJsonAsync($"/api/v1/sales/invoices/{pending!.Id}/approve", new { note = (string?)null }, ct);
+            early.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            (await early.Content.ReadAsStringAsync(ct)).ShouldContain("Approval.NotOpen");
+        }
+        finally
+        {
+            await ExecuteAsync($"ALTER TABLE gov.ApprovalRequests DROP CONSTRAINT IF EXISTS {hold}", ct);
+        }
+
         pending!.Status.ShouldBe("PendingApproval");
         pending.Number.ShouldBeNull();
         pending.Reasons.ShouldContain("Discount");
@@ -174,6 +191,14 @@ public sealed class SalesTests(SmartRepApiFactory factory)
     private sealed record ClosingPreview(decimal ExpectedCash);
 
     private sealed record ClosingResult(string Status, decimal Variance);
+
+    private static async Task ExecuteAsync(string sql, CancellationToken ct)
+    {
+        await using var connection = new SqlConnection(SmartRepApiFactory.DatabaseConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new SqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(ct);
+    }
 
     private static async Task<HttpResponseMessage> PostKeyed(HttpClient client, string url, object body, CancellationToken ct, string? key = null)
     {

@@ -3,7 +3,7 @@ import { useAction } from "../../lib/use-action";
 import { useQuery } from "@tanstack/react-query";
 import { Map as MapIcon, Pencil, Plus, Power, UserRoundCog, Users } from "lucide-react";
 import { can, Permissions } from "@smartrep/shared";
-import { api } from "../../lib/api";
+import { orgApi, type Team, type Territory } from "./org-api";
 import { useAuth } from "../../lib/auth";
 import { useWorkspace } from "../../workspace/workspace";
 import { FormModal } from "../../components/ui/form-modal";
@@ -19,17 +19,9 @@ import { confirmAction } from "../../components/ui/confirm";
 // في شاشة «توزيع الفرق والمشرفين» (قرار مدير المبيعات)، وهنا يُعرض المشرف وعدد المناديب كما هم فعلاً.
 // ============================================================================
 
-interface Page<T> { items: T[]; totalCount: number }
-interface Branch { id: string; code: string; name: string; isActive: boolean }
-interface Territory { id: string; branchId: string; branchName: string; code: string; name: string; description: string | null; isActive: boolean }
-interface Team {
-  id: string; branchId: string; branchName: string; territoryId: string | null; territoryName: string | null; code: string; name: string;
-  supervisorUserId: string | null; supervisorName: string | null; repsCount: number; isActive: boolean;
-}
-
-const useBranches = () => useQuery({ queryKey: ["org", "branches", "all"], queryFn: () => api.get<Page<Branch>>("/api/v1/org/branches?pageSize=100"), staleTime: 60_000 });
-const useTerritories = () => useQuery({ queryKey: ["org", "territories"], queryFn: () => api.get<Page<Territory>>("/api/v1/org/territories?pageSize=200") });
-const useTeams = () => useQuery({ queryKey: ["org", "teams"], queryFn: () => api.get<Page<Team>>("/api/v1/org/teams?pageSize=200") });
+const useBranches = () => useQuery({ queryKey: ["org", "branches", "all"], queryFn: orgApi.allBranches, staleTime: 60_000 });
+const useTerritories = () => useQuery({ queryKey: ["org", "territories"], queryFn: orgApi.territories });
+const useTeams = () => useQuery({ queryKey: ["org", "teams"], queryFn: orgApi.teams });
 
 export function TerritoriesScreen() {
   const { user } = useAuth();
@@ -38,7 +30,7 @@ export function TerritoriesScreen() {
   const teams = useTeams();
   const [editing, setEditing] = useState<Territory | "new" | null>(null);
   const deactivate = useAction({
-    run: (t: Territory) => api.post(`/api/v1/org/territories/${t.id}/deactivate`),
+    run: (t: Territory) => orgApi.deactivateTerritory(t.id),
     success: "أُوقفت المنطقة",
     failure: "تعذر الإيقاف",
     invalidate: [["org"]],
@@ -96,9 +88,10 @@ function TerritoryModal({ value, onClose }: { value: Territory | "new" | null; o
     else if (value) setForm({ branchId: value.branchId, code: value.code, name: value.name, description: value.description ?? "" });
   }, [value, branches.data]);
   const save = useAction({
-    run: () => isNew
-      ? api.post("/api/v1/org/territories", { branchId: form.branchId, code: form.code, name: form.name, description: form.description || null })
-      : api.put(`/api/v1/org/territories/${(value as Territory).id}`, { name: form.name, description: form.description || null }),
+    run: async () => {
+      if (isNew) await orgApi.createTerritory({ branchId: form.branchId, code: form.code, name: form.name, description: form.description || null });
+      else await orgApi.updateTerritory((value as Territory).id, { name: form.name, description: form.description || null });
+    },
     success: () => isNew ? "أُنشئت المنطقة" : "حُفظت المنطقة",
     failure: "تعذر الحفظ",
     invalidate: [["org"]],
@@ -127,7 +120,7 @@ export function TeamsScreen() {
   const teams = useTeams();
   const [editing, setEditing] = useState<Team | "new" | null>(null);
   const deactivate = useAction({
-    run: (t: Team) => api.post(`/api/v1/org/teams/${t.id}/deactivate`),
+    run: (t: Team) => orgApi.deactivateTeam(t.id),
     success: "أُوقف الفريق",
     failure: "تعذر الإيقاف",
     invalidate: [["org"]],
@@ -186,9 +179,10 @@ function TeamModal({ value, onClose }: { value: Team | "new" | null; onClose: ()
     else if (value) setForm({ branchId: value.branchId, territoryId: value.territoryId ?? "", code: value.code, name: value.name });
   }, [value, branches.data]);
   const save = useAction({
-    run: () => isNew
-      ? api.post("/api/v1/org/teams", { branchId: form.branchId, territoryId: form.territoryId || null, code: form.code, name: form.name })
-      : api.put(`/api/v1/org/teams/${(value as Team).id}`, { name: form.name, territoryId: form.territoryId || null }),
+    run: async () => {
+      if (isNew) await orgApi.createTeam({ branchId: form.branchId, territoryId: form.territoryId || null, code: form.code, name: form.name });
+      else await orgApi.updateTeam((value as Team).id, { name: form.name, territoryId: form.territoryId || null });
+    },
     success: () => [isNew ? "أُنشئ الفريق" : "حُفظ الفريق", isNew ? "كلّف مشرفه ووزّع مناديبه من شاشة توزيع الفرق." : undefined],
     failure: "تعذر الحفظ",
     invalidate: [["org"]],

@@ -7,8 +7,17 @@ import viteConfig from "./vite.config";
 export default mergeConfig(
   viteConfig,
   defineConfig({
-    // اختبار يطابق رموز الصلاحيات في الواجهة بالمصفوفة المعتمدة يقرأ docs/security (خارج مساحة الواجهة)، للاختبارات فقط
-    server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), fileURLToPath(new URL("../../../docs", import.meta.url))] } },
+    // اختبارات تطابق الواجهة بمصادرها خارج مساحتها، للاختبارات فقط: رموز الصلاحيات بالمصفوفة المعتمدة (docs/security)،
+    // وأسماء فئات السياسات بفئاتها في الخادم (PolicyKeys.cs)
+    server: {
+      fs: {
+        allow: [
+          searchForWorkspaceRoot(process.cwd()),
+          fileURLToPath(new URL("../../../docs", import.meta.url)),
+          fileURLToPath(new URL("../../../backend/src/BuildingBlocks/SmartRep.SharedKernel/Policies", import.meta.url)),
+        ],
+      },
+    },
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],

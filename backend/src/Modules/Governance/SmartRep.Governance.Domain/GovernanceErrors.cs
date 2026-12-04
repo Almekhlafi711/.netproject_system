@@ -64,6 +64,12 @@ public static class GovernanceErrors
     // ---------- الاعتمادات (FR-38) ----------
     public static readonly Error ApprovalNotFound = Error.NotFound("Approval.NotFound", "طلب الاعتماد غير موجود أو خارج نطاقك.");
 
+    /// <summary>
+    /// القرار من شاشة المستند ولا طلب مفتوح له: إما خارج النطاق، أو حُفظ المستند للتو وطلبه يُفتح في الخلفية خلال ثوانٍ (F2.2b).
+    /// </summary>
+    public static readonly Error SourceApprovalNotOpen = Error.NotFound(
+        "Approval.NotOpen", "لا طلب اعتماد مفتوح لهذا المستند في نطاقك. إن حُفظ المستند للتو فطلبه يُفتح خلال ثوانٍ؛ أعد المحاولة بعد قليل.");
+
     public static readonly Error ApprovalClosed = Error.Conflict("Approval.Closed", "حُسم هذا الطلب مسبقاً.");
 
     public static readonly Error ApprovalSelfDecision = Error.BusinessRule("BR-02.SelfApproval", "لا يقرر المستخدم في طلب أنشأه بنفسه.");

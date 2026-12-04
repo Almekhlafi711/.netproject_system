@@ -93,7 +93,7 @@ public sealed class ApprovalService(
         var request = await db.ApprovalRequests.Include(r => r.Steps)
             .Where(r => r.Type == type && r.SourceId == sourceId && r.Status == ApprovalStatus.Pending)
             .FirstOrDefaultAsync(cancellationToken);
-        return request is null ? GovernanceErrors.ApprovalNotFound : await DecideAsync(request, decision, note, cancellationToken);
+        return request is null ? GovernanceErrors.SourceApprovalNotOpen : await DecideAsync(request, decision, note, cancellationToken);
     }
 
     /// <summary>
