@@ -1,3 +1,5 @@
+using SmartRep.SharedKernel.Domain;
+
 namespace SmartRep.Application.Abstractions.Integration;
 
 /// <summary>
@@ -48,6 +50,23 @@ public sealed class ReplicaTally
     public void RecordDeactivated() => Deactivated++;
 
     public void RecordUnchanged() => Unchanged++;
+
+    /// <summary>يعدّ أثر تطبيق نسخة على سجل قائم (إعادة التفعيل تحديث).</summary>
+    public void Record(SourceChange change)
+    {
+        switch (change)
+        {
+            case SourceChange.Unchanged:
+                Unchanged++;
+                break;
+            case SourceChange.Deactivated:
+                Deactivated++;
+                break;
+            default:
+                Updated++;
+                break;
+        }
+    }
 
     public void RecordError(string externalId, string reason) => _errors.Add(new ReplicaRecordError(externalId, reason));
 

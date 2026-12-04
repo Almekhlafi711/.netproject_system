@@ -1,11 +1,10 @@
-using SmartRep.Catalog.Domain.PriceLists;
 using SmartRep.Customers.Domain.Customers;
 using SmartRep.Customers.Domain.Partners;
 using SmartRep.Customers.Domain.Prospects;
 
 namespace SmartRep.UnitTests.Customers;
 
-/// <summary>قواعد العمل الخاصة بالعملاء والأسعار على مستوى النطاق (بلا قاعدة بيانات).</summary>
+/// <summary>قواعد العمل الخاصة بالعملاء على مستوى النطاق (بلا قاعدة بيانات). قواعد الأسعار في <c>Catalog/CatalogReplicaTests</c>.</summary>
 public sealed class CustomerRulesTests
 {
     private static readonly DateTime Now = new(2026, 10, 9, 8, 0, 0, DateTimeKind.Utc);
@@ -81,22 +80,6 @@ public sealed class CustomerRulesTests
         prospect.Reject(Guid.NewGuid(), "مشرف", "", Now).IsFailure.ShouldBeTrue();
         prospect.Reject(Guid.NewGuid(), "مشرف", "خارج المنطقة", Now).IsSuccess.ShouldBeTrue();
         prospect.Status.ShouldBe(ProspectStatus.Rejected);
-    }
-
-    [Fact]
-    public void PriceList_MinPriceAbovePrice_IsRejected_BR05()
-    {
-        var list = PriceList.Create(Guid.NewGuid(), "WHL", "جملة", "YER", Today, null).Value;
-        var product = Guid.NewGuid();
-
-        list.SetPrices([new PriceInput(product, 1000, 1100)]).Error.Code.ShouldBe("BR-05.InvalidMinPrice");
-        list.SetPrices([new PriceInput(product, 1000, 950)]).IsSuccess.ShouldBeTrue();
-
-        // التحديث يعدّل السطر نفسه ولا ينشئ سطراً جديداً
-        var lineId = list.Lines.Single().Id;
-        list.SetPrices([new PriceInput(product, 1050, 980)]).IsSuccess.ShouldBeTrue();
-        list.Lines.Single().Id.ShouldBe(lineId);
-        list.Lines.Single().Price.ShouldBe(1050);
     }
 
     [Fact]

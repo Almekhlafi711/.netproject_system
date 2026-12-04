@@ -39,7 +39,6 @@ public static class Permissions
     public static class Catalog
     {
         public const string Read = "catalog.products.read";
-        public const string Manage = "catalog.products.manage";
         public const string PricesManage = "catalog.prices.manage";
     }
 
@@ -162,8 +161,7 @@ public static class Permissions
         new(Identity.PermissionsGrant, "identity", "منح الصلاحيات الإضافية للموظفين وسحبها"),
 
         new(Catalog.Read, "catalog", "عرض المنتجات والأسعار"),
-        new(Catalog.Manage, "catalog", "إدارة المنتجات"),
-        new(Catalog.PricesManage, "catalog", "إدارة قوائم الأسعار والخصومات"),
+        new(Catalog.PricesManage, "catalog", "ضبط الحدود الدنيا للأسعار وقواعد الخصم"),
 
         new(Customers.Read, "customers", "عرض العملاء"),
         new(Customers.Manage, "customers", "إدارة بيانات العملاء"),
@@ -253,7 +251,7 @@ public static class Permissions
             ],
             [Roles.SalesManager] =
             [
-                Organization.Read, Organization.Manage, Catalog.Read, Catalog.Manage, Catalog.PricesManage,
+                Organization.Read, Organization.Manage, Catalog.Read, Catalog.PricesManage,
                 Customers.Read, Customers.Manage, Customers.Assign, Customers.ProspectReview, Customers.PartnersManage,
                 Planning.Read, Planning.Manage, Planning.Approve, Planning.TargetsManage,
                 Field.TrackingRead, Field.CustodyManage, Field.ClosingApprove, Inventory.Read, Sales.Read, Sales.ReceivablesRead, Sales.CreditNoteIssue,

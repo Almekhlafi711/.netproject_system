@@ -40,7 +40,6 @@ export const Permissions = {
   },
   catalog: {
     read: "catalog.products.read",
-    manage: "catalog.products.manage",
     pricesManage: "catalog.prices.manage",
   },
   inventory: {

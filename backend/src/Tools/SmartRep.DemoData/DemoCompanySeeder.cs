@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using SmartRep.Api.Extensions;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Security;
-using SmartRep.Catalog.Infrastructure;
 using SmartRep.Catalog.Infrastructure.Persistence;
 using SmartRep.Customers.Domain.Customers;
 using SmartRep.Customers.Infrastructure;
@@ -23,8 +22,9 @@ public static class DemoDataServiceCollectionExtensions
 }
 
 /// <summary>
-/// شركة التوزيع التجريبية كاملة (نُقلت من مسار تشغيل الخادم في المرحلة 0.5): الشركة والفروع من المحاكي بالمزامنة، والهيكل والمستخدمون لكل دور،
-/// والأصناف والعملاء والخطط والمخزون، وتاريخ المبيعات والأهداف وقناة الشركاء. كل خطوة آمنة للتكرار.
+/// شركة التوزيع التجريبية كاملة (نُقلت من مسار تشغيل الخادم في المرحلة 0.5): الشركة والفروع والأصناف وقوائم الأسعار من المحاكي
+/// بالمزامنة، والهيكل والمستخدمون لكل دور، وضوابط التسعير المحلية والعملاء والخطط والمخزون، وتاريخ المبيعات والأهداف وقناة
+/// الشركاء. كل خطوة آمنة للتكرار.
 /// ينتقل كل جزء منها عند المرور بوحدته: البيانات الأساسية إلى المحاكي عبر المزامنة، والتاريخ يبقى هنا.
 /// </summary>
 public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopmentDataSeeder
@@ -84,7 +84,7 @@ public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopme
         await DemoOrganization.AssignSupervisorAsync(services, teamA, ids["sup1"], ct);
         await DemoOrganization.AssignSupervisorAsync(services, teamB, ids["sup2"], ct);
 
-        var priceLists = await services.GetRequiredService<CatalogSeeder>().SeedDemoAsync(companyId, ct);
+        var priceLists = await DemoPricing.SeedAsync(services, companyId, ct);
 
         // وسط صنعاء يخدمه مندوب من كل فريق
         DemoRep[] reps =

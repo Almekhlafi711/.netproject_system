@@ -33,7 +33,7 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
     /// <summary>سلسلة اتصال قاعدة الاختبار، لاختبارات تفحص بنية القاعدة نفسها (الأوصاف والقيود).</summary>
     public static string DatabaseConnectionString => ConnectionString;
 
-    /// <summary>محاكي نظام الـ ERP الذي يتصل به الخادم في الاختبارات (مجال المحاسبة: الشركة والفروع).</summary>
+    /// <summary>محاكي نظام الـ ERP الذي يتصل به الخادم في الاختبارات (<see cref="SimulatedSystems"/>).</summary>
     public CompanySimulatorFactory Simulator { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -48,13 +48,13 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
             services.AddSingleton<IStartupFilter, RemoteIpFromHeader>();
         });
 
-        // مجال المحاسبة في الـ ERP هو المحاكي الحقيقي داخل العملية (ADR-0007): الشركة والفروع تصل بالمزامنة كما في الإنتاج
-        UseAccountingSimulator(builder, Simulator);
+        // مجالات الـ ERP هي المحاكي الحقيقي داخل العملية (ADR-0007): الشركة والفروع والأصناف والأسعار تصل بالمزامنة كما في الإنتاج
+        UseCompanySimulator(builder, Simulator);
     }
 
     /// <summary>
     /// إعدادات كل خادم اختبار: القاعدة، والأسرار، والزرع، والـ ERP غير متاح. ومن أنظمة الشركة لا يُضبط إلا ما يضبطه
-    /// الخادم بنفسه (المحاسبة)، فلا إرسال حقيقي يتسابق مع الاختبارات. ومحرك المزامنة نفسه يُختبر بمحوّل وهمي في خادم
+    /// الخادم بنفسه (<see cref="UseCompanySimulator"/>)، فلا إرسال حقيقي يتسابق مع الاختبارات. ومحرك المزامنة نفسه يُختبر بمحوّل وهمي في خادم
     /// مستقل (CompanySystemsTests).
     /// </summary>
     public static void UseTestSettings(IWebHostBuilder builder, string connectionString)
@@ -72,7 +72,7 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         // ERP غير متاح في الاختبارات (منفذ مغلق): الدفع يفشل دائماً فتبقى الدفعات معلّقة، ويُختبر السحب بالمفتاح بثبات
         builder.UseSetting("Erp:BaseUrl", UnreachableUrl);
 
-        foreach (var system in new[] { SourceSystems.Hr, SourceSystems.Inventory, SourceSystems.Crm, SourceSystems.Sales })
+        foreach (var system in new[] { SourceSystems.Hr, SourceSystems.Crm })
         {
             builder.UseSetting($"CompanySystems:{system}:BaseUrl", string.Empty);
         }
@@ -84,19 +84,32 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
     /// <summary>عنوان لا يجيب (منفذ مغلق على الجهاز نفسه): نظام خارجي متعطل.</summary>
     public const string UnreachableUrl = "http://127.0.0.1:9/";
 
-    /// <summary>مجال المحاسبة هو المحاكي داخل العملية، أو نظام متعطل إن لم يُعطَ محاكٍ.</summary>
-    public static void UseAccountingSimulator(IWebHostBuilder builder, CompanySimulatorFactory? simulator)
+    /// <summary>
+    /// مجالات الـ ERP التي يسحب منها الخادم في الاختبارات: المحاسبة (الشركة والفروع)، والمخزون (الفئات والأصناف)، والمبيعات
+    /// (قوائم الأسعار). يُضاف المجال هنا مع أول مسار له في <c>SyncFeedCatalog.All</c>.
+    /// </summary>
+    public static readonly string[] SimulatedSystems = [SourceSystems.Accounting, SourceSystems.Inventory, SourceSystems.Sales];
+
+    /// <summary>مجالات <see cref="SimulatedSystems"/> هي المحاكي داخل العملية، أو نظام متعطل إن لم يُعطَ محاكٍ.</summary>
+    public static void UseCompanySimulator(IWebHostBuilder builder, CompanySimulatorFactory? simulator)
     {
-        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:ApiKey", CompanySimulatorFactory.ApiKey);
-        if (simulator is null)
+        foreach (var system in SimulatedSystems)
         {
-            builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:BaseUrl", UnreachableUrl);
-            return;
+            builder.UseSetting($"CompanySystems:{system}:ApiKey", CompanySimulatorFactory.ApiKey);
+            builder.UseSetting($"CompanySystems:{system}:BaseUrl", simulator is null ? UnreachableUrl : CompanySimulatorFactory.BaseUrl(system));
         }
 
-        builder.UseSetting($"CompanySystems:{SourceSystems.Accounting}:BaseUrl", CompanySimulatorFactory.BaseUrl(SourceSystems.Accounting));
-        builder.ConfigureTestServices(services => services.AddHttpClient(HttpCompanySystemsClient.ClientName(SourceSystems.Accounting))
-            .ConfigurePrimaryHttpMessageHandler(() => simulator.Server.CreateHandler()));
+        if (simulator is not null)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                foreach (var system in SimulatedSystems)
+                {
+                    services.AddHttpClient(HttpCompanySystemsClient.ClientName(system))
+                        .ConfigurePrimaryHttpMessageHandler(() => simulator.Server.CreateHandler());
+                }
+            });
+        }
     }
 
     /// <summary>سلسلة اتصال قاعدة أخرى على خادم قاعدة الاختبار نفسه.</summary>

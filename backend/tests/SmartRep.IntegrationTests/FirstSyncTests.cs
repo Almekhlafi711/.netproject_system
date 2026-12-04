@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.Data.SqlClient;
 using SmartRep.Application.Abstractions.Security;
+using SmartRep.Integration.Application.Sync;
 using SmartRep.Integration.Infrastructure.Jobs;
 using SmartRep.IntegrationTests.Infrastructure;
 
@@ -22,6 +23,9 @@ public sealed class FirstSyncTests(SmartRepApiFactory factory)
 
     private const string ItAdminName = "مسؤول التقنية الأول";
 
+    /// <summary>كل المسارات المجدولة (الشركة والفروع، والفئات والأصناف، وقوائم الأسعار): أنظمتها كلها مضبوطة على المحاكي.</summary>
+    private static readonly int Feeds = SyncFeedCatalog.All.Count;
+
     [Fact]
     public async Task FreshInstall_SyncsOnStart_WithoutWaitingOrAnyone_AndNotAgainOnceSynced()
     {
@@ -29,14 +33,14 @@ public sealed class FirstSyncTests(SmartRepApiFactory factory)
         await SmartRepApiFactory.DropDatabaseAsync(Database);
         try
         {
-            // 1) أول بدء والـ ERP متعطل: الخادم يعمل ويُدخل، والمزامنة الأولى تسجل فشل المسارين ولا فروع
-            await using (var down = new FreshInstallFactory(Database, accounting: null))
+            // 1) أول بدء والـ ERP متعطل: الخادم يعمل ويُدخل، والمزامنة الأولى تسجل فشل كل المسارات ولا فروع
+            await using (var down = new FreshInstallFactory(Database, simulator: null))
             {
                 var admin = down.CreateClient();
                 (await admin.GetAsync("/health", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
                 await AuthorizeAsync(admin, SmartRepApiFactory.AdminUser);
 
-                await EventuallyAsync("فشل المسارين في المزامنة الأولى", () => RunsAsync("Failed", ct), 2, ct);
+                await EventuallyAsync("فشل المسارات في المزامنة الأولى", () => RunsAsync("Failed", ct), Feeds, ct);
                 (await CountAsync("SELECT COUNT(*) FROM org.Branches", ct)).ShouldBe(0);
 
                 // F1.11 (القرار 3): المزامنة اليدوية لمسؤول التقنية لا لـ admin، وadmin يصل إليها على تثبيت فارغ
@@ -57,16 +61,16 @@ public sealed class FirstSyncTests(SmartRepApiFactory factory)
                 await AuthorizeAsync(it, "itfirst", "web");
                 (await it.PostAsJsonAsync("/api/v1/integration/sync/run", new { feed = (string?)null }, ct)).StatusCode
                     .ShouldBe(HttpStatusCode.Accepted);
-                await EventuallyAsync("تشغيل مسؤول التقنية للمسارين", () => CountAsync(
-                    $"SELECT COUNT(*) FROM erp.SyncRuns WHERE TriggeredBy = N'{ItAdminName}' AND Status = N'Failed'", ct), 2, ct);
+                await EventuallyAsync("تشغيل مسؤول التقنية للمسارات", () => CountAsync(
+                    $"SELECT COUNT(*) FROM erp.SyncRuns WHERE TriggeredBy = N'{ItAdminName}' AND Status = N'Failed'", ct), Feeds, ct);
             }
 
-            // 2) البدء التالي والـ ERP متاح: الشركة والفروع تصل دون انتظار موعد ودون تدخل
+            // 2) البدء التالي والـ ERP متاح: الشركة والفروع والأصناف تصل دون انتظار موعد ودون تدخل
             await using (var up = new FreshInstallFactory(Database, factory.Simulator))
             {
                 _ = up.Server;
                 await EventuallyAsync("فروع المحاكي", () => CountAsync("SELECT COUNT(*) FROM org.Branches WHERE Code IN (N'HQ', N'ADN', N'TAZ')", ct), 3, ct);
-                await EventuallyAsync("نجاح المسارين في المزامنة الأولى", () => RunsAsync("Succeeded", ct), 2, ct);
+                await EventuallyAsync("نجاح المسارات في المزامنة الأولى", () => RunsAsync("Succeeded", ct), Feeds, ct);
                 (await CountAsync("SELECT COUNT(*) FROM org.Companies WHERE Name = N'شركة التوزيع'", ct)).ShouldBe(0); // الاسم من الـ ERP لا من الزرع
             }
 

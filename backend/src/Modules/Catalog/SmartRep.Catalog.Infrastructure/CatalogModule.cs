@@ -3,7 +3,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SmartRep.Application.Abstractions;
 using SmartRep.Application.Abstractions.Directory;
+using SmartRep.Application.Abstractions.Integration;
+using SmartRep.Application.Abstractions.Integration.Contracts;
 using SmartRep.Catalog.Application.Abstractions;
+using SmartRep.Catalog.Application.Sync;
 using SmartRep.Catalog.Infrastructure.Persistence;
 using SmartRep.Catalog.Presentation;
 using SmartRep.Infrastructure.Common.Modules;
@@ -21,7 +24,11 @@ public sealed class CatalogModule : IModule
         services.AddModuleDbContext<CatalogDbContext>(configuration, CatalogDbContext.SchemaName);
         services.AddScoped<ICatalogDbContext>(sp => sp.GetRequiredService<CatalogDbContext>());
         services.AddApplicationHandlers(Application.AssemblyReference.Assembly);
-        services.AddScoped<CatalogSeeder>();
+
+        // نسخ الـ ERP (ADR-0009): الفئات والأصناف من مجال المخزون، وقوائم الأسعار من مجال المبيعات
+        services.AddScoped<IReplicaApplier<ProductCategoryRecord>, ProductCategoryReplica>();
+        services.AddScoped<IReplicaApplier<ProductRecord>, ProductReplica>();
+        services.AddScoped<IReplicaApplier<PriceListRecord>, PriceListReplica>();
 
         // عقد للوحدات الأخرى: العملاء يتحققون من قائمة أسعارهم عبره
         services.AddScoped<ICatalogDirectory, CatalogDirectory>();

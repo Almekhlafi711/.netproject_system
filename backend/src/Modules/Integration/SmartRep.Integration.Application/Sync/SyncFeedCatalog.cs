@@ -43,24 +43,24 @@ public static class SyncFeedCatalog
 
     /// <summary>
     /// الوحدة 1 (ADR-0007): ملف الشركة ثم الفروع من مجال المحاسبة في الـ ERP، يومياً (02:00 و02:10 UTC = 05:00 و05:10 بتوقيت
-    /// اليمن) وعند الطلب من لوحة التكامل.
+    /// اليمن). سبرنت 3 (ADR-0009): الفئات والأصناف من مجال المخزون، وقوائم الأسعار من المبيعات، كل 15 دقيقة بترتيب
+    /// اعتمادياتها (دقيقة بين كل مسار والذي يليه). وكلها عند الطلب من لوحة التكامل.
     /// </summary>
     public static IReadOnlyList<SyncFeedDefinition> All { get; } =
     [
         new SyncFeedDefinition<CompanyRecord>(Names.Company, SourceSystems.Accounting, "company", Order.Organization, "0 2 * * *"),
         new SyncFeedDefinition<BranchRecord>(Names.Branches, SourceSystems.Accounting, "branches", Order.Organization + 10, "10 2 * * *"),
-    ];
-
-    /// <summary>
-    /// سبرنت 3 (ADR-0009): الفئات والأصناف من مجال المخزون، وقوائم الأسعار من المبيعات، والعملاء والموزعون من العملاء، كل
-    /// 15 دقيقة بترتيب اعتمادياتها (دقيقة بين كل مسار والذي يليه) وعند الطلب. في العقد الآن (F3.2)، وتنتقل إلى
-    /// <see cref="All"/> مع نسخ وحداتها (F3.3، F3.6، F3.8).
-    /// </summary>
-    private static readonly SyncFeedDefinition[] AwaitingReplica =
-    [
         new SyncFeedDefinition<ProductCategoryRecord>(Names.ProductCategories, SourceSystems.Inventory, "product-categories", Order.Products, "0/15 * * * *"),
         new SyncFeedDefinition<ProductRecord>(Names.Products, SourceSystems.Inventory, "products", Order.Products + 10, "1/15 * * * *"),
         new SyncFeedDefinition<PriceListRecord>(Names.PriceLists, SourceSystems.Sales, "price-lists", Order.Prices, "2/15 * * * *"),
+    ];
+
+    /// <summary>
+    /// العملاء والموزعون من مجال العملاء، كل 15 دقيقة بعد الأسعار. في العقد الآن (F3.2)، وينتقلان إلى <see cref="All"/> مع
+    /// نسختيهما (F3.6، F3.8).
+    /// </summary>
+    private static readonly SyncFeedDefinition[] AwaitingReplica =
+    [
         new SyncFeedDefinition<CustomerRecord>(Names.Customers, SourceSystems.Crm, "customers", Order.Parties, "3/15 * * * *"),
         new SyncFeedDefinition<PartnerRecord>(Names.Partners, SourceSystems.Crm, "partners", Order.Parties + 10, "4/15 * * * *"),
     ];

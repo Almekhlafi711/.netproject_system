@@ -14,7 +14,7 @@ public sealed record PriceListDto(
     string ExternalId, string Code, string Name, string Currency, DateOnly ValidFrom, DateOnly? ValidTo, bool IsDefault,
     IReadOnlyList<PriceDto> Prices, bool IsActive, DateTime ModifiedAtUtc);
 
-/// <summary>تعديل يجريه «مسؤول التسعير» على قائمة (إعادة تسمية، جعلها الافتراضية، إيقاف).</summary>
+/// <summary>تعديل يجريه «مسؤول التسعير» على قائمة (إعادة تسمية، جعلها الافتراضية، إيقاف) أو إضافتها.</summary>
 public sealed record PriceListChange(string? Name, bool? IsDefault, bool? IsActive);
 
 /// <summary>سعر جديد لصنف في قائمة.</summary>
@@ -54,14 +54,19 @@ public static class SalesArea
             .WithSummary("قوائم الأسعار بأسعار أصنافها");
 
         control.MapPut("sales/price-lists/{code}", (string code, PriceListChange change, SalesStore store) =>
-                store.PriceLists.Change(code, (l, at) => l with
-                {
-                    Name = change.Name ?? l.Name,
-                    IsDefault = change.IsDefault ?? l.IsDefault,
-                    IsActive = change.IsActive ?? l.IsActive,
-                    ModifiedAtUtc = at,
-                }) is { } list ? Results.Ok(list) : Results.NotFound())
-            .WithSummary("محاكاة تعديل مسؤول التسعير لقائمة (إعادة تسمية، الافتراضية، إيقاف)");
+                Results.Ok(store.PriceLists.ChangeOrAdd(
+                    code,
+                    (l, at) => l with
+                    {
+                        Name = change.Name ?? l.Name,
+                        IsDefault = change.IsDefault ?? l.IsDefault,
+                        IsActive = change.IsActive ?? l.IsActive,
+                        ModifiedAtUtc = at,
+                    },
+                    (n, at) => new PriceListDto(
+                        n.ToString(CultureInfo.InvariantCulture), code.ToUpperInvariant(), change.Name ?? code, "YER",
+                        new DateOnly(DateTime.UtcNow.Year, 1, 1), ValidTo: null, change.IsDefault ?? false, [], change.IsActive ?? true, at))))
+            .WithSummary("محاكاة تعديل مسؤول التسعير لقائمة أو إضافتها فارغة (إعادة تسمية، الافتراضية، إيقاف)");
 
         control.MapPut("sales/price-lists/{code}/prices/{productCode}", (string code, string productCode, PriceChange change, SalesStore store) =>
                 store.PriceLists.Change(code, (l, at) => l with

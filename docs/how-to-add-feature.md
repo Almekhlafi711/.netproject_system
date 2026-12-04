@@ -1,43 +1,44 @@
 # دليل إضافة ميزة جديدة
 
-المثال: إضافة «إنشاء صنف» في وحدة Catalog (FR-04). وحدة **Organization** هي المرجع الكامل الذي يُنسخ منه.
+المثال: إضافة «قاعدة خصم» في وحدة Catalog (FR-04). وحدة **Organization** هي المرجع الكامل الذي يُنسخ منه.
+الأصناف وقوائم الأسعار والعملاء نسخ من الـ ERP لا تُنشأ في المنصة (ADR-0009)؛ ميزة على بيانات يملكها الـ ERP تمر بالمحوّل والمزامنة ([docs/integration](integration/README.md)) لا بأمر إنشاء.
 
 ## 1) الكيان في طبقة النطاق
-`src/Modules/Catalog/SmartRep.Catalog.Domain/Products/Product.cs`
+`src/Modules/Catalog/SmartRep.Catalog.Domain/Discounts/DiscountRule.cs`
 
 - يرث `AuditableAggregateRoot`، فيحصل تلقائياً على: التدقيق، والحذف المنطقي، و rowversion.
 - الخصائص `private set`، والتعديل يتم فقط عبر دوال الكيان التي تطبّق قواعد العمل.
-- دالة `static Create(...)` للإنشاء، ورفع حدث `Raise(new ProductCreatedDomainEvent(...))` إن احتاجت وحدة أخرى أن تعرف.
+- دالة `static Create(...)` للإنشاء، ورفع حدث `Raise(new DiscountRuleCreatedDomainEvent(...))` إن احتاجت وحدة أخرى أن تعرف.
 - الأخطاء في `CatalogErrors` برموز ثابتة ورسائل عربية، ومخالفات قواعد العمل تبدأ برقم القاعدة: `BR-05.BelowMinimumPrice`.
 
 ## 2) الجدول في البنية التحتية
-- أضف `DbSet<Product> Products` إلى `ICatalogDbContext` وإلى `CatalogDbContext`.
-- أنشئ `ProductConfiguration : IEntityTypeConfiguration<Product>` (الأطوال، الفهارس الفريدة المرشَّحة بـ `[IsDeleted] = 0`).
+- أضف `DbSet<DiscountRule> DiscountRules` إلى `ICatalogDbContext` وإلى `CatalogDbContext`.
+- أنشئ `DiscountRuleConfiguration : IEntityTypeConfiguration<DiscountRule>` في `Persistence/Configurations` (الأطوال، الفهارس الفريدة المرشَّحة بـ `[IsDeleted] = 0`).
 - أضف مرشح نطاق البيانات في `OnModelCreating` إن كان الكيان مرتبطاً بفرع أو فريق أو مندوب.
 
 ## 3) حالة الاستخدام (Vertical Slice) في ملف واحد
-`SmartRep.Catalog.Application/Products/CreateProduct.cs` يحتوي:
+`SmartRep.Catalog.Application/Discounts/CreateDiscountRule.cs` يحتوي:
 ```csharp
-public sealed record CreateProductCommand(...) : ICommand<Guid>;
-internal sealed class CreateProductValidator : AbstractValidator<CreateProductCommand> { ... }
-internal sealed class CreateProductHandler(...) : ICommandHandler<CreateProductCommand, Guid> { ... }
+public sealed record CreateDiscountRuleCommand(...) : ICommand<Guid>;
+internal sealed class CreateDiscountRuleValidator : AbstractValidator<CreateDiscountRuleCommand> { ... }
+internal sealed class CreateDiscountRuleHandler(...) : ICommandHandler<CreateDiscountRuleCommand, Guid> { ... }
 ```
 لا حاجة لأي تسجيل يدوي: المعالج والمحقق يُكتشفان تلقائياً، ويُلفّان بالتحقق والتسجيل.
 
 ## 4) نقطة الـ API
 في `CatalogEndpoints.cs`:
 ```csharp
-products.MapPost("", async (CreateProductCommand cmd, ICommandHandler<CreateProductCommand, Guid> h, CancellationToken ct) =>
-        (await h.Handle(cmd, ct)).ToCreated(id => $"/api/v1/catalog/products/{id}"))
-    .RequirePermission(Permissions.Catalog.Manage)
-    .WithName("CreateProduct")
-    .WithSummary("إنشاء صنف");
+discounts.MapPost("", async (CreateDiscountRuleCommand cmd, ICommandHandler<CreateDiscountRuleCommand, Guid> h, CancellationToken ct) =>
+        (await h.Handle(cmd, ct)).ToCreated(id => $"/api/v1/catalog/discounts/{id}"))
+    .RequirePermission(Permissions.Catalog.PricesManage)
+    .WithName("CreateDiscountRule")
+    .WithSummary("إضافة قاعدة خصم");
 ```
 الصلاحية يجب أن تكون معرّفة في `Permissions.cs` ومضافة لأدوارها الافتراضية.
 
 ## 5) الـ Migration
 ```powershell
-dotnet ef migrations add AddProducts `
+dotnet ef migrations add AddDiscountRules `
   --project src/Modules/Catalog/SmartRep.Catalog.Infrastructure `
   --startup-project src/Host/SmartRep.Api `
   --context CatalogDbContext `

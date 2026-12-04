@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Data;
+using SmartRep.Catalog.Domain.Categories;
 using SmartRep.Catalog.Domain.Discounts;
 using SmartRep.Catalog.Domain.PriceLists;
 using SmartRep.Catalog.Domain.Products;
@@ -12,6 +13,8 @@ namespace SmartRep.Catalog.Application.Abstractions;
 /// </summary>
 public interface ICatalogDbContext : IUnitOfWork
 {
+    DbSet<ProductCategory> ProductCategories { get; }
+
     DbSet<Product> Products { get; }
 
     DbSet<PriceList> PriceLists { get; }

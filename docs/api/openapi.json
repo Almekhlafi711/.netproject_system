@@ -2829,7 +2829,7 @@
         "tags": [
           "Catalog - Products"
         ],
-        "summary": "قائمة الأصناف مع سعر القائمة الافتراضية وهامش الربح",
+        "summary": "قائمة الأصناف من الـ ERP مع سعر القائمة الافتراضية؛ التكلفة والهامش لمن يملك قراءة الربحية",
         "parameters": [
           {
             "name": "Page",
@@ -2896,45 +2896,6 @@
             }
           }
         }
-      },
-      "post": {
-        "tags": [
-          "Catalog - Products"
-        ],
-        "summary": "إضافة صنف",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateProductCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/catalog/products/categories": {
@@ -2942,7 +2903,7 @@
         "tags": [
           "Catalog - Products"
         ],
-        "summary": "الفئات وعدد أصناف كل فئة",
+        "summary": "فئات الأصناف من الـ ERP وعدد أصناف كل فئة",
         "responses": {
           "200": {
             "description": "OK",
@@ -2965,7 +2926,7 @@
         "tags": [
           "Catalog - Products"
         ],
-        "summary": "مؤشرات الأصناف: العدد، متوسط الهامش، الأصناف ضعيفة الربحية",
+        "summary": "مؤشرات الأصناف: العدد، ومتوسط الهامش والأصناف ضعيفة الربحية لمن يملك قراءة الربحية",
         "responses": {
           "200": {
             "description": "OK",
@@ -2976,76 +2937,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/v1/catalog/products/{id}": {
-      "put": {
-        "tags": [
-          "Catalog - Products"
-        ],
-        "summary": "تعديل صنف",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateProductRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/catalog/products/{id}/active": {
-      "put": {
-        "tags": [
-          "Catalog - Products"
-        ],
-        "summary": "إيقاف صنف أو إعادة تفعيله (لا حذف)",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetActiveRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
           }
         }
       }
@@ -3071,45 +2962,6 @@
             }
           }
         }
-      },
-      "post": {
-        "tags": [
-          "Catalog - Price lists"
-        ],
-        "summary": "إنشاء قائمة أسعار (اختيارياً نسخاً من قائمة أخرى مع نسبة تعديل)",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePriceListCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/catalog/price-lists/{id}": {
@@ -3117,7 +2969,7 @@
         "tags": [
           "Catalog - Price lists"
         ],
-        "summary": "قائمة أسعار بأسطرها وهامش كل صنف",
+        "summary": "قائمة أسعار بأسطرها وحدودها الدنيا؛ التكلفة والهامش لمن يملك قراءة الربحية",
         "parameters": [
           {
             "name": "id",
@@ -3142,12 +2994,14 @@
             }
           }
         }
-      },
+      }
+    },
+    "/api/v1/catalog/price-lists/{id}/min-prices": {
       "put": {
         "tags": [
           "Catalog - Price lists"
         ],
-        "summary": "تعديل بيانات القائمة وسريانها",
+        "summary": "ضبط الحد الأدنى لأسعار أصناف في القائمة (D3.1، BR-05: أكبر من صفر ولا يتجاوز السعر)",
         "parameters": [
           {
             "name": "id",
@@ -3164,102 +3018,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdatePriceListRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/catalog/price-lists/{id}/prices": {
-      "put": {
-        "tags": [
-          "Catalog - Price lists"
-        ],
-        "summary": "حفظ أسعار القائمة دفعة واحدة (BR-05: الحد الأدنى ≤ السعر)",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetPricesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/catalog/price-lists/{id}/default": {
-      "post": {
-        "tags": [
-          "Catalog - Price lists"
-        ],
-        "summary": "تعيين القائمة الافتراضية",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/catalog/price-lists/{id}/active": {
-      "put": {
-        "tags": [
-          "Catalog - Price lists"
-        ],
-        "summary": "إيقاف قائمة أو إعادة تفعيلها",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetActiveRequest"
+                "$ref": "#/components/schemas/SetMinPricesRequest"
               }
             }
           },
@@ -11288,13 +11047,21 @@
       },
       "CategorySummary": {
         "required": [
+          "code",
           "name",
+          "isActive",
           "count"
         ],
         "type": "object",
         "properties": {
+          "code": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
           },
           "count": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -12966,119 +12733,6 @@
               "null",
               "string"
             ]
-          }
-        }
-      },
-      "CreatePriceListCommand": {
-        "required": [
-          "code",
-          "name",
-          "currency",
-          "validFrom",
-          "validTo",
-          "copyFromId",
-          "adjustPercent"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "validFrom": {
-            "type": "string",
-            "format": "date"
-          },
-          "validTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          },
-          "copyFromId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "adjustPercent": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        }
-      },
-      "CreateProductCommand": {
-        "required": [
-          "code",
-          "name",
-          "barcode",
-          "category",
-          "brand",
-          "unit",
-          "packSize",
-          "standardCost",
-          "taxRate"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "barcode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "category": {
-            "type": "string"
-          },
-          "brand": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "unit": {
-            "type": "string"
-          },
-          "packSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "standardCost": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "taxRate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
           }
         }
       },
@@ -17671,6 +17325,27 @@
           }
         }
       },
+      "MinPriceInput": {
+        "required": [
+          "productId",
+          "minPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "MixAssessment": {
         "required": [
           "grossSales",
@@ -22009,36 +21684,6 @@
           }
         }
       },
-      "PriceInput": {
-        "required": [
-          "productId",
-          "price",
-          "minPrice"
-        ],
-        "type": "object",
-        "properties": {
-          "productId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "price": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "minPrice": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          }
-        }
-      },
       "PriceListDetailResponse": {
         "required": [
           "header",
@@ -22091,6 +21736,7 @@
           "standardCost": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -22122,7 +21768,10 @@
             "format": "double"
           },
           "belowCost": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -22138,7 +21787,9 @@
           "isActive",
           "isCurrent",
           "linesCount",
-          "averageMargin"
+          "averageMargin",
+          "sourceSystem",
+          "syncedAtUtc"
         ],
         "type": "object",
         "properties": {
@@ -22191,6 +21842,19 @@
               "string"
             ],
             "format": "double"
+          },
+          "sourceSystem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "syncedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -22238,6 +21902,7 @@
           "code",
           "name",
           "barcode",
+          "categoryCode",
           "category",
           "brand",
           "unit",
@@ -22246,7 +21911,9 @@
           "taxRate",
           "isActive",
           "defaultPrice",
-          "marginPercent"
+          "marginPercent",
+          "sourceSystem",
+          "syncedAtUtc"
         ],
         "type": "object",
         "properties": {
@@ -22261,6 +21928,12 @@
             "type": "string"
           },
           "barcode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryCode": {
             "type": [
               "null",
               "string"
@@ -22289,6 +21962,7 @@
           "standardCost": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
+              "null",
               "number",
               "string"
             ],
@@ -22322,6 +21996,19 @@
               "string"
             ],
             "format": "double"
+          },
+          "sourceSystem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "syncedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -22371,6 +22058,7 @@
           "lowMargin": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "null",
               "integer",
               "string"
             ],
@@ -26066,6 +25754,20 @@
           }
         }
       },
+      "SetMinPricesRequest": {
+        "required": [
+          "prices"
+        ],
+        "type": "object",
+        "properties": {
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MinPriceInput"
+            }
+          }
+        }
+      },
       "SetParameterBody": {
         "required": [
           "value",
@@ -26091,20 +25793,6 @@
               "null",
               "string"
             ]
-          }
-        }
-      },
-      "SetPricesRequest": {
-        "required": [
-          "prices"
-        ],
-        "type": "object",
-        "properties": {
-          "prices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PriceInput"
-            }
           }
         }
       },
@@ -28531,94 +28219,6 @@
         "properties": {
           "value": {
             "type": "string"
-          }
-        }
-      },
-      "UpdatePriceListRequest": {
-        "required": [
-          "name",
-          "currency",
-          "validFrom",
-          "validTo"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "validFrom": {
-            "type": "string",
-            "format": "date"
-          },
-          "validTo": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date"
-          }
-        }
-      },
-      "UpdateProductRequest": {
-        "required": [
-          "name",
-          "barcode",
-          "category",
-          "brand",
-          "unit",
-          "packSize",
-          "standardCost",
-          "taxRate"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "barcode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "category": {
-            "type": "string"
-          },
-          "brand": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "unit": {
-            "type": "string"
-          },
-          "packSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "standardCost": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "taxRate": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
           }
         }
       },

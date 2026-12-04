@@ -19,18 +19,6 @@ export interface Product {
   marginPercent: number | null;
 }
 
-export interface ProductInput {
-  code?: string;
-  name: string;
-  barcode?: string | null;
-  category: string;
-  brand?: string | null;
-  unit: string;
-  packSize: number;
-  standardCost: number;
-  taxRate: number;
-}
-
 export interface Category { name: string; count: number }
 
 export interface ProductStats { total: number; active: number; categories: number; averageMargin: number | null; lowMargin: number }
@@ -95,9 +83,6 @@ export const catalogApi = {
   allProducts: () => api.get<Page<Product>>(`/api/v1/catalog/products?pageSize=200&active=true`),
   categories: () => api.get<Category[]>("/api/v1/catalog/products/categories"),
   stats: () => api.get<ProductStats>("/api/v1/catalog/products/stats"),
-  createProduct: (body: ProductInput) => api.post<string>("/api/v1/catalog/products", body),
-  updateProduct: (id: string, body: ProductInput) => api.put<void>(`/api/v1/catalog/products/${id}`, body),
-  setProductActive: (id: string, active: boolean) => api.put<void>(`/api/v1/catalog/products/${id}/active`, { active }),
 
   priceLists: () => api.get<PriceList[]>("/api/v1/catalog/price-lists"),
   priceList: (id: string) => api.get<PriceListDetail>(`/api/v1/catalog/price-lists/${id}`),

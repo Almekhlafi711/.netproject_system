@@ -6,7 +6,7 @@ namespace SmartRep.IntegrationTests;
 
 /// <summary>
 /// العملاء والمنتجات (الدورة S1): نطاق البيانات للمندوب، والتحويل دون حذف التاريخ (BR-04)،
-/// والحد الأدنى للسعر (BR-05)، ودورة العميل المستهدف، والصلاحيات (BR-03).
+/// ودورة العميل المستهدف، والصلاحيات (BR-03). الحد الأدنى للسعر (BR-05) في CatalogReplicaTests.
 /// تعتمد على البيانات التجريبية التي يزرعها الخادم في بيئة التطوير.
 /// </summary>
 [Collection(ApiCollection.Name)]
@@ -23,8 +23,6 @@ public sealed class CustomersTests(SmartRepApiFactory factory)
     private sealed record Rep(Guid RepId, string Name, int Customers);
 
     private sealed record Prospect(Guid Id, string Name, string Status, bool CanReview);
-
-    private sealed record Product(Guid Id, string Code, decimal? DefaultPrice, decimal? MarginPercent);
 
     private sealed record PriceList(Guid Id, string Code, bool IsDefault, int LinesCount);
 
@@ -124,41 +122,20 @@ public sealed class CustomersTests(SmartRepApiFactory factory)
     }
 
     [Fact]
-    public async Task PriceList_RejectsMinPriceAbovePrice_AndAdminHasNoCommercialAccess()
+    public async Task Catalog_IsReadOnlyForTheRep_AndAdminHasNoCommercialAccess()
     {
         var ct = TestContext.Current.CancellationToken;
-        var manager = await factory.CreateClientForAsync("salesmgr");
         var rep = await factory.CreateClientForAsync("rep1");
         var admin = await factory.CreateClientForAsync("itadmin");
 
-        var created = await manager.PostAsJsonAsync("/api/v1/catalog/products",
-            new { code = "TST-001", name = "صنف اختبار", category = "اختبار", unit = "كرتون", packSize = 12, standardCost = 1000, taxRate = 0 }, ct);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var productId = await created.Content.ReadFromJsonAsync<Guid>(ct);
-
-        var list = await manager.PostAsJsonAsync("/api/v1/catalog/price-lists",
-            new { code = "TST", name = "قائمة اختبار", currency = "YER", validFrom = "2026-01-01", adjustPercent = 0 }, ct);
-        list.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var listId = await list.Content.ReadFromJsonAsync<Guid>(ct);
-
-        // BR-05: الحد الأدنى أعلى من السعر مرفوض بسبب واضح
-        var invalid = await manager.PutAsJsonAsync($"/api/v1/catalog/price-lists/{listId}/prices",
-            new { prices = new[] { new { productId, price = 1200, minPrice = 1300 } } }, ct);
-        invalid.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-
-        (await manager.PutAsJsonAsync($"/api/v1/catalog/price-lists/{listId}/prices",
-            new { prices = new[] { new { productId, price = 1250, minPrice = 1150 } } }, ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-
-        // نسخ القائمة مع رفع 10%
-        var copy = await manager.PostAsJsonAsync("/api/v1/catalog/price-lists",
-            new { code = "TST2", name = "نسخة +10%", currency = "YER", validFrom = "2026-01-01", copyFromId = listId, adjustPercent = 10 }, ct);
-        copy.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var lists = await manager.GetFromJsonAsync<List<PriceList>>("/api/v1/catalog/price-lists", ct);
-        lists!.First(l => l.Code == "TST2").LinesCount.ShouldBe(1);
-
-        // المندوب يقرأ الأصناف ولا يعدّلها؛ ومسؤول التقنية لا يرى بيانات تجارية أصلاً (BR-03)
+        // المندوب يقرأ الأصناف والأسعار ولا يضبط الحد الأدنى (الحدود والإيقاف وقوائم الأسعار من الـ ERP: CatalogReplicaTests)؛
+        // ومسؤول التقنية لا يرى بيانات تجارية أصلاً (BR-03)
         (await rep.GetAsync("/api/v1/catalog/products", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await rep.PutAsJsonAsync($"/api/v1/catalog/products/{productId}/active", new { active = false }, ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var lists = await rep.GetFromJsonAsync<List<PriceList>>("/api/v1/catalog/price-lists", ct);
+        var wholesale = lists!.Single(l => l.Code == "WHL");
+        wholesale.IsDefault.ShouldBeTrue();
+        (await rep.PutAsJsonAsync($"/api/v1/catalog/price-lists/{wholesale.Id}/min-prices", new { prices = Array.Empty<object>() }, ct))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await admin.GetAsync("/api/v1/catalog/products", ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await admin.GetAsync("/api/v1/crm/customers", ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }

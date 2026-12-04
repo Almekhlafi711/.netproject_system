@@ -83,4 +83,15 @@ public sealed class DiscountRule : AuditableAggregateRoot
     }
 
     public void SetActive(bool active) => IsActive = active;
+
+    /// <summary>
+    /// غيّر الـ ERP اسم الفئة التي تنطبق عليها القاعدة (والقاعدة تطابق الأصناف باسم فئتها): تتبعه فلا تتوقف بصمت.
+    /// </summary>
+    public void FollowCategoryRename(string previousName, string newName)
+    {
+        if (Target == DiscountTarget.Category && Category == previousName)
+        {
+            Category = newName;
+        }
+    }
 }

@@ -88,6 +88,82 @@ namespace SmartRep.Catalog.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartRep.Catalog.Domain.Categories.ProductCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("SourceModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SourceSystem")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("SyncedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "SourceSystem", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ProductCategories_External")
+                        .HasFilter("[ExternalId] IS NOT NULL");
+
+                    b.ToTable("ProductCategories", "catalog");
+                });
+
             modelBuilder.Entity("SmartRep.Catalog.Domain.Discounts.DiscountRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -204,6 +280,11 @@ namespace SmartRep.Catalog.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -229,6 +310,17 @@ namespace SmartRep.Catalog.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<DateTime?>("SourceModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SourceSystem")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("SyncedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateOnly>("ValidFrom")
                         .HasColumnType("date");
 
@@ -239,6 +331,11 @@ namespace SmartRep.Catalog.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("CompanyId", "SourceSystem", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PriceLists_External")
+                        .HasFilter("[ExternalId] IS NOT NULL");
 
                     b.ToTable("PriceLists", "catalog", t =>
                         {
@@ -296,6 +393,10 @@ namespace SmartRep.Catalog.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<string>("CategoryCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -315,6 +416,11 @@ namespace SmartRep.Catalog.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -341,9 +447,23 @@ namespace SmartRep.Catalog.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<DateTime?>("SourceModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SourceSystem")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<decimal>("StandardCost")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime?>("StandardCostChangedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SyncedAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<decimal>("TaxRate")
                         .HasPrecision(18, 4)
@@ -360,8 +480,15 @@ namespace SmartRep.Catalog.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "Category");
 
+                    b.HasIndex("CompanyId", "CategoryCode");
+
                     b.HasIndex("CompanyId", "Code")
                         .IsUnique();
+
+                    b.HasIndex("CompanyId", "SourceSystem", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Products_External")
+                        .HasFilter("[ExternalId] IS NOT NULL");
 
                     b.ToTable("Products", "catalog", t =>
                         {

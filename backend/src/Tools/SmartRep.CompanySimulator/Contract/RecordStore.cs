@@ -65,6 +65,27 @@ public sealed class RecordStore<T>(IEnumerable<T> seed, Func<T, string> key, Dat
         }
     }
 
+    /// <summary>
+    /// يعدّل السجل ذا الرمز، أو يضيف ما تبنيه <paramref name="create"/> إن لم يوجد (موظف الشركة يضيف فئة أو صنفاً أو قائمة)،
+    /// تحت قفل واحد.
+    /// </summary>
+    public T ChangeOrAdd(string code, Func<T, DateTime, T> change, Func<int, DateTime, T> create)
+    {
+        lock (_gate)
+        {
+            var index = _items.FindIndex(i => Matches(i, code));
+            if (index >= 0)
+            {
+                _items[index] = change(_items[index], NextModified());
+                return _items[index];
+            }
+
+            var item = create(_items.Count + 1, NextModified());
+            _items.Add(item);
+            return item;
+        }
+    }
+
     private bool Matches(T item, string code) => string.Equals(key(item), code, StringComparison.OrdinalIgnoreCase);
 
     private DateTime NextModified()

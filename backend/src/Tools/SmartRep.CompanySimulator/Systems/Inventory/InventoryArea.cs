@@ -14,8 +14,12 @@ public sealed record ProductDto(
 /// <summary>تعديل يجريه «أمين المخزون» على فئة أو إضافتها.</summary>
 public sealed record ProductCategoryChange(string? Name, bool? IsActive);
 
-/// <summary>تعديل يجريه «أمين المخزون» على صنف (إعادة تسمية، نقل فئة، تكلفة جديدة، ضريبة، إيقاف).</summary>
-public sealed record ProductChange(string? Name, string? CategoryCode, decimal? UnitCost, decimal? TaxRate, bool? IsActive);
+/// <summary>
+/// تعديل يجريه «أمين المخزون» على صنف (إعادة تسمية، نقل فئة، تكلفة جديدة، ضريبة، إيقاف) أو إضافته. الصنف الجديد بلا
+/// وحدة أو عبوة يأخذ «كرتون» وحبة واحدة.
+/// </summary>
+public sealed record ProductChange(
+    string? Name, string? CategoryCode, decimal? UnitCost, decimal? TaxRate, bool? IsActive, string? Unit = null, int? PackSize = null);
 
 /// <summary>بيانات مجال المخزون في الـ ERP المحاكي: الفئات والأصناف التجريبية (<see cref="DemoCatalog"/>).</summary>
 public sealed class InventoryStore
@@ -53,30 +57,37 @@ public static class InventoryArea
             .WithSummary("الأصناف برموز فئاتها وتكلفة وحداتها");
 
         control.MapPut("inventory/product-categories/{code}", (string code, ProductCategoryChange change, InventoryStore store) =>
-                Results.Ok(
-                    store.Categories.Change(code, (c, at) => c with
+                Results.Ok(store.Categories.ChangeOrAdd(
+                    code,
+                    (c, at) => c with
                     {
                         Name = change.Name ?? c.Name,
                         IsActive = change.IsActive ?? c.IsActive,
                         ModifiedAtUtc = at,
-                    })
-                    ?? store.Categories.FindOrAdd(
-                        c => string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase),
-                        (n, at) => new ProductCategoryDto(
-                            (10 + n).ToString(CultureInfo.InvariantCulture), code.ToUpperInvariant(), change.Name ?? code, change.IsActive ?? true, at)).Item))
+                    },
+                    (n, at) => new ProductCategoryDto(
+                        (10 + n).ToString(CultureInfo.InvariantCulture), code.ToUpperInvariant(), change.Name ?? code, change.IsActive ?? true, at))))
             .WithSummary("محاكاة تعديل أمين المخزون لفئة أو إضافتها (إعادة تسمية، إيقاف)");
 
         control.MapPut("inventory/products/{code}", (string code, ProductChange change, InventoryStore store) =>
-                store.Products.Change(code, (p, at) => p with
-                {
-                    Name = change.Name ?? p.Name,
-                    CategoryCode = change.CategoryCode ?? p.CategoryCode,
-                    UnitCost = change.UnitCost ?? p.UnitCost,
-                    UnitCostChangedAtUtc = change.UnitCost is { } cost && cost != p.UnitCost ? at : p.UnitCostChangedAtUtc,
-                    TaxRate = change.TaxRate ?? p.TaxRate,
-                    IsActive = change.IsActive ?? p.IsActive,
-                    ModifiedAtUtc = at,
-                }) is { } product ? Results.Ok(product) : Results.NotFound())
-            .WithSummary("محاكاة تعديل أمين المخزون لصنف (إعادة تسمية، نقل فئة، تكلفة جديدة، ضريبة، إيقاف)");
+                Results.Ok(store.Products.ChangeOrAdd(
+                    code,
+                    (p, at) => p with
+                    {
+                        Name = change.Name ?? p.Name,
+                        CategoryCode = change.CategoryCode ?? p.CategoryCode,
+                        Unit = change.Unit ?? p.Unit,
+                        PackSize = change.PackSize ?? p.PackSize,
+                        UnitCost = change.UnitCost ?? p.UnitCost,
+                        UnitCostChangedAtUtc = change.UnitCost is { } cost && cost != p.UnitCost ? at : p.UnitCostChangedAtUtc,
+                        TaxRate = change.TaxRate ?? p.TaxRate,
+                        IsActive = change.IsActive ?? p.IsActive,
+                        ModifiedAtUtc = at,
+                    },
+                    (n, at) => new ProductDto(
+                        (1000 + n).ToString(CultureInfo.InvariantCulture), code.ToUpperInvariant(), change.Name ?? code, Barcode: null,
+                        change.CategoryCode, Brand: null, change.Unit ?? "كرتون", change.PackSize ?? 1, change.UnitCost ?? 0,
+                        change.UnitCost is null ? null : at, change.TaxRate ?? 0, change.IsActive ?? true, at))))
+            .WithSummary("محاكاة تعديل أمين المخزون لصنف أو إضافته (إعادة تسمية، نقل فئة، تكلفة جديدة، ضريبة، إيقاف)");
     }
 }

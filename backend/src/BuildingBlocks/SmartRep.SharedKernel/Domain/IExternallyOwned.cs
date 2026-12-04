@@ -34,4 +34,21 @@ public static class ExternalOwnership
     /// </summary>
     public static bool IsNewer(DateTime? currentSourceModifiedUtc, DateTime incomingModifiedUtc) =>
         currentSourceModifiedUtc is null || incomingModifiedUtc > currentSourceModifiedUtc.Value;
+
+    /// <summary>الكيان مربوط بسجل آخر (أو بنظام آخر)، فلا تُطبَّق عليه هذه النسخة.</summary>
+    public static bool IsLinkedElsewhere(this IExternallyOwned entity, string externalId, string sourceSystem) =>
+        entity.ExternalId is not null && (entity.ExternalId != externalId || entity.SourceSystem != sourceSystem);
+
+    /// <summary>الكيان مربوط ونسخته المحفوظة أحدث من الواردة أو مثلها (<see cref="IsNewer"/>).</summary>
+    public static bool HasNewerThan(this IExternallyOwned entity, DateTime incomingModifiedUtc) =>
+        entity.ExternalId is not null && !IsNewer(entity.SourceModifiedAtUtc, incomingModifiedUtc);
+}
+
+/// <summary>أثر تطبيق نسخة واردة من نظام الشركة على كيان نسخة.</summary>
+public enum SourceChange
+{
+    Unchanged,
+    Updated,
+    Deactivated,
+    Reactivated,
 }

@@ -21,8 +21,7 @@
 | `identity.permissions.grant` | منح الصلاحيات الإضافية للموظفين وسحبها |  |  |  |  |  | ✓ | ✓ |  |
 | **catalog** | | | | | | | | | |
 | `catalog.products.read` | عرض المنتجات والأسعار | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |
-| `catalog.products.manage` | إدارة المنتجات |  |  | ✓ |  |  |  |  |  |
-| `catalog.prices.manage` | إدارة قوائم الأسعار والخصومات |  |  | ✓ |  |  |  |  |  |
+| `catalog.prices.manage` | ضبط الحدود الدنيا للأسعار وقواعد الخصم |  |  | ✓ |  |  |  |  |  |
 | **customers** | | | | | | | | | |
 | `customers.customers.read` | عرض العملاء | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |
 | `customers.customers.manage` | إدارة بيانات العملاء |  |  | ✓ |  |  |  |  |  |
@@ -84,7 +83,7 @@
 | `integration.connectors.manage` | إدارة موصّلات التكامل |  |  |  |  |  |  |  | ✓ |
 | `integration.clients.manage` | إدارة عملاء الـ API الخارجيين |  |  |  |  |  |  |  | ✓ |
 | `integration.sync.read` | متابعة المزامنة مع أنظمة الشركة وطابور الإرسال |  |  |  |  |  |  |  | ✓ |
-| **المجموع** | | 17 | 23 | 35 | 15 | 9 | 25 | 7 | 5 |
+| **المجموع** | | 17 | 23 | 34 | 15 | 9 | 25 | 7 | 5 |
 
 ## 2. فصل المهام
 
@@ -115,7 +114,7 @@
 
 ## 4. نقاط الـ API المحمية بصلاحية
 
-214 نقطة من 233. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
+207 نقطة من 226. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
 
 ### `archive`
 
@@ -142,18 +141,11 @@
 | POST | `/api/v1/catalog/discounts` | `catalog.prices.manage` | مدير المبيعات |
 | PUT | `/api/v1/catalog/discounts/{id:guid}/active` | `catalog.prices.manage` | مدير المبيعات |
 | GET | `/api/v1/catalog/price-lists` | `catalog.products.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، أمين المستودع، المدير العام |
-| POST | `/api/v1/catalog/price-lists` | `catalog.prices.manage` | مدير المبيعات |
 | GET | `/api/v1/catalog/price-lists/{id:guid}` | `catalog.products.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، أمين المستودع، المدير العام |
-| PUT | `/api/v1/catalog/price-lists/{id:guid}` | `catalog.prices.manage` | مدير المبيعات |
-| PUT | `/api/v1/catalog/price-lists/{id:guid}/active` | `catalog.prices.manage` | مدير المبيعات |
-| POST | `/api/v1/catalog/price-lists/{id:guid}/default` | `catalog.prices.manage` | مدير المبيعات |
-| PUT | `/api/v1/catalog/price-lists/{id:guid}/prices` | `catalog.prices.manage` | مدير المبيعات |
+| PUT | `/api/v1/catalog/price-lists/{id:guid}/min-prices` | `catalog.prices.manage` | مدير المبيعات |
 | GET | `/api/v1/catalog/products` | `catalog.products.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، أمين المستودع، المدير العام |
-| POST | `/api/v1/catalog/products` | `catalog.products.manage` | مدير المبيعات |
 | GET | `/api/v1/catalog/products/categories` | `catalog.products.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، أمين المستودع، المدير العام |
 | GET | `/api/v1/catalog/products/stats` | `catalog.products.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، أمين المستودع، المدير العام |
-| PUT | `/api/v1/catalog/products/{id:guid}` | `catalog.products.manage` | مدير المبيعات |
-| PUT | `/api/v1/catalog/products/{id:guid}/active` | `catalog.products.manage` | مدير المبيعات |
 
 ### `crm`
 
