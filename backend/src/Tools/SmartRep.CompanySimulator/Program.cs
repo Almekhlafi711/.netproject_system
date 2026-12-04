@@ -4,6 +4,9 @@ using SmartRep.CompanySimulator.Contract;
 using SmartRep.CompanySimulator.Legacy;
 using SmartRep.CompanySimulator.Systems;
 using SmartRep.CompanySimulator.Systems.Accounting;
+using SmartRep.CompanySimulator.Systems.Crm;
+using SmartRep.CompanySimulator.Systems.Inventory;
+using SmartRep.CompanySimulator.Systems.Sales;
 
 // ============================================================================
 // محاكي أنظمة الشركة (ADR-0004، والفرضية 5 في وثيقة المتطلبات): الموارد البشرية، المحاسبة، المخزون، العملاء،
@@ -16,10 +19,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddContractDocuments();
 
+// أخطاء ربط الطلب (رأس مفقود، جسم غير صالح) بصيغة ProblemDetails كبقية أخطاء العقد
+builder.Services.AddProblemDetails();
+
 // الأرقام أرقام في العقد (لا «رقم أو نص»): كما يرسلها نظام حقيقي، وكما يصفها المستند المنشور
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 builder.Services.AddSingleton<Inbox>();
 builder.Services.AddSingleton<AccountingStore>();
+builder.Services.AddSingleton<InventoryStore>();
+builder.Services.AddSingleton<SalesStore>();
+builder.Services.AddSingleton<CrmStore>();
 builder.Services.AddSingleton<LegacyErpStore>();
 
 var app = builder.Build();

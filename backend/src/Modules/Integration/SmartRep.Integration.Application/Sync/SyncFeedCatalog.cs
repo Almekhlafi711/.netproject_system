@@ -5,11 +5,12 @@ namespace SmartRep.Integration.Application.Sync;
 
 /// <summary>
 /// كل مسارات المزامنة الواردة من أنظمة الشركة، في مكان واحد بترتيب اعتمادياتها. تُضاف المسارات هنا مع كل وحدة في
-/// مرورنا عليها (docs/plan)، ومع كل مسار:
-///  1. سجل العقد في <c>Application.Abstractions/Integration/Contracts</c> (يرث <c>ExternalRecord</c>).
-///  2. مورده في محاكي أنظمة الشركة.
-///  3. منفّذ <c>IReplicaApplier</c> في الوحدة المالكة.
-/// المسار المعرّف هنا يُجدوَل آلياً، ويظهر في لوحة التكامل، ويُشغَّل يدوياً بصلاحية إدارة التكامل.
+/// مرورنا عليها (docs/plan)، على خطوتين:
+///  1. في <see cref="Contract"/>: سجل العقد في <c>Application.Abstractions/Integration/Contracts</c> (يرث
+///     <c>ExternalRecord</c>) ومورده في محاكي أنظمة الشركة. فيُثبت العقد باختبارات التوافق والعقد المنشور قبل أن تُبنى
+///     النسخة.
+///  2. في <see cref="All"/>: مع منفّذ <c>IReplicaApplier</c> في الوحدة المالكة. المسار هنا يُجدوَل آلياً، ويظهر في لوحة
+///     التكامل، ويُشغَّل يدوياً بصلاحية إدارة التكامل.
 /// </summary>
 public static class SyncFeedCatalog
 {
@@ -33,6 +34,11 @@ public static class SyncFeedCatalog
     {
         public const string Company = "accounting.company";
         public const string Branches = "accounting.branches";
+        public const string ProductCategories = "inventory.categories";
+        public const string Products = "inventory.products";
+        public const string PriceLists = "sales.pricelists";
+        public const string Customers = "crm.customers";
+        public const string Partners = "crm.partners";
     }
 
     /// <summary>
@@ -44,4 +50,24 @@ public static class SyncFeedCatalog
         new SyncFeedDefinition<CompanyRecord>(Names.Company, SourceSystems.Accounting, "company", Order.Organization, "0 2 * * *"),
         new SyncFeedDefinition<BranchRecord>(Names.Branches, SourceSystems.Accounting, "branches", Order.Organization + 10, "10 2 * * *"),
     ];
+
+    /// <summary>
+    /// سبرنت 3 (ADR-0009): الفئات والأصناف من مجال المخزون، وقوائم الأسعار من المبيعات، والعملاء والموزعون من العملاء، كل
+    /// 15 دقيقة بترتيب اعتمادياتها (دقيقة بين كل مسار والذي يليه) وعند الطلب. في العقد الآن (F3.2)، وتنتقل إلى
+    /// <see cref="All"/> مع نسخ وحداتها (F3.3، F3.6، F3.8).
+    /// </summary>
+    private static readonly SyncFeedDefinition[] AwaitingReplica =
+    [
+        new SyncFeedDefinition<ProductCategoryRecord>(Names.ProductCategories, SourceSystems.Inventory, "product-categories", Order.Products, "0/15 * * * *"),
+        new SyncFeedDefinition<ProductRecord>(Names.Products, SourceSystems.Inventory, "products", Order.Products + 10, "1/15 * * * *"),
+        new SyncFeedDefinition<PriceListRecord>(Names.PriceLists, SourceSystems.Sales, "price-lists", Order.Prices, "2/15 * * * *"),
+        new SyncFeedDefinition<CustomerRecord>(Names.Customers, SourceSystems.Crm, "customers", Order.Parties, "3/15 * * * *"),
+        new SyncFeedDefinition<PartnerRecord>(Names.Partners, SourceSystems.Crm, "partners", Order.Parties + 10, "4/15 * * * *"),
+    ];
+
+    /// <summary>
+    /// كل موارد القراءة في عقد v1: ما يُطبَّق منها (<see cref="All"/>) وما ينتظر نسخة وحدته. عليها كلها تجري اختبارات التوافق
+    /// والعقد المنشور.
+    /// </summary>
+    public static IReadOnlyList<SyncFeedDefinition> Contract { get; } = [.. All, .. AwaitingReplica];
 }

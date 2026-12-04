@@ -5,9 +5,9 @@
 | الملف | المجال | الموارد اليوم |
 |---|---|---|
 | [`v1/accounting.json`](v1/accounting.json) | المحاسبة والإعدادات (نواة الـ ERP) | `ping`، `company`، `branches` |
-| [`v1/inventory.json`](v1/inventory.json) | المخزون | `ping` |
-| [`v1/crm.json`](v1/crm.json) | العملاء | `ping` |
-| [`v1/sales.json`](v1/sales.json) | المبيعات | `ping` |
+| [`v1/inventory.json`](v1/inventory.json) | المخزون | `ping`، `product-categories`، `products` (سبرنت 3) |
+| [`v1/crm.json`](v1/crm.json) | العملاء | `ping`، `customers`، `partners`، والإرسال `POST customer-requests` (سبرنت 3) |
+| [`v1/sales.json`](v1/sales.json) | المبيعات | `ping`، `price-lists` بأسعارها (سبرنت 3) |
 | [`v1/hr.json`](v1/hr.json) | الموارد البشرية (اختياري) | `ping` |
 
 كل ملف وصف OpenAPI 3.1 لمسارات مجاله تحت `/{المجال}/v1/`، وفي مقدمته مبادئ العقد: المصادقة (`X-Api-Key` أو
@@ -19,12 +19,14 @@
 ## من أين يأتي
 
 **لا يُعدَّل يدوياً.** يُولَّد من محاكي أنظمة الشركة (`backend/src/Tools/SmartRep.CompanySimulator`، `/openapi/{المجال}.json`)،
-وهو المحاكي نفسه الذي تجتاز عليه المنصة اختبارات التوافق، فالمنشور هو السلوك المختبر. اختباران يحرسانه في كل تشغيل للخط:
+وهو المحاكي نفسه الذي تجتاز عليه المنصة اختبارات التوافق، فالمنشور هو السلوك المختبر. ثلاثة اختبارات تحرسه في كل تشغيل للخط:
 
 - `PublishedContract_MatchesTheSimulator`: الملف يطابق ما يولّده المحاكي، ورسالة الفشل تسرد الموارد والنماذج المضافة
   والمحذوفة والمعدّلة.
-- `EveryFieldThePlatformReads_IsPublished`: كل حقل تقرؤه المنصة في كل مسار مزامنة موصوف في الملف بنوعه، وما لا تقبله
-  فارغاً مُلزَم فيه ولا يقبل `null`.
+- `EveryFieldThePlatformReads_IsPublished`: كل حقل تقرؤه المنصة في كل مورد قراءة (`SyncFeedCatalog.Contract`) موصوف في
+  الملف بنوعه، وما لا تقبله فارغاً مُلزَم فيه ولا يقبل `null`. والقوائم (أسعار القائمة) تُقارن بعناصرها.
+- `EveryFieldThePlatformSends_IsPublished`: كل حقل ترسله المنصة في كل مورد إرسال (`OutboundResources`) موصوف بنوعه، وما
+  يلزمه الملف بقيمة لا تتركه المنصة فارغاً.
 
 إعادة التوليد بعد تغيير مقصود في المحاكي، من مجلد `backend` (لا تحتاج قاعدة بيانات):
 

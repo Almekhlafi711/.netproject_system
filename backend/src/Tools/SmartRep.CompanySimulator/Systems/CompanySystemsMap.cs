@@ -26,6 +26,9 @@ public static class CompanySystemsMap
 
         var control = app.MapGroup(ControlPrefix).WithTags("simulator");
         Accounting.AccountingArea.Map(groups["accounting"], control);
+        Inventory.InventoryArea.Map(groups["inventory"], control);
+        Sales.SalesArea.Map(groups["sales"], control);
+        Crm.CrmArea.Map(groups["crm"], control);
     }
 }
 

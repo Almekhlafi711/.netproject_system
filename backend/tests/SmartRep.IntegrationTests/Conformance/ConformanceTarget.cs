@@ -11,6 +11,12 @@ namespace SmartRep.IntegrationTests.Conformance;
 public sealed record FeedHooks(Func<CancellationToken, Task<string>> Change, Func<CancellationToken, Task<string>>? Deactivate);
 
 /// <summary>
+/// حمولات مورد إرسال: <see cref="Valid"/> يقبلها الهدف (جديدة في كل استدعاء)، و<see cref="Rejected"/> يرفضها لمحتواها.
+/// و<see cref="Created"/> (إن أمكن الهدف) عدد المستندات التي أنشأها لمفتاح منع تكرار.
+/// </summary>
+public sealed record SendHooks(Func<object> Valid, Func<object> Rejected, Func<Guid, CancellationToken, Task<int>>? Created);
+
+/// <summary>
 /// نظام شركة تُجرى عليه اختبارات التوافق (F0.7): المنفذ مبنياً من إعداد يختار المحوّل وطريقة المصادقة، كما يُبنى في
 /// المنصة، وما يلزم لتغيير بيانات الهدف. المحاكي هدف؛ ومحوّل جديد يُضاف له هدف بإعداده (وبيئة تجريبية من نظام الشركة إن
 /// وُجدت) ويجتاز الاختبارات نفسها.
@@ -30,8 +36,11 @@ public abstract class ConformanceTarget : IAsyncDisposable
     /// <summary>نظام متروك بلا عنوان في الإعداد.</summary>
     public abstract string UnconfiguredSystem { get; }
 
-    /// <summary>تعديلات كل مسار في <see cref="SyncFeedCatalog"/>.</summary>
+    /// <summary>تعديلات كل مسار في <see cref="SyncFeedCatalog.Contract"/>.</summary>
     public abstract IReadOnlyDictionary<string, FeedHooks> Feeds { get; }
+
+    /// <summary>حمولات كل مورد في <c>OutboundResources</c>، باسمه.</summary>
+    public abstract IReadOnlyDictionary<string, SendHooks> Sends { get; }
 
     /// <summary>قسم <c>CompanySystems</c> بمفاتيح <see cref="PlatformCompanySystems.Key"/>.</summary>
     protected abstract IReadOnlyDictionary<string, string?> Settings(bool validCredentials);

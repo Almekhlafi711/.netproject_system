@@ -80,4 +80,33 @@ public sealed class CompanySimulatorContractTests
         other.Reference.ShouldNotBe(first.Reference);
         inbox.Documents.Count.ShouldBe(2);
     }
+
+    [Fact]
+    public async Task Inbox_ConcurrentSendsWithOneKey_AreOneDocument_AndOnlyOneIsNew()
+    {
+        var inbox = new Inbox();
+        var payload = JsonDocument.Parse("""{"name":"بقالة"}""").RootElement;
+        var key = Guid.NewGuid().ToString();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 64).Select(_ => Task.Run(() => inbox.Receive("crm", "customer-requests", key, payload, "CR"))));
+
+        responses.Count(r => !r.Duplicate).ShouldBe(1);
+        responses.Select(r => r.Reference).Distinct().Count().ShouldBe(1);
+        inbox.Documents.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task RecordStore_ConcurrentFindOrAdd_CreatesOneRecord_WithIncreasingModifiedTimes()
+    {
+        var store = new RecordStore<Item>([new Item("A", T0)], i => i.Id, T0);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 64).Select(_ => Task.Run(() =>
+            store.FindOrAdd(i => i.Id == "NEW", (_, at) => new Item("NEW", at)))));
+        var changed = store.Change("a", (i, at) => i with { ModifiedAtUtc = at });
+
+        results.Count(r => r.Created).ShouldBe(1);
+        store.Items.Select(i => i.Id).ShouldBe(["A", "NEW"]);
+        changed!.ModifiedAtUtc.ShouldBeGreaterThan(store.Find("NEW")!.ModifiedAtUtc);
+        store.Change("missing", (i, _) => i).ShouldBeNull();
+    }
 }

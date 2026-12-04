@@ -36,10 +36,98 @@
           }
         }
       }
+    },
+    "/sales/v1/price-lists": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "summary": "قوائم الأسعار بأسعار أصنافها",
+        "operationId": "GetPriceLists",
+        "parameters": [
+          {
+            "name": "changedSince",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePageOfPriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ChangePageOfPriceListDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceListDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "صفحة تغييرات بصيغة العقد: `{ \"items\": [...], \"nextCursor\": \"...\" | null }`."
+      },
       "PingResponse": {
         "required": [
           "system",
@@ -60,6 +148,80 @@
           }
         },
         "description": "رد فحص الاتصال."
+      },
+      "PriceDto": {
+        "required": [
+          "productCode",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "productCode": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "سعر صنف في قائمة، والصنف برمزه في مورد الأصناف بمجال المخزون."
+      },
+      "PriceListDto": {
+        "required": [
+          "externalId",
+          "code",
+          "name",
+          "currency",
+          "validFrom",
+          "validTo",
+          "isDefault",
+          "prices",
+          "isActive",
+          "modifiedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceDto"
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "modifiedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "قائمة أسعار بصيغة العقد v1: سجل واحد بكل أسعارها، فتغيّر سعر صنف يعيدها كاملة. لا حد أدنى فيها: الحد الأدنى\nوالخصم الكمي يضبطهما مدير المبيعات في المنصة (D3.1)."
       },
       "ProblemDetails": {
         "type": "object",

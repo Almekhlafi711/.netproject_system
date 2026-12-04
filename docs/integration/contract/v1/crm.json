@@ -36,10 +36,522 @@
           }
         }
       }
+    },
+    "/crm/v1/customers": {
+      "get": {
+        "tags": [
+          "crm"
+        ],
+        "summary": "العملاء ببياناتهم التجارية وشروطهم الائتمانية",
+        "operationId": "GetCustomers",
+        "parameters": [
+          {
+            "name": "changedSince",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePageOfCustomerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/crm/v1/partners": {
+      "get": {
+        "tags": [
+          "crm"
+        ],
+        "summary": "الموزعون والوكلاء بشروطهم التجارية وعقودهم",
+        "operationId": "GetPartners",
+        "parameters": [
+          {
+            "name": "changedSince",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePageOfPartnerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/crm/v1/customer-requests": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "summary": "طلب إنشاء عميل من مستهدف معتمد (بمفتاح منع التكرار في الرأس Idempotency-Key)",
+        "description": "يُنشأ العميل مرة واحدة لكل مفتاح ويظهر في الصفحة التالية لمورد customers حاملاً المفتاح في requestId. الاسم ورمز الفرع لازمان؛ والفرع أو قائمة الأسعار غير المعروفة ترفض الطلب (422).",
+        "operationId": "RequestCustomer",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ChangePageOfCustomerDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "صفحة تغييرات بصيغة العقد: `{ \"items\": [...], \"nextCursor\": \"...\" | null }`."
+      },
+      "ChangePageOfPartnerDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "صفحة تغييرات بصيغة العقد: `{ \"items\": [...], \"nextCursor\": \"...\" | null }`."
+      },
+      "CustomerDto": {
+        "required": [
+          "externalId",
+          "code",
+          "name",
+          "legalName",
+          "phone",
+          "city",
+          "address",
+          "taxNumber",
+          "commercialRegister",
+          "creditLimit",
+          "paymentTermDays",
+          "priceListCode",
+          "branchCode",
+          "requestId",
+          "isActive",
+          "modifiedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "legalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commercialRegister": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditLimit": {
+            "type": "number",
+            "format": "double"
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priceListCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branchCode": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "modifiedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "عميل بصيغة العقد v1: بياناته التجارية والمالية وحدها (الموقع والنطاق والإسناد ملك المنصة). `requestId` مفتاح طلب\nالإنشاء الذي أنشأه، إن أُنشئ من طلب المنصة."
+      },
+      "CustomerRequestDto": {
+        "required": [
+          "name",
+          "legalName",
+          "phone",
+          "city",
+          "address",
+          "taxNumber",
+          "commercialRegister",
+          "branchCode",
+          "priceListCode",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "legalName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commercialRegister": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "branchCode": {
+            "type": "string"
+          },
+          "priceListCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "طلب إنشاء عميل من مستهدف اعتمدته المنصة. الاسم ورمز الفرع لازمان؛ والرمز والحد الائتماني والأجل يقررها الـ ERP."
+      },
+      "PartnerDto": {
+        "required": [
+          "externalId",
+          "code",
+          "name",
+          "kind",
+          "contactPerson",
+          "phone",
+          "city",
+          "address",
+          "creditLimit",
+          "paymentTermDays",
+          "tradeDiscountPercent",
+          "contractStart",
+          "contractEnd",
+          "branchCode",
+          "isActive",
+          "modifiedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "contactPerson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditLimit": {
+            "type": "number",
+            "format": "double"
+          },
+          "paymentTermDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tradeDiscountPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "contractStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "contractEnd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "branchCode": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "modifiedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "موزع (`distributor`) أو وكيل (`agent`) بصيغة العقد v1، بشروطه التجارية وعقده."
+      },
       "PingResponse": {
         "required": [
           "system",
@@ -96,6 +608,22 @@
             ]
           }
         }
+      },
+      "SendResponse": {
+        "required": [
+          "reference",
+          "duplicate"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "duplicate": {
+            "type": "boolean"
+          }
+        },
+        "description": "رد قبول مستند بصيغة العقد: `{ \"reference\": \"...\", \"duplicate\": true|false }`."
       }
     },
     "securitySchemes": {

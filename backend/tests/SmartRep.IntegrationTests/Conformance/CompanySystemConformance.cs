@@ -1,14 +1,25 @@
+using System.Text.Json;
 using SmartRep.Application.Abstractions.Integration;
+using SmartRep.Application.Abstractions.Integration.Contracts;
 using SmartRep.Integration.Application.CompanySystems;
 using SmartRep.Integration.Application.Sync;
 using SmartRep.SharedKernel.Integration;
 
 namespace SmartRep.IntegrationTests.Conformance;
 
-/// <summary>المسارات التي يجتازها كل هدف: كل ما في الكتالوج، فمسار جديد يدخل الاختبارات تلقائياً.</summary>
+/// <summary>
+/// موارد القراءة التي يجتازها كل هدف: كل ما في عقد الكتالوج (<see cref="SyncFeedCatalog.Contract"/>)، فمورد جديد يدخل
+/// الاختبارات تلقائياً، ولو لم تُبنَ نسخته بعد.
+/// </summary>
 public static class ConformanceFeeds
 {
-    public static TheoryData<string> All => new(SyncFeedCatalog.All.Select(f => f.Name));
+    public static TheoryData<string> All => new(SyncFeedCatalog.Contract.Select(f => f.Name));
+}
+
+/// <summary>موارد الإرسال التي يجتازها كل هدف: كل ما في <see cref="OutboundResources"/>.</summary>
+public static class ConformanceSends
+{
+    public static TheoryData<string> All => new(OutboundResources.All.Select(r => r.Name));
 }
 
 /// <summary>
@@ -19,7 +30,9 @@ public static class ConformanceFeeds
 ///  - <c>changedSince</c>: لا يعيد إلا ما عُدِّل بعده.
 ///  - السجل المعطّل يصل <c>isActive=false</c> ولا يختفي.
 ///  - المفتاح الخاطئ: يفشل الجلب باستثناء المنصة، ويظهر النظام غير متاح.
-/// والإرسال (مفتاح منع التكرار والرفض النهائي) يُضاف هنا مع أول مورد إرسال في العقد (طلب العميل، سبرنت 3).
+/// ولكل مورد إرسال في <see cref="OutboundResources"/> (منذ سبرنت 3، F3.2):
+///  - مفتاح منع التكرار: الإرسال الثاني بالمفتاح نفسه يعيد المرجع نفسه ولا ينشئ مستنداً ثانياً، ومفتاح آخر مرجع آخر.
+///  - ما يرفضه النظام لمحتواه رفض نهائي، لا فشل مؤقت يُعاد.
 /// </summary>
 public abstract class CompanySystemConformance<TTarget>(TTarget target) : IClassFixture<TTarget>
     where TTarget : ConformanceTarget
@@ -33,7 +46,7 @@ public abstract class CompanySystemConformance<TTarget>(TTarget target) : IClass
     {
         var configured = SourceSystems.All.Where(target.Client.IsConfigured).ToList();
 
-        Assert.Contains(SyncFeedCatalog.All[0].SourceSystem, configured);
+        Assert.All(SyncFeedCatalog.Contract, f => Assert.Contains(f.SourceSystem, configured));
         foreach (var system in configured)
         {
             var health = await target.Client.CheckAsync(system, Cancellation);
@@ -113,7 +126,7 @@ public abstract class CompanySystemConformance<TTarget>(TTarget target) : IClass
     [Fact]
     public async Task WrongCredentials_FailTheFetch_AndTheSystemShowsUnreachable()
     {
-        var feed = SyncFeedCatalog.All[0];
+        var feed = SyncFeedCatalog.Contract[0];
 
         await Assert.ThrowsAsync<CompanySystemException>(() =>
             feed.FetchPageAsync(target.ClientWithWrongCredentials, new ChangeQuery(null, null, 1), Cancellation));
@@ -123,7 +136,57 @@ public abstract class CompanySystemConformance<TTarget>(TTarget target) : IClass
         Assert.False(health.Reachable);
     }
 
-    private static SyncFeedDefinition Feed(string name) => SyncFeedCatalog.All.Single(f => f.Name == name);
+    [Theory]
+    [MemberData(nameof(ConformanceSends.All), MemberType = typeof(ConformanceSends))]
+    public async Task Send_TheSameIdempotencyKey_ReturnsTheSameReference_AndCreatesOneDocument(string resourceName)
+    {
+        var (resource, hooks) = Send(resourceName);
+        var key = Guid.NewGuid();
+        var payload = Payload(hooks.Valid());
+
+        var first = await target.Client.SendAsync(resource.System, resource.Path, key, payload, Cancellation);
+        var again = await target.Client.SendAsync(resource.System, resource.Path, key, payload, Cancellation);
+        var other = await target.Client.SendAsync(resource.System, resource.Path, Guid.NewGuid(), Payload(hooks.Valid()), Cancellation);
+
+        Assert.True(first.Kind == SendOutcomeKind.Accepted, $"{resource.Name}: {first.Kind} {first.Error}");
+        Assert.False(string.IsNullOrWhiteSpace(first.ExternalReference), $"{resource.Name}: قُبل بلا مرجع.");
+        Assert.Equal(SendOutcomeKind.Accepted, again.Kind);
+        Assert.Equal(first.ExternalReference, again.ExternalReference);
+        Assert.Equal(SendOutcomeKind.Accepted, other.Kind);
+        Assert.NotEqual(first.ExternalReference, other.ExternalReference);
+        if (hooks.Created is { } created)
+        {
+            Assert.Equal(1, await created(key, Cancellation));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ConformanceSends.All), MemberType = typeof(ConformanceSends))]
+    public async Task Send_ContentTheSystemRefuses_IsAFinalRejection(string resourceName)
+    {
+        var (resource, hooks) = Send(resourceName);
+
+        // المورد موجود ويقبل الصحيح أولاً: مسار غير موجود (404) يبدو رفضاً أيضاً
+        var valid = await target.Client.SendAsync(resource.System, resource.Path, Guid.NewGuid(), Payload(hooks.Valid()), Cancellation);
+        var outcome = await target.Client.SendAsync(resource.System, resource.Path, Guid.NewGuid(), Payload(hooks.Rejected()), Cancellation);
+
+        Assert.True(valid.Kind == SendOutcomeKind.Accepted, $"{resource.Name}: الحمولة الصحيحة {valid.Kind} {valid.Error}");
+        Assert.True(outcome.Kind == SendOutcomeKind.Rejected, $"{resource.Name}: {outcome.Kind} {outcome.Error}");
+        Assert.False(string.IsNullOrWhiteSpace(outcome.Error), $"{resource.Name}: رُفض بلا سبب.");
+    }
+
+    private static SyncFeedDefinition Feed(string name) => SyncFeedCatalog.Contract.Single(f => f.Name == name);
+
+    /// <summary>الحمولة كما يسلسلها طابور الإرسال في المنصة.</summary>
+    private static string Payload(object payload) => JsonSerializer.Serialize(payload, payload.GetType(), JsonSerializerOptions.Web);
+
+    private (OutboundResource Resource, SendHooks Hooks) Send(string name)
+    {
+        var resource = OutboundResources.All.Single(r => r.Name == name);
+        return target.Sends.TryGetValue(name, out var hooks)
+            ? (resource, hooks)
+            : throw new InvalidOperationException($"الهدف {typeof(TTarget).Name} لا يعطي حمولات للمورد {name}؛ أضفه إلى Sends فيه.");
+    }
 
     private FeedHooks Hooks(SyncFeedDefinition feed) =>
         target.Feeds.TryGetValue(feed.Name, out var hooks)

@@ -13,28 +13,28 @@ public sealed record SendResponse(string Reference, bool Duplicate);
 /// </summary>
 public sealed class Inbox
 {
-    private readonly ConcurrentDictionary<string, string> _references = new(StringComparer.Ordinal);
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, string> _references = new(StringComparer.Ordinal);
     private int _sequence;
 
     /// <summary>المستندات المستلمة بحمولتها، لفحصها في الاختبار والعرض.</summary>
     public ConcurrentDictionary<string, JsonElement> Documents { get; } = new(StringComparer.Ordinal);
 
+    /// <remarks>الفحص والقيد تحت قفل واحد: طلبان متزامنان بالمفتاح نفسه يأخذان المرجع نفسه، وواحد منهما فقط «جديد».</remarks>
     public SendResponse Receive(string system, string path, string idempotencyKey, JsonElement payload, string referencePrefix)
     {
         var key = $"{system}/{path}/{idempotencyKey}";
-        var created = false;
-        var reference = _references.GetOrAdd(key, _ =>
+        lock (_gate)
         {
-            created = true;
-            var number = Interlocked.Increment(ref _sequence);
-            return $"{referencePrefix}-{DateTime.UtcNow:yyyyMMdd}-{number.ToString("D6", CultureInfo.InvariantCulture)}";
-        });
+            if (_references.TryGetValue(key, out var existing))
+            {
+                return new SendResponse(existing, Duplicate: true);
+            }
 
-        if (created)
-        {
+            var reference = $"{referencePrefix}-{DateTime.UtcNow:yyyyMMdd}-{(++_sequence).ToString("D6", CultureInfo.InvariantCulture)}";
+            _references[key] = reference;
             Documents[key] = payload.Clone();
+            return new SendResponse(reference, Duplicate: false);
         }
-
-        return new SendResponse(reference, !created);
     }
 }
