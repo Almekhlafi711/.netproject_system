@@ -7,14 +7,16 @@ using SmartRep.Application.Abstractions.Security;
 using SmartRep.Governance.Application.Abstractions;
 using SmartRep.Governance.Domain;
 using SmartRep.Governance.Domain.Approvals;
+using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Policies;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Governance.Application.Approvals;
 
 /// <summary>
-/// محرك الاعتماد والتصعيد (UC-21): تنفيذ <see cref="IApprovalService"/>.
-/// القرار النهائي يُحفظ مع حدثه في معاملة واحدة، وأثره يُنفَّذ بعده في الوحدة صاحبة المستند (<see cref="ExecuteApprovalDecision"/>).
+/// محرك الاعتماد والتصعيد (UC-21): تنفيذ <see cref="IApprovalService"/>. الطلب يُفتح ويُسحب من أحداث المستندات
+/// (<see cref="ApprovalRequestFollower"/>)، والقرار النهائي يُحفظ مع حدثه في معاملة واحدة، وأثره يُنفَّذ بعده في الوحدة صاحبة
+/// المستند (<see cref="ExecuteApprovalDecision"/>).
 /// </summary>
 public sealed class ApprovalService(
     IGovernanceDbContext db,
@@ -24,9 +26,17 @@ public sealed class ApprovalService(
     IPolicyProvider policies,
     TimeProvider time) : IApprovalService
 {
-    public async Task<Guid> SubmitAsync(ApprovalSubmission submission, CancellationToken cancellationToken)
+    /// <summary>
+    /// يفتح طلب المستند من حدثه بعد حفظ المستند (F2.2b): يحدد المستوى بحسب السياسة ويبدأ فوق مستوى المنشئ، ويُشعر المعتمِدين.
+    /// آمن للتكرار: الطلب يحمل معرّف الحدث، فالحدث المُعاد لا يفتح طلباً ثانياً.
+    /// </summary>
+    internal async Task OpenAsync(ApprovalRequestedEvent s, CancellationToken cancellationToken)
     {
-        var s = submission;
+        if (await db.ApprovalRequests.AnyAsync(r => r.Id == s.EventId, cancellationToken))
+        {
+            return;
+        }
+
         var now = time.GetUtcNow().UtcDateTime;
 
         // إعادة تقديم المستند نفسه تُلغي الطلب المفتوح السابق
@@ -42,14 +52,34 @@ public sealed class ApprovalService(
         var requesterLevel = requester is null ? 0 : ApprovalAuthority.LevelOf(requester.Roles);
 
         var request = ApprovalRequest.Submit(
-            s.Type, s.SourceId, s.Title, s.Reference, s.Reason, s.Amount, s.DocumentValue, s.CompanyId, s.BranchId, s.TeamId,
+            s.EventId, s.Type, s.SourceId, s.Title, s.Reference, s.Reason, s.Amount, s.DocumentValue, s.CompanyId, s.BranchId, s.TeamId,
             s.RequestedById, s.RequestedByName, ApprovalLevels.ForAmount(s.Amount, level1, level2), requesterLevel + 1, now,
             await WindowAsync(cancellationToken));
         db.ApprovalRequests.Add(request);
         await db.SaveChangesAsync(cancellationToken);
 
         await NotifyLevelAsync(request, "طلب اعتماد جديد", NotificationLevel.Warning, cancellationToken);
-        return request.Id;
+    }
+
+    /// <summary>
+    /// يلغي الطلب المفتوح لمستند ألغاه منشئه (F2.2b). إن لم يُفتح طلبه بعد (تعذّر فتحه ويُعاد) يُرمى استثناء فيُعاد السحب بعد
+    /// فتحه، فلا يبقى طلب معلّق لمستند ملغى. وإن حُسم الطلب قبل السحب فلا شيء يُلغى.
+    /// </summary>
+    internal async Task WithdrawAsync(ApprovalWithdrawnEvent e, CancellationToken cancellationToken)
+    {
+        var requests = await db.ApprovalRequests.Where(r => r.Type == e.Type && r.SourceId == e.SourceId).ToListAsync(cancellationToken);
+        if (requests.Count == 0)
+        {
+            throw new InvalidOperationException($"لم يُفتح بعد طلب اعتماد المستند {e.SourceId} ({e.Type})، فيُعاد سحبه بعد فتحه.");
+        }
+
+        var now = time.GetUtcNow().UtcDateTime;
+        foreach (var r in requests.Where(r => r.Status == ApprovalStatus.Pending))
+        {
+            r.Cancel(e.WithdrawnById, e.WithdrawnByName, now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<Result<DecisionResult>> DecideAsync(Guid requestId, ApprovalDecision decision, string? note, CancellationToken cancellationToken)
@@ -64,17 +94,6 @@ public sealed class ApprovalService(
             .Where(r => r.Type == type && r.SourceId == sourceId && r.Status == ApprovalStatus.Pending)
             .FirstOrDefaultAsync(cancellationToken);
         return request is null ? GovernanceErrors.ApprovalNotFound : await DecideAsync(request, decision, note, cancellationToken);
-    }
-
-    public async Task CancelAsync(string type, Guid sourceId, CancellationToken cancellationToken)
-    {
-        var pending = await db.ApprovalRequests.Where(r => r.Type == type && r.SourceId == sourceId && r.Status == ApprovalStatus.Pending).ToListAsync(cancellationToken);
-        foreach (var r in pending)
-        {
-            r.Cancel(user.UserId, user.FullName ?? "—", time.GetUtcNow().UtcDateTime);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Distribution.Application.Abstractions;
 using SmartRep.Distribution.Domain;
 using SmartRep.Distribution.Domain.Orders;
+using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Distribution.Application.Operations;

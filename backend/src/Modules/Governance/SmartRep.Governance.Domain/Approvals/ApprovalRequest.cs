@@ -143,12 +143,16 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
 
     public IReadOnlyCollection<ApprovalStep> Steps => _steps.AsReadOnly();
 
+    /// <summary>
+    /// يفتح الطلب. <paramref name="id"/> معرّف حدث طلب المستند (F2.2b): فالحدث إن أُعيد لا يفتح طلباً ثانياً، والقاعدة
+    /// تضمن ذلك بالمفتاح الأساسي حتى لو عولج الحدث مرتين معاً.
+    /// </summary>
     public static ApprovalRequest Submit(
-        string type, Guid sourceId, string title, string? reference, string reason, decimal amount, decimal documentValue,
+        Guid id, string type, Guid sourceId, string title, string? reference, string reason, decimal amount, decimal documentValue,
         Guid companyId, Guid branchId, Guid? teamId, Guid requestedById, string requestedByName,
         int requiredLevel, int startLevel, DateTime nowUtc, TimeSpan decisionWindow)
     {
-        var request = new ApprovalRequest(SequentialGuid.New())
+        var request = new ApprovalRequest(id)
         {
             Type = type,
             SourceId = sourceId,

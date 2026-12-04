@@ -4,6 +4,7 @@ using SmartRep.Application.Abstractions.Data;
 using SmartRep.Field.Application.Abstractions;
 using SmartRep.Field.Domain;
 using SmartRep.Field.Domain.Finance;
+using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Field.Application.Finance;

@@ -1,9 +1,8 @@
 using System.Data.Common;
 using System.Globalization;
-using SmartRep.Application.Abstractions.Approvals;
-using SmartRep.Application.Abstractions.Data;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using SmartRep.Application.Abstractions.Approvals;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Policies;
@@ -12,6 +11,7 @@ using SmartRep.Sales.Application.Shared;
 using SmartRep.Sales.Domain;
 using SmartRep.Sales.Domain.Invoices;
 using SmartRep.Sales.Domain.Receipts;
+using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Policies;
 using SmartRep.SharedKernel.Results;
 
@@ -113,8 +113,7 @@ internal sealed class CreateInvoiceHandler(
     InvoicePricer pricer,
     IVanStock van,
     IFieldDirectory field,
-    IPolicyProvider policies,
-    IApprovalService approvals) : ICommandHandler<CreateInvoiceCommand, InvoiceResult>
+    IPolicyProvider policies) : ICommandHandler<CreateInvoiceCommand, InvoiceResult>
 {
     public async Task<Result<InvoiceResult>> Handle(CreateInvoiceCommand command, CancellationToken cancellationToken)
     {
@@ -167,9 +166,8 @@ internal sealed class CreateInvoiceHandler(
         var maxDiscount = await policies.GetDecimalAsync(PolicyKeys.RepMaxDiscountPercent, 5, cancellationToken);
         var snapshot = CustomerProfiles.Snapshot(profile.Value);
         var list = priced.Value.List;
-        ApprovalSubmission? submission = null;
 
-        var result = await uow.InTransactionAsync(async transaction =>
+        return await uow.InTransactionAsync(async transaction =>
         {
             var openBalance = await Receivables.BalanceAsync(db, snapshot.Id, cancellationToken);
             var created = Invoice.Create(
@@ -196,27 +194,20 @@ internal sealed class CreateInvoiceHandler(
             }
             else
             {
-                submission = InvoiceApproval.Submission(invoice, openBalance, maxDiscount);
+                // BR-06 + FR-38: الفاتورة الموقوفة تطلب اعتمادها في معاملتها (المستوى بحسب مبلغ التجاوز)، فتُحفظ مع طلبها أو لا تُحفظ
+                invoice.RequestApproval(InvoiceApproval.Request(invoice, openBalance, maxDiscount));
             }
 
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success(new InvoiceResult(invoice.Id, invoice.Number, invoice.Status, invoice.ApprovalReasons, receiptId));
         }, cancellationToken);
-
-        // BR-06 + FR-38: الفاتورة الموقوفة تدخل دورة الاعتماد (المستوى بحسب مبلغ التجاوز)
-        if (result.IsSuccess && submission is not null)
-        {
-            await approvals.SubmitAsync(submission, cancellationToken);
-        }
-
-        return result;
     }
 }
 
 /// <summary>بيانات طلب اعتماد الفاتورة: المبلغ الحاكم هو قيمة التجاوز (فوق الحد) أو قيمة الخصم، أيهما أكبر.</summary>
 internal static class InvoiceApproval
 {
-    public static ApprovalSubmission Submission(Invoice invoice, decimal openBalance, decimal maxDiscount)
+    public static ApprovalRequestedEvent Request(Invoice invoice, decimal openBalance, decimal maxDiscount)
     {
         var reasons = new List<string>();
         decimal amount = 0;
@@ -234,7 +225,7 @@ internal static class InvoiceApproval
             amount = Math.Max(amount, invoice.DiscountAmount);
         }
 
-        return new ApprovalSubmission(
+        return new ApprovalRequestedEvent(
             ApprovalTypes.SalesInvoice, invoice.Id, $"فاتورة {(invoice.PaymentType == PaymentType.Credit ? "آجلة" : "نقدية")} — {invoice.CustomerName}", null,
             string.Join("، ", reasons), amount, invoice.Total, invoice.CompanyId, invoice.BranchId, invoice.TeamId, invoice.RepId, invoice.RepName);
     }
@@ -261,7 +252,7 @@ internal sealed class RejectInvoiceHandler(IApprovalService approvals) : IComman
 
 public sealed record CancelInvoiceCommand(Guid Id) : ICommand;
 
-internal sealed class CancelInvoiceHandler(ISalesDbContext db, SalesAccess access, IApprovalService approvals) : ICommandHandler<CancelInvoiceCommand>
+internal sealed class CancelInvoiceHandler(ISalesDbContext db, SalesAccess access) : ICommandHandler<CancelInvoiceCommand>
 {
     public async Task<Result> Handle(CancelInvoiceCommand command, CancellationToken cancellationToken)
     {
@@ -271,11 +262,11 @@ internal sealed class CancelInvoiceHandler(ISalesDbContext db, SalesAccess acces
             return Result.Failure(SalesErrors.InvoiceNotFound);
         }
 
+        // الإلغاء وسحب طلب الاعتماد في حفظ واحد (F2.2b)
         var result = invoice.Cancel(access.UserId);
         if (result.IsSuccess)
         {
             await db.SaveChangesAsync(cancellationToken);
-            await approvals.CancelAsync(ApprovalTypes.SalesInvoice, invoice.Id, cancellationToken);
         }
 
         return result;

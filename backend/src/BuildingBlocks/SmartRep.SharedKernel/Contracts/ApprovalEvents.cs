@@ -1,0 +1,49 @@
+using SmartRep.SharedKernel.Domain;
+
+namespace SmartRep.SharedKernel.Contracts;
+
+/// <summary>
+/// أنواع الطلبات الخاضعة لدورة الاعتماد: المفتاح الذي يرفع به المستند طلبه، وتُسجَّل به آثار كل وحدة. هنا في النواة المشتركة
+/// لأن المستند نفسه (في نطاق وحدته) يرفع حدث طلبه وسحبه (F2.2b).
+/// </summary>
+public static class ApprovalTypes
+{
+    public const string SalesInvoice = "SalesInvoice";
+    public const string SalesReturn = "SalesReturn";
+    public const string Expense = "Expense";
+    public const string DailyClosing = "DailyClosing";
+    public const string Custody = "Custody";
+    public const string PartnerOrder = "PartnerOrder";
+
+    /// <summary>توصية وقائية مقبولة من مدير المبيعات تنتظر اعتماد المدير العام قبل تطبيقها (FR-31 / UC-35).</summary>
+    public const string Recommendation = "Recommendation";
+}
+
+/// <summary>
+/// طلب مستندٌ الاعتماد (F2.2b، NFR-07): يرفعه المستند نفسه حين يدخل «بانتظار الاعتماد»، فيُحفظ معه في معاملة وحدته (الـ Outbox)،
+/// ثم يفتح محرك الاعتماد الطلب منه في الخلفية. فلا مستند معلّق بلا طلب، ولا طلب لمستند لم يُحفظ.
+/// ماذا (النوع والمستند)، وكم (المبلغ الذي تُحدَّد به درجة الاعتماد)، ومن (المنشئ ونطاقه، لتحديد المعتمِدين ومنع اعتماده لطلبه).
+/// </summary>
+public sealed record ApprovalRequestedEvent(
+    string Type,
+    Guid SourceId,
+    string Title,
+    string? Reference,
+    string Reason,
+    decimal Amount,
+    decimal DocumentValue,
+    Guid CompanyId,
+    Guid BranchId,
+    Guid? TeamId,
+    Guid RequestedById,
+    string RequestedByName) : DomainEvent
+{
+    /// <summary>هل الطلب لهذا المستند ومن نوعه؟ يتحقق به المستند قبل رفعه.</summary>
+    public bool IsFor(string type, Guid sourceId) => Type == type && SourceId == sourceId;
+}
+
+/// <summary>
+/// سحب المنشئ طلب مستنده قبل القرار (ألغى المستند): يُرفع مع الإلغاء في معاملته، فيُلغي المحرك الطلب المفتوح بعده،
+/// ولا يبقى طلب ينتظر قراراً في مستند ملغى.
+/// </summary>
+public sealed record ApprovalWithdrawnEvent(string Type, Guid SourceId, Guid WithdrawnById, string WithdrawnByName) : DomainEvent;

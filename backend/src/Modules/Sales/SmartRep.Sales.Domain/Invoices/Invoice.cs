@@ -370,7 +370,24 @@ public sealed class Invoice : AuditableAggregateRoot
         }
 
         Status = InvoiceStatus.Cancelled;
+
+        // يُسحب طلب اعتمادها مع الإلغاء في معاملته (F2.2b)، فلا يبقى طلب ينتظر قراراً في فاتورة ملغاة
+        Raise(new ApprovalWithdrawnEvent(ApprovalTypes.SalesInvoice, Id, byId, RepName));
         return Result.Success();
+    }
+
+    /// <summary>
+    /// تطلب الفاتورة الموقوفة اعتمادها (BR-06، FR-38): الطلب يُحفظ معها في معاملتها، ويفتحه المحرك بعد الحفظ (F2.2b).
+    /// </summary>
+    public void RequestApproval(ApprovalRequestedEvent request)
+    {
+        // كل فاتورة تبدأ «بانتظار الاعتماد» ثم تُرحَّل فوراً إن لم تحتجه؛ فالموقوفة هي التي لها سبب اعتماد
+        if (Status != InvoiceStatus.PendingApproval || ApprovalReasons == ApprovalReasons.None || !request.IsFor(ApprovalTypes.SalesInvoice, Id))
+        {
+            throw new InvalidOperationException("لا تطلب الاعتماد إلا فاتورة موقوفة، بطلب لها.");
+        }
+
+        Raise(request);
     }
 
     /// <summary>تسديد جزء من الفاتورة بسند قبض.</summary>

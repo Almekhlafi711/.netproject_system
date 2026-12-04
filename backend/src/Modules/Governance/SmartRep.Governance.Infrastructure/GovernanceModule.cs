@@ -35,7 +35,7 @@ public sealed class GovernanceModule : IModule
         services.AddApplicationHandlers(Application.AssemblyReference.Assembly);
         services.AddScoped<GovernanceSeeder>();
 
-        // محرك الاعتماد والتصعيد (FR-38): الوحدات تقدّم طلباتها عبر IApprovalService وتسجل آثارها (IApprovalEffect)
+        // محرك الاعتماد والتصعيد (FR-38): المستندات تطلب اعتمادها بحدث في معاملتها (F2.2b)، والوحدات تسجل آثارها (IApprovalEffect)
         services.AddScoped<Application.Approvals.ApprovalService>();
         services.AddScoped<SmartRep.Application.Abstractions.Approvals.IApprovalService>(sp => sp.GetRequiredService<Application.Approvals.ApprovalService>());
     }

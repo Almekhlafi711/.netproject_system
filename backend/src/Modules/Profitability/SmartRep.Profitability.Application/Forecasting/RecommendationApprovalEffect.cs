@@ -8,6 +8,7 @@ using SmartRep.Profitability.Application.Abstractions;
 using SmartRep.Profitability.Domain;
 using SmartRep.Profitability.Domain.Analysis;
 using SmartRep.Profitability.Domain.Forecasting;
+using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Profitability.Application.Forecasting;

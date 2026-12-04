@@ -230,7 +230,21 @@ public sealed class PartnerOrder : AuditableAggregateRoot
         return Result.Success();
     }
 
-    public Result Cancel()
+    /// <summary>
+    /// تطلب الطلبية الموقوفة اعتمادها (FR-30، BR-06): الطلب يُحفظ معها في معاملتها، ويفتحه المحرك بعد الحفظ (F2.2b).
+    /// </summary>
+    public void RequestApproval(ApprovalRequestedEvent request)
+    {
+        if (Status != PartnerOrderStatus.PendingApproval || !request.IsFor(ApprovalTypes.PartnerOrder, Id))
+        {
+            throw new InvalidOperationException("لا تطلب الاعتماد إلا طلبية موقوفة، بطلب لها.");
+        }
+
+        Raise(request);
+    }
+
+    /// <summary>إلغاء الطلبية الموقوفة قبل القرار، ومعه يُسحب طلب اعتمادها في المعاملة نفسها (F2.2b).</summary>
+    public Result Cancel(Actor by)
     {
         if (Status != PartnerOrderStatus.PendingApproval)
         {
@@ -238,6 +252,7 @@ public sealed class PartnerOrder : AuditableAggregateRoot
         }
 
         Status = PartnerOrderStatus.Cancelled;
+        Raise(new ApprovalWithdrawnEvent(ApprovalTypes.PartnerOrder, Id, by.Id, by.Name));
         return Result.Success();
     }
 

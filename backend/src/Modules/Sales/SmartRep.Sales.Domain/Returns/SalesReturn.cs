@@ -170,6 +170,19 @@ public sealed class SalesReturn : AuditableAggregateRoot
     }
 
     /// <summary>
+    /// يطلب المرتجع اعتماده (BR-02: من غير طالبه): الطلب يُحفظ معه في معاملته، ويفتحه المحرك بعد الحفظ (F2.2b).
+    /// </summary>
+    public void RequestApproval(ApprovalRequestedEvent request)
+    {
+        if (Status != ReturnStatus.PendingApproval || !request.IsFor(ApprovalTypes.SalesReturn, Id))
+        {
+            throw new InvalidOperationException("لا يطلب الاعتماد إلا مرتجع بانتظاره، بطلب له.");
+        }
+
+        Raise(request);
+    }
+
+    /// <summary>
     /// الاعتماد والترحيل: المعتمِد ليس طالب المرتجع (BR-02). يُخصم من رصيد الفاتورة، ويُعاد ما يزيد كإشعار دائن.
     /// </summary>
     /// <summary>

@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using SmartRep.Application.Abstractions.Approvals;
-using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Policies;
@@ -106,35 +104,6 @@ internal sealed class GetRecommendationsHandler(IProfitabilityDbContext db) : IQ
         r.Id, r.CenterKind, r.CenterId, r.CenterName, r.Action.ToString(), r.Cause.ToString(), r.Title, r.Rationale, r.ExpectedMonthlyImpact,
         JsonDocument.Parse(r.ParametersJson).RootElement.Clone(), r.Status.ToString(), r.CreatedAtUtc, r.ReviewedByName, r.ReviewedAtUtc, r.DismissReason,
         r.DecidedByName, r.DecidedAtUtc, r.DecisionNote, r.AppliedResult);
-}
-
-/// <summary>قبول مدير المبيعات للتوصية: تُرفع لدورة الاعتماد (UC-21) ولا تُطبَّق قبل القرار النهائي.</summary>
-public sealed record AcceptRecommendationCommand(Guid Id) : ICommand;
-
-internal sealed class AcceptRecommendationHandler(IProfitabilityDbContext db, IApprovalService approvals, ICurrentUser user, TimeProvider time)
-    : ICommandHandler<AcceptRecommendationCommand>
-{
-    public async Task<Result> Handle(AcceptRecommendationCommand command, CancellationToken cancellationToken)
-    {
-        var r = await db.Recommendations.FirstOrDefaultAsync(x => x.Id == command.Id, cancellationToken);
-        if (r is null)
-        {
-            return Result.Failure(ProfitabilityErrors.RecommendationNotFound);
-        }
-
-        var name = user.FullName ?? user.UserName ?? "مدير المبيعات";
-        var submitted = r.Submit(name, time.GetUtcNow().UtcDateTime);
-        if (submitted.IsFailure)
-        {
-            return submitted;
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        await approvals.SubmitAsync(new ApprovalSubmission(
-            ApprovalTypes.Recommendation, r.Id, r.Title, r.CenterName, r.Rationale.Split('\n').LastOrDefault() ?? r.Rationale,
-            r.ExpectedMonthlyImpact, r.ExpectedMonthlyImpact, r.CompanyId, r.BranchId, r.TeamId, user.UserId, name), cancellationToken);
-        return Result.Success();
-    }
 }
 
 public sealed record DismissRecommendationCommand(Guid Id, string Reason) : ICommand;

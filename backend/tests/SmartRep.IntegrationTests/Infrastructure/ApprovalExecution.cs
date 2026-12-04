@@ -32,4 +32,24 @@ public static class ApprovalExecution
 
         throw new TimeoutException($"لم تُعرف نتيجة تنفيذ قرار المستند {sourceId} خلال 30 ثانية.");
     }
+
+    /// <summary>
+    /// F2.2b: طلب الاعتماد يُنشأ من حدث المستند بعد حفظه، في الخلفية. فينتظر الاختبار ظهور الطلب المفتوح على المستند
+    /// قبل أن يقرر فيه. <paramref name="client"/> صاحب الطلب أو معتمِد في نطاقه.
+    /// </summary>
+    public static async Task<Request> OpenedAsync(HttpClient client, Guid sourceId, CancellationToken ct)
+    {
+        for (var i = 0; i < 120; i++)
+        {
+            var request = (await client.GetFromJsonAsync<List<Request>>("/api/v1/gov/approvals?box=Pending", ct))!.SingleOrDefault(r => r.SourceId == sourceId);
+            if (request is not null)
+            {
+                return request;
+            }
+
+            await Task.Delay(250, ct);
+        }
+
+        throw new TimeoutException($"لم يُفتح طلب اعتماد للمستند {sourceId} خلال 30 ثانية.");
+    }
 }

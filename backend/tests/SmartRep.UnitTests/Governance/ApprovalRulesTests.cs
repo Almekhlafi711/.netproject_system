@@ -11,7 +11,7 @@ public sealed class ApprovalRulesTests
     private static readonly Guid Rep = Guid.NewGuid();
 
     private static ApprovalRequest Request(decimal amount, int requesterLevel = 0) => ApprovalRequest.Submit(
-        "Expense", Guid.NewGuid(), "مصروف", null, "سبب", amount, amount, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Rep, "المندوب",
+        Guid.NewGuid(), "Expense", Guid.NewGuid(), "مصروف", null, "سبب", amount, amount, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Rep, "المندوب",
         ApprovalLevels.ForAmount(amount, 500_000, 2_000_000), requesterLevel + 1, Now, Window);
 
     [Theory]

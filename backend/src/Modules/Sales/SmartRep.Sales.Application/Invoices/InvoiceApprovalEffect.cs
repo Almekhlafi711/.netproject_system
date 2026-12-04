@@ -6,6 +6,7 @@ using SmartRep.Sales.Application.Abstractions;
 using SmartRep.Sales.Application.Shared;
 using SmartRep.Sales.Domain;
 using SmartRep.Sales.Domain.Invoices;
+using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Sales.Application.Invoices;

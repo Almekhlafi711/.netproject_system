@@ -7,6 +7,7 @@ using SmartRep.Sales.Application.Shared;
 using SmartRep.Sales.Domain;
 using SmartRep.Sales.Domain.Invoices;
 using SmartRep.Sales.Domain.Returns;
+using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Sales.Application.Returns;

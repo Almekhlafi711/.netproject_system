@@ -120,7 +120,8 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         pending.Reasons.ShouldContain("Discount");
         (await VanQty(rep, item.ProductId, ct)).ShouldBe(vanBefore - 2);
 
-        // BR-02: المندوب لا يعتمد، والمشرف يعتمد فتُرحَّل ويُخصم المخزون
+        // BR-02: المندوب لا يعتمد، والمشرف يعتمد فتُرحَّل ويُخصم المخزون (بعد أن يُفتح طلبها من حدث حفظها، F2.2b)
+        await ApprovalExecution.OpenedAsync(supervisor, pending.Id, ct);
         (await rep.PostAsJsonAsync($"/api/v1/sales/invoices/{pending.Id}/approve", new { note = (string?)null }, ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var approved = await supervisor.PostAsJsonAsync($"/api/v1/sales/invoices/{pending.Id}/approve", new { note = "عميل استراتيجي" }, ct);
         approved.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -145,6 +146,7 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         var created = await PostKeyed(rep, "/api/v1/sales/returns", new { invoiceId = cashInvoice.Id, reason = "طلب العميل", lines = new[] { new { productId = item.ProductId, quantity = 1, condition = "Sound" } } }, ct);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var returnId = await created.Content.ReadFromJsonAsync<Guid>(ct);
+        await ApprovalExecution.OpenedAsync(supervisor, returnId, ct);
         var decision = await (await supervisor.PostAsJsonAsync($"/api/v1/sales/returns/{returnId}/approve", new { note = (string?)null }, ct)).Content.ReadFromJsonAsync<EngineDecision>(ct);
         decision!.Final.ShouldBeTrue();
         (await ApprovalExecution.WaitAsync(supervisor, returnId, ct)).Execution.ShouldBe("Executed");

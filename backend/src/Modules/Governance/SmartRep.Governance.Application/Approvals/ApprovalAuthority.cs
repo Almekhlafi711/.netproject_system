@@ -1,7 +1,7 @@
-using SmartRep.Application.Abstractions.Approvals;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Governance.Domain.Approvals;
+using SmartRep.SharedKernel.Contracts;
 
 namespace SmartRep.Governance.Application.Approvals;
 
@@ -47,7 +47,18 @@ public static class ApprovalAuthority
 
     /// <summary>صلاحيات القرار في هذا النوع: البت في الاعتمادات، وصلاحية النوع إن وُجدت (فروق الإغلاق).</summary>
     public static bool Permitted(Func<string, bool> has, string type) =>
-        has(Permissions.Governance.ApprovalsDecide) && (ApprovalTypes.DecisionPermission(type) is not { } extra || has(extra));
+        has(Permissions.Governance.ApprovalsDecide) && (DecisionPermission(type) is not { } extra || has(extra));
+
+    /// <summary>
+    /// صلاحية إضافية يشترطها القرار في نوع بعينه فوق «البت في طلبات الاعتماد»:
+    /// فروق الإغلاق اليومي نقد في يد المندوب، فيعتمدها من مُنح «اعتماد فروق الإغلاق» وحده؛ والتوصيات لمن مُنح البت فيها.
+    /// </summary>
+    public static string? DecisionPermission(string type) => type switch
+    {
+        ApprovalTypes.DailyClosing => Permissions.Field.ClosingApprove,
+        ApprovalTypes.Recommendation => Permissions.Profitability.RecommendationsDecide,
+        _ => null,
+    };
 
     /// <summary>هل يملك هذا المستخدم (من الدليل) صلاحية مستوى معيّن على الطلب؟ لتحديد من يُشعَر.</summary>
     public static bool Covers(DirectoryUser user, int level, ApprovalRequest request) => Permitted(user.Has, request.Type) && level switch

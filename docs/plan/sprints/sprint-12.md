@@ -168,7 +168,7 @@ ForecastResult (المركز، الفترة، المؤشرات واتجاهات�
 
 ## ب. المقارنة بالموجود (هندسة عكسية)
 
-الكود: `Profitability` (التحليل والتنبؤ: `Forecasting.cs`، `TargetIntegrity.cs`، `MixAnalysis.cs`، `ForecastEntities.cs`،
+الكود: `Profitability` (التحليل والتنبؤ: `Forecasting.cs`، `TargetIntegrity.cs`، `MixAnalysis.cs`، `ProfitForecast.cs`، `Recommendation.cs`،
 `ForecastFeatures.cs`، `ForecastRunner.cs`، `ProfitReports.cs`، `PartnerMix.cs`). الاختبارات: 10 وحدة للذكاء، 8 لكشف
 الأهداف، وتكامل في الربحية والتخطيط والتوزيع.
 
@@ -205,7 +205,7 @@ ForecastResult (المركز، الفترة، المؤشرات واتجاهات�
 
 | البند | الموجود | الحكم |
 |---|---|---|
-| الحالات الخمس، القبول للاعتماد بصلاحية النوع، الاستبعاد بسبب، الإجراءات (تجميد الآجل للعملاء أو الشريك، تعديل المسار باقتراح خطة، مراجعة الشروط، الحصص الاستراتيجية)، نتيجة التطبيق، التدقيق | `ForecastEntities.cs:121`، `ForecastFeatures.cs:168-263` | ✅ |
+| الحالات الخمس، القبول للاعتماد بصلاحية النوع، الاستبعاد بسبب، الإجراءات (تجميد الآجل للعملاء أو الشريك، تعديل المسار باقتراح خطة، مراجعة الشروط، الحصص الاستراتيجية)، نتيجة التطبيق، التدقيق | `Recommendation.cs`، `ForecastFeatures.cs`، `AcceptRecommendation.cs` (فُصلا في F2.2b) | ✅ |
 | **التطبيق في الوحدة المالكة** | استدعاء مباشر لوحدتين أخريين (`ICommercialControl`، `IPlanningActions`) داخل أثر الاعتماد: معاملات منفصلة | 🟡 |
 
 ### S6 مفاضلة القنوات

@@ -172,7 +172,8 @@ public sealed class DistributionTests(SmartRepApiFactory factory)
         var untouched = (await manager.GetFromJsonAsync<Catalog>($"/api/v1/distribution/catalog/{partnerId}", ct))!;
         untouched.Items.Single(i => i.ProductId == item.ProductId).Available.ShouldBe(item.Available);
 
-        // من سجّلها لا يعتمدها (BR-02)، والمدير العام يعتمد فتُرحَّل وتُصرف
+        // من سجّلها لا يعتمدها (BR-02)، والمدير العام يعتمد فتُرحَّل وتُصرف (بعد أن يُفتح طلبها من حدث حفظها، F2.2b)
+        await ApprovalExecution.OpenedAsync(manager, created.Id, ct);
         var mine = await manager.GetFromJsonAsync<List<Card>>("/api/v1/gov/approvals?box=Pending", ct);
         mine!.Single(c => c.SourceId == created.Id).CanDecide.ShouldBeFalse();
         var card = (await gm.GetFromJsonAsync<List<Card>>("/api/v1/gov/approvals?box=Mine", ct))!.Single(c => c.SourceId == created.Id);

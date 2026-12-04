@@ -53,6 +53,7 @@ public sealed class ApprovalExecutionTests(SmartRepApiFactory factory)
         // فاتورة بكل ما في السيارة من الصنف وبخصم يتجاوز الصلاحية: تنتظر الاعتماد ولا تمس المخزون
         var pending = await SellAsync(rep, customer.Id, item.ProductId, item.VanQuantity, discount, ct);
         pending.Status.ShouldBe("PendingApproval");
+        await ApprovalExecution.OpenedAsync(supervisor, pending.Id, ct);
 
         // قبل القرار تُباع وحدة من الصنف نفسه نقداً، فلا يكفي الرصيد حين يُنفَّذ الاعتماد
         (await SellAsync(rep, customer.Id, item.ProductId, 1, 0, ct)).Status.ShouldBe("Posted");
@@ -105,6 +106,7 @@ public sealed class ApprovalExecutionTests(SmartRepApiFactory factory)
         // فاتورة نقدية بخصم فوق الصلاحية: اعتمادها يرحّلها برقم، ويخصم المخزون، ويصدر سند قبض تلقائياً
         var pending = await SellAsync(rep, customer.Id, item.ProductId, 1, discount, ct);
         pending.Status.ShouldBe("PendingApproval");
+        await ApprovalExecution.OpenedAsync(supervisor, pending.Id, ct);
         (await supervisor.PostAsJsonAsync($"/api/v1/sales/invoices/{pending.Id}/approve", new { note = (string?)null }, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var request = await ApprovalExecution.WaitAsync(supervisor, pending.Id, ct);
         request.Execution.ShouldBe("Executed");

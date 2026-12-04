@@ -14,7 +14,7 @@ public sealed class ApprovalExecutionRulesTests
     private static readonly Approver Supervisor = new(Guid.NewGuid(), "المشرف", ApprovalLevels.Supervisor);
 
     private static ApprovalRequest Request(decimal amount = 100_000) => ApprovalRequest.Submit(
-        "SalesInvoice", Guid.NewGuid(), "فاتورة", null, "خصم", amount, amount, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Rep, "المندوب",
+        Guid.NewGuid(), "SalesInvoice", Guid.NewGuid(), "فاتورة", null, "خصم", amount, amount, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Rep, "المندوب",
         ApprovalLevels.ForAmount(amount, 500_000, 2_000_000), 1, Now, Window);
 
     [Theory]

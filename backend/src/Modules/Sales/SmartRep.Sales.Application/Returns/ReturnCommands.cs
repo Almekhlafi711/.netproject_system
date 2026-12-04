@@ -1,6 +1,6 @@
 using FluentValidation;
-using SmartRep.Application.Abstractions.Approvals;
 using Microsoft.EntityFrameworkCore;
+using SmartRep.Application.Abstractions.Approvals;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Messaging;
@@ -8,8 +8,8 @@ using SmartRep.Application.Abstractions.Policies;
 using SmartRep.Sales.Application.Abstractions;
 using SmartRep.Sales.Application.Shared;
 using SmartRep.Sales.Domain;
-using SmartRep.Sales.Domain.Invoices;
 using SmartRep.Sales.Domain.Returns;
+using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Policies;
 using SmartRep.SharedKernel.Results;
 
@@ -38,7 +38,7 @@ internal sealed class CreateReturnValidator : AbstractValidator<CreateReturnComm
 }
 
 internal sealed class CreateReturnHandler(
-    ISalesDbContext db, SalesAccess access, SalesClock clock, IFieldDirectory field, IPolicyProvider policies, IApprovalService approvals)
+    ISalesDbContext db, SalesAccess access, SalesClock clock, IFieldDirectory field, IPolicyProvider policies)
     : ICommandHandler<CreateReturnCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(CreateReturnCommand command, CancellationToken cancellationToken)
@@ -74,15 +74,13 @@ internal sealed class CreateReturnHandler(
         }
 
         var ret = created.Value;
+
+        // كل مرتجع يُعتمد من غير طالبه (BR-02)، والمستوى بحسب قيمته؛ وطلبه يُحفظ معه في معاملته (F2.2b)
+        ret.RequestApproval(new ApprovalRequestedEvent(
+            ApprovalTypes.SalesReturn, ret.Id, $"مرتجع — {ret.CustomerName}", ret.InvoiceNumber, ret.Reason, ret.Total, ret.Total,
+            ret.CompanyId, ret.BranchId, ret.TeamId, ret.RepId, ret.RepName));
         db.Returns.Add(ret);
         await db.SaveChangesAsync(cancellationToken);
-
-        // كل مرتجع يُعتمد من غير طالبه (BR-02)، والمستوى بحسب قيمته
-        await approvals.SubmitAsync(
-            new ApprovalSubmission(
-                ApprovalTypes.SalesReturn, ret.Id, $"مرتجع — {ret.CustomerName}", ret.InvoiceNumber, ret.Reason, ret.Total, ret.Total,
-                ret.CompanyId, ret.BranchId, ret.TeamId, ret.RepId, ret.RepName),
-            cancellationToken);
         return ret.Id;
     }
 }

@@ -56,6 +56,7 @@ public sealed class GovernanceApprovalTests(SmartRepApiFactory factory)
         (await rep.PostAsJsonAsync("/api/v1/field/me/closing", new { actualCash = 0 }, ct)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
 
         // 3) المشرف يراه في «بانتظار قراري»، والمندوب لا يملك القرار
+        await ApprovalExecution.OpenedAsync(supervisor, pendingExpense.Id, ct); // طلبه يُفتح من حدث حفظه (F2.2b)
         var inbox = await supervisor.GetFromJsonAsync<List<Card>>("/api/v1/gov/approvals?box=Mine", ct);
         var expenseCard = inbox!.Single(c => c.SourceId == pendingExpense.Id);
         expenseCard.CanDecide.ShouldBeTrue();
@@ -69,6 +70,7 @@ public sealed class GovernanceApprovalTests(SmartRepApiFactory factory)
         var custodyResponse = await rep.PostAsJsonAsync("/api/v1/field/custodies", new { kind = "Cash", title = "سلفة مصروفات رحلة الحديدة", amount = 1_000_000 }, ct);
         custodyResponse.StatusCode.ShouldBe(HttpStatusCode.Created);
         var custodyId = await custodyResponse.Content.ReadFromJsonAsync<Guid>(ct);
+        await ApprovalExecution.OpenedAsync(supervisor, custodyId, ct);
         var custodyCard = (await supervisor.GetFromJsonAsync<List<Card>>("/api/v1/gov/approvals?box=Mine", ct))!.Single(c => c.SourceId == custodyId);
         custodyCard.RequiredLevel.ShouldBe(2);
 
