@@ -23,7 +23,7 @@ public sealed record ReasonBody(string Reason);
 
 public sealed record ReceiveBody(IReadOnlyList<QtyLine>? Lines, string? Note);
 
-public sealed record ReviewBody(bool Approve, string? Note);
+public sealed record CountReviewBody(bool Approve, string? Note);
 
 /// <summary>نقاط API وحدة المخزون تحت <c>/api/v1/inventory</c>.</summary>
 public static class InventoryEndpoints
@@ -93,7 +93,7 @@ public static class InventoryEndpoints
         counts.MapPost("", async (SubmitCountCommand c, ICommandHandler<SubmitCountCommand, Guid> h, CancellationToken ct) =>
                 (await h.Handle(c, ct)).ToCreated(id => $"/api/v1/inventory/counts/{id}"))
             .RequirePermission(Permissions.Inventory.CountPerform).WithSummary("تسليم جرد السيارة");
-        counts.MapPost("{id:guid}/review", async (Guid id, ReviewBody b, ICommandHandler<ReviewCountCommand> h, CancellationToken ct) =>
+        counts.MapPost("{id:guid}/review", async (Guid id, CountReviewBody b, ICommandHandler<ReviewCountCommand> h, CancellationToken ct) =>
                 (await h.Handle(new ReviewCountCommand(id, b.Approve, b.Note), ct)).ToNoContent())
             .RequirePermission(Permissions.Inventory.AdjustmentApprove).WithSummary("اعتماد الجرد: حركة تسوية لكل فرق (BR-09)");
     }

@@ -23,32 +23,37 @@ internal static class DocumentationExtensions
             })
 
             // مستند OpenAPI مستقل لكل إصدار (v1، v2...) يُولَّد تلقائياً من مكتبة الإصدارات
-            .AddOpenApi(options => options.Document.AddDocumentTransformer((document, _, _) =>
+            .AddOpenApi(options =>
             {
-                document.Info = new OpenApiInfo
+                // نوعان بالاسم نفسه في وحدتين لا يُدمجان في نموذج واحد (F3.11)
+                options.Document.CreateSchemaReferenceId = new UniqueSchemaIds().Create;
+                options.Document.AddDocumentTransformer((document, _, _) =>
                 {
-                    Title = "SmartRep API",
-                    Version = document.Info?.Version ?? "v1",
-                    Description = "المنصة الذكية لإدارة وتتبع المناديب وتحليل الربحية. " +
-                                  "كل الأخطاء تُعاد بصيغة ProblemDetails (RFC 9457) مع رمز الخطأ والسبب بالعربية.",
-                };
+                    document.Info = new OpenApiInfo
+                    {
+                        Title = "SmartRep API",
+                        Version = document.Info?.Version ?? "v1",
+                        Description = "المنصة الذكية لإدارة وتتبع المناديب وتحليل الربحية. " +
+                                      "كل الأخطاء تُعاد بصيغة ProblemDetails (RFC 9457) مع رمز الخطأ والسبب بالعربية.",
+                    };
 
-                // تعريف المصادقة بالـ Bearer token ليظهر زر «Authorize» في صفحة التوثيق
-                document.Components ??= new OpenApiComponents();
-                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-                document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
-                {
-                    Type = SecuritySchemeType.Http,
-                    Scheme = "bearer",
-                    BearerFormat = "JWT",
-                    Description = "توكن الوصول من POST /api/v1/auth/login",
-                };
-                document.Security =
-                [
-                    new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] },
-                ];
-                return Task.CompletedTask;
-            }));
+                    // تعريف المصادقة بالـ Bearer token ليظهر زر «Authorize» في صفحة التوثيق
+                    document.Components ??= new OpenApiComponents();
+                    document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                    document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+                    {
+                        Type = SecuritySchemeType.Http,
+                        Scheme = "bearer",
+                        BearerFormat = "JWT",
+                        Description = "توكن الوصول من POST /api/v1/auth/login",
+                    };
+                    document.Security =
+                    [
+                        new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] },
+                    ];
+                    return Task.CompletedTask;
+                });
+            });
 
         return services;
     }

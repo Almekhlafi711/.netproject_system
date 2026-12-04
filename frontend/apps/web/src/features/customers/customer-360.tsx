@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useAction } from "../../lib/use-action";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -11,15 +11,16 @@ import { api } from "../../lib/api";
 import { FormModal } from "../../components/ui/form-modal";
 import { Button } from "../../components/ui/button";
 import { Card, EmptyState, StatCard } from "../../components/ui/card";
-import { Badge, Field, SelectInput, TextArea, TextInput } from "../../components/ui/fields";
+import { Badge, Field, TextArea } from "../../components/ui/fields";
 import { Tabs } from "../../components/ui/overlay";
 import { Skeleton, stagger } from "../../components/ui/motion";
 import { LazyMap } from "../../components/map/lazy-map";
+import { SyncInfo } from "../../components/ui/sync-info";
 import { initials } from "../messages/messages-api";
-import { catalogApi, money } from "../catalog/catalog-api";
+import { money } from "../catalog/catalog-api";
 import { formatDate, formatDateTime } from "../archive/archive-api";
 import { fieldApi, minutesText, outcomeInfo } from "../field/field-api";
-import { CustomerFormModal } from "./customer-form";
+import { FieldProfileModal } from "./customer-form";
 import { TransferModal } from "./transfer-modal";
 import { customersApi, debtLabels, segmentOf, termsLabel, type CustomerDetail } from "./customers-api";
 import { CustomerAccountTab, InvoicesTable } from "../sales/sales-screens";
@@ -30,12 +31,14 @@ type TabKey = "overview" | "assignments" | "sales" | "collections" | "visits" | 
  * ملف العميل 360° (فكرة النموذج الأولي): كل ما يخص العميل في شاشة واحدة بتبويبات.
  * يُفتح في تبويب مستقل لكل عميل، فيمكن مقارنة عميلين في تبويبين متجاورين.
  * المبيعات والتحصيل والزيارات تُملأ تلقائياً مع دورتي التتبع (S3) والمبيعات (S5).
+ * بيانات العميل التجارية وحده وأجله وحالته من نظام الشركة بالمزامنة (ADR-0009، F3.6)؛ وما يُحرَّر هنا ما تملكه المنصة:
+ * الملف الميداني (D3.5)، وإيقاف الآجل الميداني (D3.2)، والإسناد.
  */
 export function Customer360Screen({ params }: { params?: Record<string, string> }) {
   const id = params?.id ?? "";
   const { user } = useAuth();
   const [tab, setTab] = useState<TabKey>("overview");
-  const [dialog, setDialog] = useState<"edit" | "credit" | "transfer" | "suspend" | null>(null);
+  const [dialog, setDialog] = useState<"profile" | "hold" | "transfer" | null>(null);
 
   const detail = useQuery({ queryKey: ["crm", "customer", id], queryFn: () => customersApi.detail(id), enabled: !!id });
   const c = detail.data;
@@ -44,9 +47,9 @@ export function Customer360Screen({ params }: { params?: Record<string, string> 
   const canAssign = can(user, Permissions.customers.assign);
   const canAudit = can(user, Permissions.governance.auditRead);
 
-  const reactivate = useAction({
-    run: () => customersApi.setStatus(id, "Active"),
-    success: "أُعيد تفعيل العميل",
+  const release = useAction({
+    run: () => customersApi.creditHold(id, false, null),
+    success: () => ["رُفع إيقاف الآجل", "يعود البيع الآجل ضمن حد العميل في نظام الشركة."],
     failure: "تعذر التنفيذ",
     invalidate: [["crm"]],
   });
@@ -85,34 +88,40 @@ export function Customer360Screen({ params }: { params?: Record<string, string> 
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold">{c.name}</h1>
-                {c.status === "Active" ? <Badge tone="green" dot>نشط</Badge> : <Badge tone="red" dot>موقوف</Badge>}
+                {c.status === "Active" ? <Badge tone="green" dot>نشط</Badge> : <Badge tone="red" dot>موقوف في نظام الشركة</Badge>}
+                {c.creditHold && <Badge tone="amber" dot>الآجل موقوف</Badge>}
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                 <span dir="ltr" className="whitespace-nowrap font-mono">{c.code}</span>
                 <span className="flex items-center gap-1"><Tag className="size-3.5" />{seg.label}</span>
                 {c.territoryName && <span className="flex items-center gap-1"><MapPin className="size-3.5" />{c.territoryName}</span>}
                 {c.phone && <a href={`tel:${c.phone}`} dir="ltr" className="flex items-center gap-1 hover:text-primary"><Phone className="size-3.5" />{c.phone}</a>}
+                <SyncInfo source={c.sourceSystem} syncedAtUtc={c.syncedAtUtc} />
               </p>
               {c.status === "Suspended" && c.statusReason && <p className="mt-2 rounded-lg bg-danger-soft px-3 py-1.5 text-xs font-semibold text-danger">سبب الإيقاف: {c.statusReason}</p>}
+              {c.creditHold && (
+                <p className="mt-2 rounded-lg bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning">
+                  البيع لهذا العميل نقدي فقط: {c.creditHoldReason}{c.creditHoldAtUtc && ` · منذ ${formatDate(c.creditHoldAtUtc)}`}
+                </p>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canManage && <Button icon={<Pencil className="size-4" />} onClick={() => setDialog("edit")}>تعديل</Button>}
-            {canManage && <Button icon={<CircleDollarSign className="size-4" />} onClick={() => setDialog("credit")}>الشروط الائتمانية</Button>}
+            {canManage && <Button icon={<Pencil className="size-4" />} onClick={() => setDialog("profile")}>الملف الميداني</Button>}
             {canAssign && <Button variant="primary" icon={<ArrowLeftRight className="size-4" />} onClick={() => setDialog("transfer")}>{c.currentRepId ? "تحويل لمندوب آخر" : "إسناد لمندوب"}</Button>}
-            {canManage && (c.status === "Active"
-              ? <Button variant="danger" icon={<Ban className="size-4" />} onClick={() => setDialog("suspend")}>إيقاف</Button>
-              : <Button icon={<PlayCircle className="size-4" />} loading={reactivate.isPending} onClick={() => reactivate.mutate()}>إعادة التفعيل</Button>)}
+            {canManage && (c.creditHold
+              ? <Button icon={<PlayCircle className="size-4" />} loading={release.isPending} onClick={() => release.mutate()}>رفع إيقاف الآجل</Button>
+              : <Button variant="danger" icon={<Ban className="size-4" />} onClick={() => setDialog("hold")}>إيقاف الآجل</Button>)}
           </div>
         </div>
       </div>
 
       {/* ===== مؤشرات سريعة ===== */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard className="stagger" style={stagger(0)} icon={<CircleDollarSign className="size-5" />} label="الحد الائتماني" value={`${money(c.creditLimit)} ر.ي`} hint="لا بيع آجل يتجاوزه دون اعتماد (BR-06)" />
+        <StatCard className="stagger" style={stagger(0)} icon={<CircleDollarSign className="size-5" />} label="الحد الائتماني" value={`${money(c.creditLimit)} ر.ي`} hint={c.creditHold ? "الآجل موقوف ميدانياً" : "من نظام الشركة؛ لا آجل يتجاوزه دون اعتماد (BR-06)"} />
         <StatCard className="stagger" style={stagger(1)} icon={<CalendarClock className="size-5" />} label="شروط السداد" value={termsLabel(c.paymentTermDays)} hint={c.priceListName ? `قائمة: ${c.priceListName}` : "القائمة الافتراضية"} />
         <StatCard className="stagger" style={stagger(2)} icon={<UserRound className="size-5" />} label="المندوب الحالي" value={c.currentRepName ?? "بلا مندوب"} hint={c.assignments[0] ? `منذ ${formatDate(c.assignments[0].validFrom)}` : "لم يُسند بعد"} />
-        <StatCard className="stagger" style={stagger(3)} icon={<ShieldCheck className="size-5" />} label="النطاق الجغرافي" value={c.latitude != null ? `${c.geofenceMeters ?? 150} م` : "بلا موقع"} hint={c.latitude != null ? "حول موقع المحل" : "حدد الموقع من «تعديل»"} />
+        <StatCard className="stagger" style={stagger(3)} icon={<ShieldCheck className="size-5" />} label="النطاق الجغرافي" value={c.latitude != null ? `${c.geofenceMeters ?? 150} م` : "بلا موقع"} hint={c.latitude != null ? "حول موقع المحل" : "حدده من «الملف الميداني»"} />
       </div>
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
@@ -126,9 +135,8 @@ export function Customer360Screen({ params }: { params?: Record<string, string> 
         {tab === "audit" && <AuditTab id={c.id} />}
       </div>
 
-      <CustomerFormModal open={dialog === "edit"} onClose={() => setDialog(null)} editing={c} />
-      <CreditModal open={dialog === "credit"} onClose={() => setDialog(null)} c={c} />
-      <SuspendModal open={dialog === "suspend"} onClose={() => setDialog(null)} c={c} />
+      <FieldProfileModal open={dialog === "profile"} onClose={() => setDialog(null)} customer={c} />
+      <CreditHoldModal open={dialog === "hold"} onClose={() => setDialog(null)} c={c} />
       <TransferModal open={dialog === "transfer"} onClose={() => setDialog(null)} customerIds={[c.id]} currentRepId={c.currentRepId}
         title={c.currentRepId ? `تحويل ${c.name} من ${c.currentRepName}` : `إسناد ${c.name}`} />
     </section>
@@ -140,7 +148,7 @@ function Overview({ c }: { c: CustomerDetail }) {
   const rows: [string, string | null][] = [
     ["الاسم القانوني", c.legalName], ["الشخص المسؤول", c.contactPerson], ["الهاتف", c.phone], ["المدينة", c.city], ["العنوان", c.address],
     ["الفرع", c.branchName], ["المنطقة البيعية", c.territoryName], ["الرقم الضريبي", c.taxNumber], ["السجل التجاري", c.commercialRegister],
-    ["تاريخ فتح الملف", formatDate(c.createdAtUtc)], ["آخر تعديل", c.modifiedAtUtc ? formatDateTime(c.modifiedAtUtc) : null],
+    ["أول وصول للمنصة", formatDate(c.createdAtUtc)], ["آخر تعديل", c.modifiedAtUtc ? formatDateTime(c.modifiedAtUtc) : null],
   ];
 
   return (
@@ -171,7 +179,7 @@ function Overview({ c }: { c: CustomerDetail }) {
           {c.latitude != null && c.longitude != null ? (
             <LazyMap height={330} points={[{ id: c.id, lat: c.latitude, lng: c.longitude, color: seg.color, title: c.name, subtitle: c.address ?? undefined, radius: c.geofenceMeters ?? 150 }]} />
           ) : (
-            <EmptyState icon={<MapPin className="size-6" />} title="لم يُحدد موقع العميل" description="بدون موقع لا يمكن التحقق من وجود المندوب عند الزيارة (BR-11). حدده من «تعديل»." />
+            <EmptyState icon={<MapPin className="size-6" />} title="لم يُحدد موقع العميل" description="بدون موقع لا يمكن التحقق من وجود المندوب عند الزيارة (BR-11). حدده من «الملف الميداني»." />
           )}
         </div>
       </Card>
@@ -259,47 +267,12 @@ function AuditTab({ id }: { id: string }) {
   );
 }
 
-function CreditModal({ open, onClose, c }: { open: boolean; onClose: () => void; c: CustomerDetail }) {
-  const [form, setForm] = useState({ creditLimit: c.creditLimit, paymentTermDays: c.paymentTermDays, priceListId: c.priceListId ?? "" });
-  const lists = useQuery({ queryKey: ["catalog", "price-lists"], queryFn: catalogApi.priceLists, enabled: open });
-
-  useEffect(() => {
-    if (open) setForm({ creditLimit: c.creditLimit, paymentTermDays: c.paymentTermDays, priceListId: c.priceListId ?? "" });
-  }, [open, c]);
-
-  const save = useAction({
-    run: () => customersApi.credit(c.id, { creditLimit: Number(form.creditLimit), paymentTermDays: Number(form.paymentTermDays), priceListId: form.priceListId || null }),
-    success: () => ["حُفظت الشروط الائتمانية", "التغيير مسجل في سجل التدقيق."],
-    failure: "تعذر الحفظ",
-    invalidate: [["crm"]],
-    onSuccess: () => { onClose(); },
-  });
-
-  const delta = Number(form.creditLimit) - c.creditLimit;
-  return (
-    <FormModal open={open} onClose={onClose} title="الشروط الائتمانية" submitLabel="حفظ"
-      submitting={save.isPending} onSubmit={() => save.mutate()} submitOnEnter={false}>
-      <div className="space-y-4">
-        <Field label="الحد الائتماني (ريال)" hint={delta !== 0 ? `${delta > 0 ? "رفع" : "خفض"} بمقدار ${money(Math.abs(delta))}` : undefined}>
-          <TextInput dir="ltr" type="number" min={0} value={form.creditLimit} onChange={(e) => setForm((f) => ({ ...f, creditLimit: Number(e.target.value) }))} />
-        </Field>
-        <Field label="أجل السداد (يوم)" hint="0 = نقدي فقط">
-          <TextInput dir="ltr" type="number" min={0} max={365} value={form.paymentTermDays} onChange={(e) => setForm((f) => ({ ...f, paymentTermDays: Number(e.target.value) }))} />
-        </Field>
-        <Field label="قائمة الأسعار">
-          <SelectInput value={form.priceListId} onChange={(e) => setForm((f) => ({ ...f, priceListId: e.target.value }))} placeholder="القائمة الافتراضية"
-            options={(lists.data ?? []).filter((l) => l.isActive).map((l) => ({ value: l.id, label: l.name }))} />
-        </Field>
-      </div>
-    </FormModal>
-  );
-}
-
-function SuspendModal({ open, onClose, c }: { open: boolean; onClose: () => void; c: CustomerDetail }) {
+/** إيقاف الآجل الميداني (D3.2): يوقفه مدير المبيعات بسبب مكتوب فيبيع المندوب نقداً فقط، دون مساس بحد الـ ERP. */
+function CreditHoldModal({ open, onClose, c }: { open: boolean; onClose: () => void; c: CustomerDetail }) {
   const [reason, setReason] = useState("");
   const save = useAction({
-    run: () => customersApi.setStatus(c.id, "Suspended", reason),
-    success: () => ["أُوقف العميل", "لا يُحذف أي شيء: يبقى تاريخه كاملاً ويمكن إعادة تفعيله."],
+    run: () => customersApi.creditHold(c.id, true, reason.trim()),
+    success: () => ["أُوقف البيع الآجل", "يبيع المندوب لهذا العميل نقداً فقط حتى رفع الإيقاف."],
     failure: "تعذر الإيقاف",
     invalidate: [["crm"]],
     onSuccess: () => {
@@ -309,10 +282,10 @@ function SuspendModal({ open, onClose, c }: { open: boolean; onClose: () => void
   });
 
   return (
-    <FormModal open={open} onClose={onClose} title={`إيقاف ${c.name}`} submitLabel="إيقاف العميل"
+    <FormModal open={open} onClose={onClose} title={`إيقاف الآجل: ${c.name}`} submitLabel="إيقاف الآجل"
       submitting={save.isPending} canSubmit={!!reason.trim()} onSubmit={() => save.mutate()} danger>
-      <Field label="سبب الإيقاف" required hint="يظهر للمناديب والمشرفين في ملف العميل">
-        <TextArea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثل: شيك مرتجع، إغلاق المحل مؤقتاً…" />
+      <Field label="السبب" required hint="يظهر للمناديب والمشرفين في ملف العميل">
+        <TextArea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="مثل: شيك مرتجع، تأخر متكرر في السداد…" />
       </Field>
     </FormModal>
   );

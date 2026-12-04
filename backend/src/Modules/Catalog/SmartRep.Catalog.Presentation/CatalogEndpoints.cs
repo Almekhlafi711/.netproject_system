@@ -16,7 +16,7 @@ namespace SmartRep.Catalog.Presentation;
 
 public sealed record ProductListRequest(int Page = 1, int PageSize = PageRequest.DefaultPageSize, string? Search = null, string? Category = null, bool? Active = null);
 
-public sealed record SetActiveRequest(bool Active);
+public sealed record DiscountActiveRequest(bool Active);
 
 public sealed record SetMinPricesRequest(IReadOnlyList<MinPriceInput> Prices);
 
@@ -84,7 +84,7 @@ public static class CatalogEndpoints
             .WithSummary("إضافة قاعدة خصم")
             .ProducesValidationProblem();
 
-        discounts.MapPut("{id:guid}/active", async (Guid id, SetActiveRequest r, ICommandHandler<SetDiscountRuleActiveCommand> h, CancellationToken ct) =>
+        discounts.MapPut("{id:guid}/active", async (Guid id, DiscountActiveRequest r, ICommandHandler<SetDiscountRuleActiveCommand> h, CancellationToken ct) =>
                 (await h.Handle(new SetDiscountRuleActiveCommand(id, r.Active), ct)).ToNoContent())
             .RequirePermission(Permissions.Catalog.PricesManage)
             .WithSummary("إيقاف قاعدة خصم أو إعادة تفعيلها");

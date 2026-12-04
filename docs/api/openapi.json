@@ -3115,7 +3115,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetActiveRequest"
+                "$ref": "#/components/schemas/DiscountActiveRequest"
               }
             }
           },
@@ -5871,7 +5871,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReviewBody"
+                "$ref": "#/components/schemas/CountReviewBody"
               }
             }
           },
@@ -10964,6 +10964,57 @@
           }
         }
       },
+      "CategoryMixShare": {
+        "required": [
+          "category",
+          "share",
+          "companyShare",
+          "margin",
+          "strategic",
+          "grossSales"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "share": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "companyShare": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "margin": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "strategic": {
+            "type": "boolean"
+          },
+          "grossSales": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "CategoryShare": {
         "required": [
           "category",
@@ -11331,13 +11382,13 @@
           "receipts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ReceiptRow"
+              "$ref": "#/components/schemas/PartnerReceiptRow"
             }
           },
           "returns": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ReturnRow"
+              "$ref": "#/components/schemas/PartnerReturnRow"
             }
           },
           "shipments": {
@@ -12216,6 +12267,24 @@
             "items": {
               "$ref": "#/components/schemas/DocLine"
             }
+          }
+        }
+      },
+      "CountReviewBody": {
+        "required": [
+          "approve",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13535,7 +13604,14 @@
           "hasLocation",
           "latitude",
           "longitude",
-          "createdAtUtc"
+          "createdAtUtc",
+          "balance",
+          "overdue",
+          "lastSale",
+          "contactPerson",
+          "sourceSystem",
+          "syncedAtUtc",
+          "creditHold"
         ],
         "type": "object",
         "properties": {
@@ -13656,8 +13732,7 @@
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 0
+            "format": "double"
           },
           "overdue": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -13665,8 +13740,7 @@
               "number",
               "string"
             ],
-            "format": "double",
-            "default": 0
+            "format": "double"
           },
           "lastSale": {
             "type": [
@@ -13695,8 +13769,7 @@
             "format": "date-time"
           },
           "creditHold": {
-            "type": "boolean",
-            "default": false
+            "type": "boolean"
           }
         }
       },
@@ -14327,6 +14400,17 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "DiscountActiveRequest": {
+        "required": [
+          "active"
+        ],
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
           }
         }
       },
@@ -17323,7 +17407,7 @@
           "categories": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CategoryShare"
+              "$ref": "#/components/schemas/CategoryMixShare"
             }
           }
         }
@@ -20620,6 +20704,64 @@
           }
         }
       },
+      "PartnerReceiptRow": {
+        "required": [
+          "id",
+          "number",
+          "partnerId",
+          "partnerName",
+          "date",
+          "amount",
+          "method",
+          "reference",
+          "orders",
+          "recordedByName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "method": {
+            "type": "string"
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orders": {
+            "type": "string"
+          },
+          "recordedByName": {
+            "type": "string"
+          }
+        }
+      },
       "PartnerResponse": {
         "required": [
           "id",
@@ -20768,6 +20910,76 @@
             "items": {
               "$ref": "#/components/schemas/IncentiveTierResponse"
             }
+          }
+        }
+      },
+      "PartnerReturnRow": {
+        "required": [
+          "id",
+          "number",
+          "partnerId",
+          "partnerName",
+          "orderId",
+          "orderNumber",
+          "date",
+          "total",
+          "reason",
+          "lines",
+          "soundLines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partnerName": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "lines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "soundLines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },

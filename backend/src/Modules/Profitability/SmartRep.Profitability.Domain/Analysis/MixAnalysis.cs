@@ -13,7 +13,7 @@ namespace SmartRep.Profitability.Domain.Analysis;
 /// <summary>أرقام فئة أصناف: الإجمالي بسعر القائمة، وتكلفة البضاعة (موجبة)، والصافي بعد الخصومات.</summary>
 public sealed record CategoryFigures(string Category, decimal GrossSales, decimal Cogs, decimal NetSales);
 
-public sealed record CategoryShare(string Category, decimal Share, decimal CompanyShare, decimal Margin, bool Strategic, decimal GrossSales);
+public sealed record CategoryMixShare(string Category, decimal Share, decimal CompanyShare, decimal Margin, bool Strategic, decimal GrossSales);
 
 public enum MixVerdict
 {
@@ -28,7 +28,7 @@ public enum MixVerdict
 
 public sealed record MixAssessment(
     decimal GrossSales, decimal NetSales, decimal ActualMargin, decimal MixMargin, decimal BenchmarkMargin, decimal MixLoss,
-    decimal StrategicShare, decimal CompanyStrategicShare, MixVerdict Verdict, IReadOnlyList<string> Reasons, IReadOnlyList<CategoryShare> Categories);
+    decimal StrategicShare, decimal CompanyStrategicShare, MixVerdict Verdict, IReadOnlyList<string> Reasons, IReadOnlyList<CategoryMixShare> Categories);
 
 public static class MixAnalysis
 {
@@ -62,7 +62,7 @@ public static class MixAnalysis
             {
                 var margin = margins.GetValueOrDefault(c.Category, Pct(c.GrossSales - c.Cogs, c.GrossSales));
                 var companyShare = company.Where(x => x.Category == c.Category).Sum(x => x.GrossSales) / companyTotal;
-                return new CategoryShare(c.Category, Round(c.GrossSales / gross * 100), Round(companyShare * 100), Round(margin), margin > average, c.GrossSales);
+                return new CategoryMixShare(c.Category, Round(c.GrossSales / gross * 100), Round(companyShare * 100), Round(margin), margin > average, c.GrossSales);
             })
             .OrderByDescending(c => c.Share)
             .ToList();
@@ -94,7 +94,7 @@ public static class MixAnalysis
 
             var neglected = categories.Where(c => c.Strategic).OrderBy(c => c.Share - c.CompanyShare).FirstOrDefault()
                 ?? company.Where(c => margins.GetValueOrDefault(c.Category) > average && partner.All(p => p.Category != c.Category))
-                    .Select(c => new CategoryShare(c.Category, 0, Round(c.GrossSales / companyTotal * 100), Round(margins[c.Category]), true, 0)).FirstOrDefault();
+                    .Select(c => new CategoryMixShare(c.Category, 0, Round(c.GrossSales / companyTotal * 100), Round(margins[c.Category]), true, 0)).FirstOrDefault();
             if (neglected is not null && neglected.Share < neglected.CompanyShare)
             {
                 reasons.Add($"يهمل {neglected.Category} عالية الهامش ({N1(neglected.Margin)}%): {N1(neglected.Share)}% من مسحوباته مقابل {N1(neglected.CompanyShare)}% في الشركة");

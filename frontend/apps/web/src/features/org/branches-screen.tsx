@@ -2,12 +2,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, RefreshCw } from "lucide-react";
 import { errorMessage } from "@smartrep/shared";
-import { fmtDateTime, fmtRelative } from "../../lib/format";
 import { Card } from "../../components/ui/card";
-import { Badge, TextInput } from "../../components/ui/fields";
+import { TextInput } from "../../components/ui/fields";
 import { Skeleton } from "../../components/ui/motion";
 import { DataTable, type Column } from "../../components/ui/data-table";
 import { PageHeader, StatusPill } from "../../components/ui/page-header";
+import { SyncInfo } from "../../components/ui/sync-info";
 import { orgApi, type Branch, type Company } from "./org-api";
 
 // ============================================================================
@@ -16,17 +16,6 @@ import { orgApi, type Branch, type Company } from "./org-api";
 // ============================================================================
 
 const PAGE_SIZE = 20;
-
-/** مصدر السجل وآخر مزامنة له: «يدوي» لما لم يأتِ من نظام الشركة (بيانات تجريبية قديمة). */
-function SyncInfo({ source, syncedAtUtc }: { source: string | null; syncedAtUtc: string | null }) {
-  if (!source) return <Badge tone="slate">يدوي</Badge>;
-  return (
-    <span className="inline-flex items-center gap-1.5 text-sm" title={syncedAtUtc ? fmtDateTime(syncedAtUtc) : undefined}>
-      <Badge tone="blue">{source}</Badge>
-      <span className="text-muted">{syncedAtUtc ? fmtRelative(syncedAtUtc) : "لم يُزامَن"}</span>
-    </span>
-  );
-}
 
 function CompanyCard({ company }: { company: Company }) {
   return (

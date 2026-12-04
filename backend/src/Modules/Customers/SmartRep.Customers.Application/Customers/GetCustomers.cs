@@ -19,8 +19,8 @@ public sealed record CustomerListItem(
     Guid? CurrentRepId, string? CurrentRepName, string? Phone, string? City,
     decimal CreditLimit, int PaymentTermDays, string? PriceListName, bool HasLocation,
     decimal? Latitude, decimal? Longitude, DateTime CreatedAtUtc,
-    decimal Balance = 0, decimal Overdue = 0, DateOnly? LastSale = null, string? ContactPerson = null,
-    string? SourceSystem = null, DateTime? SyncedAtUtc = null, bool CreditHold = false);
+    decimal Balance, decimal Overdue, DateOnly? LastSale, string? ContactPerson,
+    string? SourceSystem, DateTime? SyncedAtUtc, bool CreditHold);
 
 /// <summary>
 /// قائمة العملاء (FR-02) ضمن نطاق المستخدم بمرشح القاعدة: المندوب عملاءه، والمشرف فريقه، ومدير المبيعات فرعه، والإدارة

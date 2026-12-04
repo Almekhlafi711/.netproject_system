@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Ban, FileUser, Map as MapIcon, MapPin, MapPinOff, Phone, Plus, Rows3, Store, UserX, Users } from "lucide-react";
+import { Ban, FileUser, Map as MapIcon, MapPin, MapPinOff, Phone, Rows3, Store, UserX, Users } from "lucide-react";
 import { fmtDate } from "../../lib/format";
 import { can, errorMessage, Permissions } from "@smartrep/shared";
 import { useAuth } from "../../lib/auth";
@@ -15,13 +15,12 @@ import { FilterMenu } from "../../components/ui/popover";
 import { Segmented } from "../../components/ui/segmented";
 import { useListState } from "../../lib/use-list-state";
 import { stagger } from "../../components/ui/motion";
+import { SyncInfo } from "../../components/ui/sync-info";
 import { LazyMap } from "../../components/map/lazy-map";
 import { useWorkspace } from "../../workspace/workspace";
-import { Shortcuts, useShortcut } from "../../workspace/shortcuts";
 import { initials } from "../messages/messages-api";
 import { money } from "../catalog/catalog-api";
-import { CustomerFormModal } from "./customer-form";
-import { customersApi, segmentOf, segments, termsLabel, type CustomerItem, type Segment } from "./customers-api";
+import { customersApi, segmentOf, segments, termsLabel, type CustomerItem, type CustomerStatus, type Segment } from "./customers-api";
 
 const customerStatusInfo: Record<string, StatusInfo> = { Active: { label: "نشط", tone: "green" }, Suspended: { label: "موقوف", tone: "red" } };
 const statusOptions = [{ value: "", label: "الكل" }, { value: "Active", label: "نشط" }, { value: "Suspended", label: "موقوف" }] as const;
@@ -34,22 +33,19 @@ export function useOpenCustomer() {
 
 /**
  * قائمة العملاء (FR-02): مؤشرات، رقاقات الشرائح، فلاتر، وعرضان — جدول أو خريطة.
- * القائمة تعرض فقط ما يسمح به نطاقك (المندوب يرى عملاءه، المشرف فريقه...).
+ * القائمة تعرض فقط ما يسمح به نطاقك (المندوب يرى عملاءه، المشرف فريقه...). العملاء يصلون من نظام الشركة بالمزامنة
+ * (ADR-0009، F3.6)، فلا «عميل جديد» هنا: العميل الجديد من الميدان يمر بطلب مستهدف يعتمده المشرف.
  */
 export function CustomersScreen() {
   const { user } = useAuth();
   const { open } = useWorkspace();
   const openCustomer = useOpenCustomer();
   const canSell = can(user, Permissions.sales.invoiceCreate) && can(user, Permissions.field.execute);
-  const canManage = can(user, Permissions.customers.manage);
   // المندوب يرى عملاءه فقط، ففلتر «المندوب» لا معنى له عنده
   const isRep = user?.scopeLevel === "Own";
   const [view, setView] = useState<"table" | "map">("table");
-  const list = useListState({ segment: "" as Segment | "", status: "", repId: "", unassigned: false }, 15);
+  const list = useListState({ segment: "" as Segment | "", status: "" as CustomerStatus | "", repId: "", unassigned: false }, 15);
   const { page, filters: f } = list;
-  const [creating, setCreating] = useState(false);
-
-  useShortcut(Shortcuts.new, () => setCreating(true), { enabled: canManage });
 
   const stats = useQuery({ queryKey: ["crm", "stats"], queryFn: customersApi.stats });
   const reps = useQuery({ queryKey: ["crm", "reps"], queryFn: customersApi.reps });
@@ -110,10 +106,12 @@ export function CustomersScreen() {
       render: (c) => (
         <span className="flex items-center gap-2">
           <StatusBadge map={customerStatusInfo} value={c.status} />
+          {c.creditHold && <Badge tone="amber">آجل موقوف</Badge>}
           {!c.hasLocation && <span title="بلا موقع على الخريطة"><MapPinOff className="size-3.5 text-warning" /></span>}
         </span>
       ),
     },
+    { key: "source", header: "المصدر", value: (c) => c.sourceSystem ?? "يدوي", hidden: true, render: (c) => <SyncInfo source={c.sourceSystem} syncedAtUtc={c.syncedAtUtc} /> },
     {
       key: "actions", header: "إجراء", isAction: true,
       render: (c) => (
@@ -151,14 +149,13 @@ export function CustomersScreen() {
             { value: "table", label: <><Rows3 className="size-3.5" />جدول</> },
             { value: "map", label: <><MapIcon className="size-3.5" />خريطة</> },
           ]} />
-          {canManage && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)} title="F2">عميل جديد</Button>}
         </>}
       />
 
       <div className={`grid grid-cols-2 gap-3 ${isRep ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
         <StatCard className="stagger" style={stagger(i++)} label="العملاء النشطون" value={stats.data?.active ?? 0} hint={`من ${stats.data?.total ?? 0}`} icon={<Users className="size-5" />} tone="success"
           onClick={() => list.set("status", "Active")} />
-        <StatCard className="stagger" style={stagger(i++)} label="موقوفون" value={stats.data?.suspended ?? 0} hint="لا بيع لهم حتى إعادة التفعيل" icon={<Ban className="size-5" />} tone="danger"
+        <StatCard className="stagger" style={stagger(i++)} label="موقوفون" value={stats.data?.suspended ?? 0} hint="أوقفهم نظام الشركة؛ لا بيع لهم" icon={<Ban className="size-5" />} tone="danger"
           onClick={() => list.set("status", "Suspended")} />
         {!isRep && <StatCard className="stagger" style={stagger(i++)} label="بلا مندوب" value={stats.data?.unassigned ?? 0} hint="بحاجة لإسناد" icon={<UserX className="size-5" />} tone="warning"
           onClick={() => list.set("unassigned", true)} />}
@@ -199,8 +196,6 @@ export function CustomersScreen() {
           </div>
         </div>
       )}
-
-      <CustomerFormModal open={creating} onClose={() => setCreating(false)} onSaved={(id, name) => openCustomer({ id, name })} />
     </section>
   );
 }

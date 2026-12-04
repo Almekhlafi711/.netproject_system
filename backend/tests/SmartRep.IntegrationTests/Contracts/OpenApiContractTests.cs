@@ -1,3 +1,5 @@
+using System.Text.Json;
+using SmartRep.Api.Extensions;
 using SmartRep.IntegrationTests.Infrastructure;
 using SmartRep.IntegrationTests.Security;
 
@@ -42,6 +44,41 @@ public sealed class OpenApiContractTests(SmartRepApiFactory factory)
             "وانقل هذه القائمة إلى قسم «أثر على الواجهة» في بطاقة السبرنت.");
     }
 
+    /// <summary>
+    /// F3.11: اسم النموذج في العقد من اسم النوع وحده، فنوعان بالاسم نفسه في وحدتين كانا يُدمجان في نموذج واحد بشكل أحدهما:
+    /// طلب تفعيل قاعدة الخصم حمل شكل طلب تفعيل المستخدم (isActive بدل active)، فأرسل العميل المولَّد حقلاً لا يقرؤه الخادم.
+    /// </summary>
+    [Fact]
+    public async Task SameNamedTypesInDifferentModules_KeepTheirOwnSchemas()
+    {
+        using var document = JsonDocument.Parse(
+            await factory.CreateClient().GetStringAsync(OpenApiContract.DocumentUrl, TestContext.Current.CancellationToken));
+
+        RequestFields(document, "/api/v1/catalog/discounts/{id}/active", "put").ShouldBe(["active"]);
+        RequestFields(document, "/api/v1/identity/users/{id}/active", "put").ShouldBe(["isActive"]);
+    }
+
+    [Fact]
+    public void SchemaIds_RejectTwoTypesUnderOneName()
+    {
+        var ids = new UniqueSchemaIds();
+        var json = JsonSerializerOptions.Web;
+
+        ids.Create(json.GetTypeInfo(typeof(First.Duplicate))).ShouldBe("Duplicate");
+        ids.Create(json.GetTypeInfo(typeof(First.Duplicate))).ShouldBe("Duplicate");
+        Should.Throw<InvalidOperationException>(() => ids.Create(json.GetTypeInfo(typeof(Second.Duplicate))))
+            .Message.ShouldContain(typeof(Second.Duplicate).FullName!);
+    }
+
+    private static string[] RequestFields(JsonDocument document, string path, string method)
+    {
+        var reference = document.RootElement.GetProperty("paths").GetProperty(path).GetProperty(method)
+            .GetProperty("requestBody").GetProperty("content").GetProperty("application/json").GetProperty("schema")
+            .GetProperty("$ref").GetString()!;
+        var schema = document.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(reference.Split('/')[^1]);
+        return [.. schema.GetProperty("properties").EnumerateObject().Select(p => p.Name)];
+    }
+
     [Fact]
     public void Impact_ListsAddedRemovedAndChangedOperationsAndSchemas()
     {
@@ -80,5 +117,15 @@ public sealed class OpenApiContractTests(SmartRepApiFactory factory)
         Assert.DoesNotContain("servers", normalized, StringComparison.Ordinal);
         Assert.Contains("المنصة", normalized, StringComparison.Ordinal);
         Assert.EndsWith("}\n", normalized, StringComparison.Ordinal);
+    }
+
+    internal static class First
+    {
+        internal sealed record Duplicate(bool Active);
+    }
+
+    internal static class Second
+    {
+        internal sealed record Duplicate(bool IsActive);
     }
 }

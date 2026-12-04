@@ -1,102 +1,40 @@
-import { api } from "../../lib/api";
+import {
+  getCatalogDiscounts, getCatalogPriceLists, getCatalogPriceListsById, getCatalogProducts, getCatalogProductsCategories,
+  getCatalogProductsStats, postCatalogDiscounts, putCatalogDiscountsByIdActive, putCatalogPriceListsByIdMinPrices,
+  type CategorySummary, type CreateDiscountRuleCommand, type DiscountRuleResponse, type DiscountTarget as GeneratedDiscountTarget,
+  type MinPriceInput, type PriceListDetailResponse, type PriceListLineResponse, type PriceListResponse, type ProductResponse,
+  type ProductStats as GeneratedProductStats,
+} from "@smartrep/api-client";
 import { fmtMoney } from "../../lib/format";
 
-// أنواع واجهة المنتجات والأسعار (مطابقة لـ ProductFeatures/PriceListFeatures/DiscountFeatures في الخادم)
+// الأصناف والأسعار على العميل المولَّد من العقد (F3.11): نقطة تُحذف من الخادم تُسقط فحص الأنواع في الشاشة التي تستخدمها.
+// الفئات والأصناف وقوائم الأسعار نسخة قراءة من نظام الشركة (ERP) تُحدَّث بالمزامنة (ADR-0009): فلا دالة هنا لإنشائها أو
+// تعديل أسعارها. وما تملكه المنصة (D3.1): الحد الأدنى لسعر كل صنف في القائمة، وقواعد الخصم الكمي. والتكلفة والهامش null لمن
+// لا يملك صلاحية الربحية.
 
-export interface Product {
-  id: string;
-  code: string;
-  name: string;
-  barcode: string | null;
-  category: string;
-  brand: string | null;
-  unit: string;
-  packSize: number;
-  standardCost: number;
-  taxRate: number;
-  isActive: boolean;
-  defaultPrice: number | null;
-  marginPercent: number | null;
-}
-
-export interface Category { name: string; count: number }
-
-export interface ProductStats { total: number; active: number; categories: number; averageMargin: number | null; lowMargin: number }
-
-export interface PriceList {
-  id: string;
-  code: string;
-  name: string;
-  currency: string;
-  validFrom: string;
-  validTo: string | null;
-  isDefault: boolean;
-  isActive: boolean;
-  isCurrent: boolean;
-  linesCount: number;
-  averageMargin: number | null;
-}
-
-export interface PriceLine {
-  productId: string;
-  productCode: string;
-  productName: string;
-  category: string;
-  unit: string;
-  standardCost: number;
-  price: number;
-  minPrice: number;
-  marginPercent: number | null;
-  belowCost: boolean;
-}
-
-export interface PriceListDetail { header: PriceList; lines: PriceLine[] }
-
-export type DiscountTarget = "AllProducts" | "Category" | "Product";
-
-export interface DiscountRule {
-  id: string;
-  name: string;
-  target: DiscountTarget;
-  category: string | null;
-  productId: string | null;
-  productName: string | null;
-  minQuantity: number;
-  discountPercent: number;
-  validFrom: string;
-  validTo: string | null;
-  isActive: boolean;
-  isCurrent: boolean;
-}
-
-interface Page<T> { items: T[]; totalCount: number }
-
-const qs = (params: Record<string, string | number | boolean | undefined | null>) =>
-  Object.entries(params)
-    .filter(([, v]) => v !== undefined && v !== null && v !== "")
-    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
-    .join("&");
+export type Product = ProductResponse;
+export type Category = CategorySummary;
+export type ProductStats = GeneratedProductStats;
+export type PriceList = PriceListResponse;
+export type PriceLine = PriceListLineResponse;
+export type PriceListDetail = PriceListDetailResponse;
+export type DiscountTarget = GeneratedDiscountTarget;
+export type DiscountRule = DiscountRuleResponse;
 
 export const catalogApi = {
   products: (q: { page: number; pageSize?: number; search?: string; category?: string; active?: boolean }) =>
-    api.get<Page<Product>>(`/api/v1/catalog/products?${qs({ pageSize: 20, ...q })}`),
-  allProducts: () => api.get<Page<Product>>(`/api/v1/catalog/products?pageSize=200&active=true`),
-  categories: () => api.get<Category[]>("/api/v1/catalog/products/categories"),
-  stats: () => api.get<ProductStats>("/api/v1/catalog/products/stats"),
+    getCatalogProducts({ Page: q.page, PageSize: q.pageSize ?? 20, Search: q.search || undefined, Category: q.category || undefined, Active: q.active }),
+  allProducts: () => getCatalogProducts({ PageSize: 200, Active: true }),
+  categories: () => getCatalogProductsCategories(),
+  stats: () => getCatalogProductsStats(),
 
-  priceLists: () => api.get<PriceList[]>("/api/v1/catalog/price-lists"),
-  priceList: (id: string) => api.get<PriceListDetail>(`/api/v1/catalog/price-lists/${id}`),
-  createPriceList: (body: { code: string; name: string; currency: string; validFrom: string; validTo?: string | null; copyFromId?: string | null; adjustPercent: number }) =>
-    api.post<string>("/api/v1/catalog/price-lists", body),
-  savePrices: (id: string, prices: { productId: string; price: number; minPrice: number }[]) =>
-    api.put<void>(`/api/v1/catalog/price-lists/${id}/prices`, { prices }),
-  setDefault: (id: string) => api.post<void>(`/api/v1/catalog/price-lists/${id}/default`),
-  setPriceListActive: (id: string, active: boolean) => api.put<void>(`/api/v1/catalog/price-lists/${id}/active`, { active }),
+  priceLists: () => getCatalogPriceLists(),
+  priceList: (id: string) => getCatalogPriceListsById(id),
+  setMinPrices: (id: string, prices: MinPriceInput[]) => putCatalogPriceListsByIdMinPrices(id, { prices }),
 
-  discounts: () => api.get<DiscountRule[]>("/api/v1/catalog/discounts"),
-  createDiscount: (body: { name: string; target: DiscountTarget; category?: string | null; productId?: string | null; minQuantity: number; discountPercent: number; validFrom: string; validTo?: string | null }) =>
-    api.post<string>("/api/v1/catalog/discounts", body),
-  setDiscountActive: (id: string, active: boolean) => api.put<void>(`/api/v1/catalog/discounts/${id}/active`, { active }),
+  discounts: () => getCatalogDiscounts(),
+  createDiscount: (body: CreateDiscountRuleCommand) => postCatalogDiscounts(body),
+  setDiscountActive: (id: string, active: boolean) => putCatalogDiscountsByIdActive(id, { active }),
 };
 
 /** تنسيق المبالغ بالريال اليمني بلا كسور (أرقام لاتينية لتتسق مع الجداول). */

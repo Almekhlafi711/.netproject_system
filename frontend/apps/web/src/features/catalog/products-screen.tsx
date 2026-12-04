@@ -9,10 +9,12 @@ import { FilterChips } from "../../components/ui/filter-chips";
 import { ListSearch } from "../../components/ui/list-tools";
 import { PageHeader } from "../../components/ui/page-header";
 import { stagger } from "../../components/ui/motion";
+import { SyncInfo } from "../../components/ui/sync-info";
 import { catalogApi, marginTone, money, type Product } from "./catalog-api";
 
 /**
- * الأصناف (FR-04): نسخة قراءة من الـ ERP (ADR-0009)، كل صنف بسعر القائمة الافتراضية، وبتكلفته وهامش ربحه لمن يرى التكلفة.
+ * الأصناف (FR-04): نسخة قراءة من الـ ERP (ADR-0009) بمصدر كل صنف وآخر مزامنة له، كل صنف بسعر القائمة الافتراضية، وبتكلفته
+ * وهامش ربحه لمن يرى التكلفة (والقيمتان null لغيره فتظهران «—»).
  * الهامش الملوّن يكشف فوراً الأصناف ضعيفة الربحية — جوهر فكرة المنصة: لا يكفي أن نبيع، المهم كم نربح.
  */
 export function ProductsScreen() {
@@ -43,7 +45,7 @@ export function ProductsScreen() {
     { key: "category", header: "الفئة", value: (p) => p.category, render: (p) => <Badge tone="violet">{p.category}</Badge> },
     { key: "unit", header: "الوحدة", value: (p) => `${p.unit} × ${p.packSize}`, hidden: true, render: (p) => <span className="text-sm text-muted">{p.unit} × {p.packSize}</span> },
     { key: "barcode", header: "الباركود", value: (p) => p.barcode ?? "", hidden: true, render: (p) => <span dir="ltr" className="whitespace-nowrap font-mono text-xs">{p.barcode ?? "—"}</span> },
-    { key: "cost", header: "التكلفة", value: (p) => p.standardCost, hidden: true, render: (p) => <span className="font-mono text-sm tabular-nums">{money(p.standardCost)}</span> },
+    { key: "cost", header: "التكلفة", value: (p) => p.standardCost ?? "", hidden: true, render: (p) => <span className="font-mono text-sm tabular-nums">{money(p.standardCost)}</span> },
     { key: "price", header: "سعر الجملة", value: (p) => p.defaultPrice ?? "", render: (p) => <span className="font-mono text-sm font-semibold tabular-nums">{money(p.defaultPrice)}</span> },
     {
       key: "margin", header: "الهامش", value: (p) => p.marginPercent ?? "",
@@ -57,6 +59,7 @@ export function ProductsScreen() {
       ),
     },
     { key: "status", header: "الحالة", value: (p) => (p.isActive ? "نشط" : "موقوف"), render: (p) => <StatusBadge map={activeInfo} value={p.isActive ? "on" : "off"} /> },
+    { key: "source", header: "المصدر", value: (p) => p.sourceSystem ?? "يدوي", render: (p) => <SyncInfo source={p.sourceSystem} syncedAtUtc={p.syncedAtUtc} /> },
   ];
 
   return (
@@ -68,7 +71,7 @@ export function ProductsScreen() {
         <StatCard className="stagger" style={stagger(0)} label="أصناف نشطة" value={stats.data?.active ?? 0} hint={`من ${stats.data?.total ?? 0}`} icon={<Boxes className="size-5" />} tone="success" />
         <StatCard className="stagger" style={stagger(1)} label="الفئات" value={stats.data?.categories ?? 0} icon={<Layers className="size-5" />} />
         <StatCard className="stagger" style={stagger(2)} label="متوسط هامش الجملة" value={stats.data?.averageMargin != null ? `${stats.data.averageMargin}%` : "—"} hint="من سعر القائمة الافتراضية" icon={<Percent className="size-5" />} tone="info" />
-        <StatCard className="stagger" style={stagger(3)} label="أصناف هامشها دون 10%" value={stats.data?.lowMargin ?? 0} hint="راجع تسعيرها أو تكلفتها" icon={<TrendingDown className="size-5" />} tone="danger" />
+        <StatCard className="stagger" style={stagger(3)} label="أصناف هامشها دون 10%" value={stats.data?.lowMargin ?? "—"} hint="راجع تسعيرها أو تكلفتها" icon={<TrendingDown className="size-5" />} tone="danger" />
       </div>
 
       <FilterChips allLabel="كل الفئات" total={stats.data?.total} value={f.category} onChange={(v) => list.set("category", v)}

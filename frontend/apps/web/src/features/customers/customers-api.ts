@@ -1,10 +1,19 @@
+import {
+  getCrmCustomers, getCrmCustomersById, getCrmCustomersStats, putCrmCustomersByIdCreditHold, putCrmCustomersByIdFieldProfile,
+  type AssignmentResponse, type CustomerDetail as GeneratedCustomerDetail, type CustomerListItem, type CustomerSegment,
+  type CustomerStats as GeneratedCustomerStats, type CustomerStatus as GeneratedCustomerStatus, type DebtResponsibility,
+  type FieldProfileRequest,
+} from "@smartrep/api-client";
 import { api } from "../../lib/api";
 
-// أنواع واجهة العملاء (مطابقة لـ CustomerQueries/ProspectFeatures/PartnerFeatures في الخادم)
+// العملاء على العميل المولَّد من العقد (F3.11): العميل نسخة قراءة من مجال العملاء في نظام الشركة (ERP) تُحدَّث بالمزامنة
+// (ADR-0009، F3.6)، فلا دالة هنا لإنشائه أو تعديل بياناته التجارية أو حده الائتماني أو حالته. وما تملكه المنصة: الملف الميداني
+// (D3.5) وإيقاف الآجل الميداني (D3.2) والإسناد. والمستهدفون والإسناد والوكلاء على الطلبات اليدوية حتى تُعاد صياغتها في
+// F3.7–F3.9.
 
-export type Segment = "Retail" | "Wholesale" | "Supermarket" | "HoReCa" | "Kiosk" | "Institution";
-export type CustomerStatus = "Active" | "Suspended";
-export type Debt = "PreviousRep" | "NewRep";
+export type Segment = CustomerSegment;
+export type CustomerStatus = GeneratedCustomerStatus;
+export type Debt = Exclude<DebtResponsibility, null>;
 export type ProspectStatus = "Pending" | "Approved" | "Rejected";
 export type PartnerKind = "Distributor" | "Agent";
 
@@ -21,109 +30,12 @@ export const segmentOf = (value: Segment) => segments.find((s) => s.value === va
 
 export const termsLabel = (days: number) => (days === 0 ? "نقدي" : `آجل ${days} يوماً`);
 
-export interface CustomerItem {
-  id: string;
-  code: string;
-  name: string;
-  segment: Segment;
-  status: CustomerStatus;
-  branchId: string;
-  branchName: string | null;
-  territoryId: string | null;
-  territoryName: string | null;
-  currentRepId: string | null;
-  currentRepName: string | null;
-  phone: string | null;
-  city: string | null;
-  creditLimit: number;
-  paymentTermDays: number;
-  priceListName: string | null;
-  hasLocation: boolean;
-  latitude: number | null;
-  longitude: number | null;
-  createdAtUtc: string;
-  /** الرصيد المفتوح والمتجاوز للاستحقاق منه وآخر بيع (من وحدة المبيعات). */
-  balance: number;
-  overdue: number;
-  lastSale: string | null;
-  contactPerson: string | null;
-}
-
-export interface CustomerStats {
-  total: number;
-  active: number;
-  suspended: number;
-  unassigned: number;
-  withoutLocation: number;
-  newThisMonth: number;
-  totalCreditLimit: number;
-  bySegment: { segment: Segment; count: number }[];
-}
-
-export interface Assignment {
-  id: string;
-  repId: string;
-  repName: string;
-  validFrom: string;
-  validTo: string | null;
-  isCurrent: boolean;
-  debtResponsibility: Debt | null;
-  reason: string | null;
-  previousRepName: string | null;
-  assignedByName: string;
-  assignedAtUtc: string;
-}
-
-export interface CustomerDetail {
-  id: string;
-  code: string;
-  name: string;
-  legalName: string | null;
-  segment: Segment;
-  status: CustomerStatus;
-  statusReason: string | null;
-  branchId: string;
-  branchName: string | null;
-  territoryId: string | null;
-  territoryName: string | null;
-  contactPerson: string | null;
-  phone: string | null;
-  city: string | null;
-  address: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  geofenceMeters: number | null;
-  taxNumber: string | null;
-  commercialRegister: string | null;
-  notes: string | null;
-  creditLimit: number;
-  paymentTermDays: number;
-  priceListId: string | null;
-  priceListName: string | null;
-  currentRepId: string | null;
-  currentRepName: string | null;
-  sourceProspectId: string | null;
-  createdAtUtc: string;
-  modifiedAtUtc: string | null;
-  assignments: Assignment[];
-}
-
-export interface CustomerProfileInput {
-  name: string;
-  legalName?: string | null;
-  segment: Segment;
-  territoryId?: string | null;
-  contactPerson?: string | null;
-  phone?: string | null;
-  city?: string | null;
-  address?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  geofenceMeters?: number | null;
-  taxNumber?: string | null;
-  commercialRegister?: string | null;
-  notes?: string | null;
-}
+export type CustomerItem = CustomerListItem;
+export type CustomerStats = GeneratedCustomerStats;
+export type Assignment = AssignmentResponse;
+export type CustomerDetail = GeneratedCustomerDetail;
+/** ما تملكه المنصة من العميل (D3.5): الشريحة والمنطقة والموقع المؤكد وجهة الاتصال والملاحظات. */
+export type FieldProfileInput = FieldProfileRequest;
 
 export interface RepPortfolio { repId: string; name: string; teamId: string | null; customers: number; active: number; totalCreditLimit: number }
 
@@ -219,15 +131,15 @@ const qs = (params: Record<string, string | number | boolean | undefined | null>
     .join("&");
 
 export const customersApi = {
-  list: (q: { page: number; pageSize?: number; search?: string; status?: string; segment?: string; territoryId?: string; repId?: string; unassigned?: boolean }) =>
-    api.get<Page<CustomerItem>>(`/api/v1/crm/customers?${qs({ pageSize: 20, ...q })}`),
-  stats: () => api.get<CustomerStats>("/api/v1/crm/customers/stats"),
-  detail: (id: string) => api.get<CustomerDetail>(`/api/v1/crm/customers/${id}`),
-  create: (body: { branchId?: string | null; profile: CustomerProfileInput; creditLimit: number; paymentTermDays: number; priceListId?: string | null; repId?: string | null }) =>
-    api.post<string>("/api/v1/crm/customers", body),
-  update: (id: string, profile: CustomerProfileInput) => api.put<void>(`/api/v1/crm/customers/${id}`, profile),
-  credit: (id: string, body: { creditLimit: number; paymentTermDays: number; priceListId: string | null }) => api.put<void>(`/api/v1/crm/customers/${id}/credit`, body),
-  setStatus: (id: string, status: CustomerStatus, reason?: string) => api.put<void>(`/api/v1/crm/customers/${id}/status`, { status, reason }),
+  list: (q: { page: number; pageSize?: number; search?: string; status?: CustomerStatus | ""; segment?: Segment | ""; territoryId?: string; repId?: string; unassigned?: boolean }) =>
+    getCrmCustomers({
+      Page: q.page, PageSize: q.pageSize ?? 20, Search: q.search || undefined, Status: q.status || undefined, Segment: q.segment || undefined,
+      TerritoryId: q.territoryId || undefined, RepId: q.repId || undefined, Unassigned: q.unassigned || undefined,
+    }),
+  stats: () => getCrmCustomersStats(),
+  detail: (id: string) => getCrmCustomersById(id),
+  fieldProfile: (id: string, profile: FieldProfileInput) => putCrmCustomersByIdFieldProfile(id, profile),
+  creditHold: (id: string, hold: boolean, reason: string | null) => putCrmCustomersByIdCreditHold(id, { hold, reason }),
 
   assign: (body: { customerIds: string[]; repId: string; effectiveFrom?: string | null; debtResponsibility: Debt; reason?: string | null }) =>
     api.post<number>("/api/v1/crm/assignments", body),
