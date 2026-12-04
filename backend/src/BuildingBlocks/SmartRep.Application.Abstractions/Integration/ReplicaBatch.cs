@@ -1,19 +1,26 @@
-using SmartRep.Application.Abstractions.Integration;
-using SmartRep.Catalog.Domain;
 using SmartRep.SharedKernel.Domain;
 using SmartRep.SharedKernel.Results;
 
-namespace SmartRep.Catalog.Application.Sync;
+namespace SmartRep.Application.Abstractions.Integration;
 
 /// <summary>ما آل إليه سجل من الدفعة: الكيان، وهل أُنشئ الآن، وأثر التطبيق عليه.</summary>
-internal readonly record struct ReplicaOutcome<T>(T Entity, bool Created, SourceChange Change);
+public readonly record struct ReplicaOutcome<T>(T Entity, bool Created, SourceChange Change);
 
 /// <summary>
-/// نمط النسخ (ADR-0007، ADR-0009) لسجل واحد في الدفعة: يُطابق الكيان بمعرّفه الخارجي، وإلا الكيان المحلي غير المربوط بالرمز
-/// نفسه فيُربط ويبقى معرّفه وتاريخه (لا فقد بيانات)، وإلا يُنشأ. والرمز المستخدم لكيان آخر خطأ في السجل لا في الدفعة.
+/// نمط النسخ (ADR-0007، ADR-0009) لسجل واحد في الدفعة، مشترك بين الوحدات المالكة للنسخ: يُطابق الكيان بمعرّفه الخارجي، وإلا
+/// الكيان المحلي غير المربوط بالرمز نفسه فيُربط ويبقى معرّفه وتاريخه (لا فقد بيانات)، وإلا يُنشأ. والرمز المستخدم لكيان آخر
+/// خطأ في السجل لا في الدفعة. على المستدعي إضافة الكيان المنشأ إلى سياق بياناته (<see cref="ReplicaOutcome{T}.Created"/>).
 /// </summary>
-internal static class ReplicaBatch
+public static class ReplicaBatch
 {
+    /// <param name="tally">عدّاد الدفعة، وفيه سبب السجل الذي لم يُطبَّق.</param>
+    /// <param name="known">الكيانات المحمّلة للدفعة (بمعرّفاتها الخارجية أو رموزها)؛ يُضاف إليها ما يُنشأ.</param>
+    /// <param name="record">السجل الوارد.</param>
+    /// <param name="code">رمز السجل بعد تطبيعه، كما يُحفظ في الكيان.</param>
+    /// <param name="codeOf">رمز الكيان.</param>
+    /// <param name="context">سياق الدفعة (النظام المصدر).</param>
+    /// <param name="create">إنشاء الكيان من السجل.</param>
+    /// <param name="apply">تطبيق السجل على كيان قائم.</param>
     /// <returns>ما آل إليه السجل، أو null إن لم يُطبَّق (والسبب في <paramref name="tally"/>).</returns>
     public static ReplicaOutcome<T>? ApplyOne<T>(
         this ReplicaTally tally,
@@ -31,7 +38,7 @@ internal static class ReplicaBatch
 
         if (known.Exists(e => codeOf(e) == code && !ReferenceEquals(e, entity)))
         {
-            tally.RecordError(record.ExternalId, CatalogErrors.CodeTaken(code).Message);
+            tally.RecordError(record.ExternalId, $"الرمز «{code}» لسجل آخر مربوط بالـ ERP.");
             return null;
         }
 

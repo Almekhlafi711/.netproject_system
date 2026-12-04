@@ -3,8 +3,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SmartRep.Application.Abstractions;
 using SmartRep.Application.Abstractions.Directory;
+using SmartRep.Application.Abstractions.Integration;
+using SmartRep.Application.Abstractions.Integration.Contracts;
 using SmartRep.Customers.Application.Abstractions;
 using SmartRep.Customers.Application.Shared;
+using SmartRep.Customers.Application.Sync;
 using SmartRep.Customers.Infrastructure.Persistence;
 using SmartRep.Customers.Presentation;
 using SmartRep.Infrastructure.Common.Modules;
@@ -27,6 +30,9 @@ public sealed class CustomersModule : IModule
         services.AddScoped<Placement>();
         services.AddScoped<RepLookup>();
         services.AddScoped<CustomersSeeder>();
+
+        // نسخة العملاء من مجال العملاء في الـ ERP (ADR-0009، F3.6)
+        services.AddScoped<IReplicaApplier<CustomerRecord>, CustomerReplica>();
 
         // عقد للوحدات الأخرى (التخطيط، الميدان، المبيعات) بدل قراءة جداول crm مباشرة
         services.AddScoped<ICustomerDirectory, CustomerDirectory>();

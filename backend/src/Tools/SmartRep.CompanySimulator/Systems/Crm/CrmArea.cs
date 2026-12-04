@@ -30,8 +30,11 @@ public sealed record CustomerRequestDto(
     string Name, string? LegalName, string? Phone, string? City, string? Address, string? TaxNumber, string? CommercialRegister,
     string BranchCode, string? PriceListCode, string? Notes);
 
-/// <summary>تعديل يجريه «محاسب العملاء» على عميل (الاسم، الحد الائتماني، الأجل، قائمة الأسعار، الإيقاف).</summary>
-public sealed record CustomerChange(string? Name, decimal? CreditLimit, int? PaymentTermDays, string? PriceListCode, bool? IsActive);
+/// <summary>
+/// تعديل يجريه «محاسب العملاء» على عميل أو إضافته (الاسم، الحد الائتماني، الأجل، قائمة الأسعار، الفرع، الإيقاف).
+/// </summary>
+public sealed record CustomerChange(
+    string? Name, decimal? CreditLimit, int? PaymentTermDays, string? PriceListCode, bool? IsActive, string? BranchCode = null);
 
 /// <summary>تعديل يجريه «محاسب العملاء» على موزع أو وكيل (الاسم، الحد، الأجل، الخصم التجاري، الإيقاف).</summary>
 public sealed record PartnerChange(string? Name, decimal? CreditLimit, int? PaymentTermDays, decimal? TradeDiscountPercent, bool? IsActive);
@@ -44,7 +47,8 @@ public sealed class CrmStore
 {
     public const string RequestsPath = "customer-requests";
 
-    private const string Branch = "HQ";
+    /// <summary>الفرع الرئيسي: فرع العملاء والموزعين كلهم، والعميل المضاف بلا رمز فرع.</summary>
+    public const string MainBranch = "HQ";
 
     // الاسم، الحي، الحد الائتماني، الأجل، قائمة الأسعار (بترتيب رموزهم C-00001…)
     private static readonly (string Name, string District, decimal Credit, int Days, string PriceList)[] Customers =
@@ -78,7 +82,7 @@ public sealed class CrmStore
         Customers.Select((c, i) => new CustomerDto(
             (5001 + i).ToString(CultureInfo.InvariantCulture), CustomerCode(i + 1), c.Name, LegalName: null,
             Phone: $"77{(1234500 + (i * 37)).ToString("D7", CultureInfo.InvariantCulture)}", City: "صنعاء", Address: $"{c.District}، صنعاء",
-            TaxNumber: null, CommercialRegister: null, c.Credit, c.Days, c.PriceList, Branch, RequestId: null,
+            TaxNumber: null, CommercialRegister: null, c.Credit, c.Days, c.PriceList, MainBranch, RequestId: null,
             IsActive: i != SuspendedIndex, DemoCatalog.Origin.AddMinutes(100 + i))),
         c => c.Code,
         DemoCatalog.Origin.AddMinutes(100 + Customers.Length));
@@ -105,11 +109,11 @@ public sealed class CrmStore
         return
         [
             new("7001", "D-0001", "مؤسسة الرواد للتوزيع", "distributor", "وليد الزهيري", "771000042", "صنعاء", "شارع الزبيري",
-                150_000_000, 45, 7, today.AddMonths(-10), today.AddMonths(14), Branch, true, DemoCatalog.Origin.AddMinutes(127)),
+                150_000_000, 45, 7, today.AddMonths(-10), today.AddMonths(14), MainBranch, true, DemoCatalog.Origin.AddMinutes(127)),
             new("7002", "D-0002", "شركة النخبة للإمداد", "distributor", "سامي الحميري", "771000043", "صنعاء", "حدة",
-                40_000_000, 30, 5, today.AddMonths(-11), today.AddDays(20), Branch, true, DemoCatalog.Origin.AddMinutes(128)),
+                40_000_000, 30, 5, today.AddMonths(-11), today.AddDays(20), MainBranch, true, DemoCatalog.Origin.AddMinutes(128)),
             new("7003", "A-0001", "وكالة الأمين التجارية", "agent", "عبدالله الأمين", "771000044", "صنعاء", "الجراف",
-                8_000_000, 15, 5, today.AddMonths(-3), null, Branch, true, DemoCatalog.Origin.AddMinutes(129)),
+                8_000_000, 15, 5, today.AddMonths(-3), null, MainBranch, true, DemoCatalog.Origin.AddMinutes(129)),
         ];
     }
 }
@@ -143,16 +147,24 @@ public static class CrmArea
                              "الاسم ورمز الفرع لازمان؛ والفرع أو قائمة الأسعار غير المعروفة ترفض الطلب (422).");
 
         control.MapPut("crm/customers/{code}", (string code, CustomerChange change, CrmStore store) =>
-                store.CustomerRecords.Change(code, (c, at) => c with
-                {
-                    Name = change.Name ?? c.Name,
-                    CreditLimit = change.CreditLimit ?? c.CreditLimit,
-                    PaymentTermDays = change.PaymentTermDays ?? c.PaymentTermDays,
-                    PriceListCode = change.PriceListCode ?? c.PriceListCode,
-                    IsActive = change.IsActive ?? c.IsActive,
-                    ModifiedAtUtc = at,
-                }) is { } customer ? Results.Ok(customer) : Results.NotFound())
-            .WithSummary("محاكاة تعديل محاسب العملاء لعميل (الاسم، الحد الائتماني، الأجل، قائمة الأسعار، الإيقاف)");
+                Results.Ok(store.CustomerRecords.ChangeOrAdd(
+                    code,
+                    (c, at) => c with
+                    {
+                        Name = change.Name ?? c.Name,
+                        CreditLimit = change.CreditLimit ?? c.CreditLimit,
+                        PaymentTermDays = change.PaymentTermDays ?? c.PaymentTermDays,
+                        PriceListCode = change.PriceListCode?.ToUpperInvariant() ?? c.PriceListCode,
+                        BranchCode = change.BranchCode?.ToUpperInvariant() ?? c.BranchCode,
+                        IsActive = change.IsActive ?? c.IsActive,
+                        ModifiedAtUtc = at,
+                    },
+                    (n, at) => new CustomerDto(
+                        (5000 + n).ToString(CultureInfo.InvariantCulture), code.ToUpperInvariant(), change.Name ?? code, LegalName: null,
+                        Phone: null, City: null, Address: null, TaxNumber: null, CommercialRegister: null, change.CreditLimit ?? 0,
+                        change.PaymentTermDays ?? 0, change.PriceListCode?.ToUpperInvariant(), change.BranchCode?.ToUpperInvariant() ?? CrmStore.MainBranch,
+                        RequestId: null, change.IsActive ?? true, at))))
+            .WithSummary("محاكاة تعديل محاسب العملاء لعميل أو إضافته (الاسم، الحد الائتماني، الأجل، قائمة الأسعار، الفرع، الإيقاف)");
 
         control.MapPut("crm/partners/{code}", (string code, PartnerChange change, CrmStore store) =>
                 store.Partners.Change(code, (p, at) => p with

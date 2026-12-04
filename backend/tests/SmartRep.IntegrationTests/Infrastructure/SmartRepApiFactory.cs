@@ -72,10 +72,8 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
         // ERP غير متاح في الاختبارات (منفذ مغلق): الدفع يفشل دائماً فتبقى الدفعات معلّقة، ويُختبر السحب بالمفتاح بثبات
         builder.UseSetting("Erp:BaseUrl", UnreachableUrl);
 
-        foreach (var system in new[] { SourceSystems.Hr, SourceSystems.Crm })
-        {
-            builder.UseSetting($"CompanySystems:{system}:BaseUrl", string.Empty);
-        }
+        // الموارد البشرية لا مسار لها بعد: غير مضبوطة
+        builder.UseSetting($"CompanySystems:{SourceSystems.Hr}:BaseUrl", string.Empty);
 
         // سجلات أهدأ أثناء الاختبار: نخفي نصوص SQL ونُبقي التحذيرات والأخطاء
         builder.UseSetting("Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
@@ -86,9 +84,9 @@ public sealed class SmartRepApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     /// <summary>
     /// مجالات الـ ERP التي يسحب منها الخادم في الاختبارات: المحاسبة (الشركة والفروع)، والمخزون (الفئات والأصناف)، والمبيعات
-    /// (قوائم الأسعار). يُضاف المجال هنا مع أول مسار له في <c>SyncFeedCatalog.All</c>.
+    /// (قوائم الأسعار)، والعملاء (العملاء). يُضاف المجال هنا مع أول مسار له في <c>SyncFeedCatalog.All</c>.
     /// </summary>
-    public static readonly string[] SimulatedSystems = [SourceSystems.Accounting, SourceSystems.Inventory, SourceSystems.Sales];
+    public static readonly string[] SimulatedSystems = [SourceSystems.Accounting, SourceSystems.Inventory, SourceSystems.Sales, SourceSystems.Crm];
 
     /// <summary>مجالات <see cref="SimulatedSystems"/> هي المحاكي داخل العملية، أو نظام متعطل إن لم يُعطَ محاكٍ.</summary>
     public static void UseCompanySimulator(IWebHostBuilder builder, CompanySimulatorFactory? simulator)

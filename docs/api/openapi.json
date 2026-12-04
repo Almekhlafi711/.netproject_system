@@ -3226,45 +3226,6 @@
             }
           }
         }
-      },
-      "post": {
-        "tags": [
-          "Customers"
-        ],
-        "summary": "فتح ملف عميل (برمز متسلسل من الخادم)",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCustomerCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/crm/customers/stats": {
@@ -3317,12 +3278,14 @@
             }
           }
         }
-      },
+      }
+    },
+    "/api/v1/crm/customers/{id}/field-profile": {
       "put": {
         "tags": [
           "Customers"
         ],
-        "summary": "تعديل بيانات العميل وموقعه",
+        "summary": "تعديل الحقول المحلية: الشريحة والمنطقة والموقع المؤكد ونطاقه والملاحظات",
         "parameters": [
           {
             "name": "id",
@@ -3339,7 +3302,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomerProfileInput"
+                "$ref": "#/components/schemas/FieldProfileRequest"
               }
             }
           },
@@ -3348,16 +3311,26 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           }
         }
       }
     },
-    "/api/v1/crm/customers/{id}/credit": {
+    "/api/v1/crm/customers/{id}/credit-hold": {
       "put": {
         "tags": [
           "Customers"
         ],
-        "summary": "تعديل الحد الائتماني وأجل السداد وقائمة الأسعار",
+        "summary": "إيقاف البيع الآجل الميداني بسبب أو رفعه (D3.2)",
         "parameters": [
           {
             "name": "id",
@@ -3374,7 +3347,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreditTermsRequest"
+                "$ref": "#/components/schemas/CreditHoldRequest"
               }
             }
           },
@@ -3383,41 +3356,16 @@
         "responses": {
           "204": {
             "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/crm/customers/{id}/status": {
-      "put": {
-        "tags": [
-          "Customers"
-        ],
-        "summary": "إيقاف العميل بسبب أو إعادة تفعيله (لا حذف)",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StatusRequest"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
               }
             }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
           }
         }
       }
@@ -12381,59 +12329,6 @@
           }
         }
       },
-      "CreateCustomerCommand": {
-        "required": [
-          "branchId",
-          "profile",
-          "creditLimit",
-          "paymentTermDays",
-          "priceListId",
-          "repId"
-        ],
-        "type": "object",
-        "properties": {
-          "branchId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "profile": {
-            "$ref": "#/components/schemas/CustomerProfileInput"
-          },
-          "creditLimit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "paymentTermDays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "priceListId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "repId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          }
-        }
-      },
       "CreateDiscountRuleCommand": {
         "required": [
           "name",
@@ -12969,6 +12864,24 @@
           }
         }
       },
+      "CreditHoldRequest": {
+        "required": [
+          "hold",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "hold": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CreditNoteList": {
         "required": [
           "items",
@@ -13185,39 +13098,6 @@
           }
         }
       },
-      "CreditTermsRequest": {
-        "required": [
-          "creditLimit",
-          "paymentTermDays",
-          "priceListId"
-        ],
-        "type": "object",
-        "properties": {
-          "creditLimit": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "paymentTermDays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "priceListId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          }
-        }
-      },
       "CustodyKind": {
         "enum": [
           "Cash",
@@ -13408,7 +13288,12 @@
           "sourceProspectId",
           "createdAtUtc",
           "modifiedAtUtc",
-          "assignments"
+          "assignments",
+          "sourceSystem",
+          "syncedAtUtc",
+          "creditHold",
+          "creditHoldReason",
+          "creditHoldAtUtc"
         ],
         "type": "object",
         "properties": {
@@ -13597,6 +13482,35 @@
             "items": {
               "$ref": "#/components/schemas/AssignmentResponse"
             }
+          },
+          "sourceSystem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "syncedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "creditHold": {
+            "type": "boolean"
+          },
+          "creditHoldReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "creditHoldAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -13766,6 +13680,23 @@
               "null",
               "string"
             ]
+          },
+          "sourceSystem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "syncedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "creditHold": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -13816,115 +13747,6 @@
             "items": {
               "$ref": "#/components/schemas/OpenInvoice"
             }
-          }
-        }
-      },
-      "CustomerProfileInput": {
-        "required": [
-          "name",
-          "legalName",
-          "segment",
-          "territoryId",
-          "contactPerson",
-          "phone",
-          "city",
-          "address",
-          "latitude",
-          "longitude",
-          "geofenceMeters",
-          "taxNumber",
-          "commercialRegister",
-          "notes"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "legalName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "segment": {
-            "$ref": "#/components/schemas/CustomerSegment"
-          },
-          "territoryId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "contactPerson": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "phone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "city": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "address": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "latitude": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "longitude": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "null",
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "geofenceMeters": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "taxNumber": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "commercialRegister": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "notes": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -15499,6 +15321,69 @@
             "format": "int32"
           },
           "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FieldProfileRequest": {
+        "required": [
+          "segment",
+          "territoryId",
+          "contactPerson",
+          "latitude",
+          "longitude",
+          "geofenceMeters",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "segment": {
+            "$ref": "#/components/schemas/CustomerSegment"
+          },
+          "territoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contactPerson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "geofenceMeters": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notes": {
             "type": [
               "null",
               "string"
@@ -26278,24 +26163,6 @@
               "string"
             ],
             "format": "double"
-          }
-        }
-      },
-      "StatusRequest": {
-        "required": [
-          "status",
-          "reason"
-        ],
-        "type": "object",
-        "properties": {
-          "status": {
-            "$ref": "#/components/schemas/CustomerStatus"
-          },
-          "reason": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },

@@ -156,6 +156,11 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<int?>("GeofenceMeters")
                         .HasColumnType("int");
 
@@ -209,8 +214,16 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime?>("SourceModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid?>("SourceProspectId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceSystem")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -220,6 +233,9 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                     b.Property<string>("StatusReason")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("SyncedAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("TaxNumber")
                         .HasMaxLength(50)
@@ -238,6 +254,11 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("CompanyId", "BranchId", "Status");
+
+                    b.HasIndex("CompanyId", "SourceSystem", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Customers_External")
+                        .HasFilter("[ExternalId] IS NOT NULL");
 
                     b.ToTable("Customers", "crm", t =>
                         {

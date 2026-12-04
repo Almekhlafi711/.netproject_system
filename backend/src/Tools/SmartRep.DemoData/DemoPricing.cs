@@ -12,8 +12,7 @@ namespace SmartRep.DemoData;
 /// </summary>
 internal static class DemoPricing
 {
-    /// <returns>معرّفات القوائم حسب الرمز (WHL جملة، RTL تجزئة، SPM سوبرماركت).</returns>
-    public static async Task<IReadOnlyDictionary<string, Guid>> SeedAsync(IServiceProvider services, Guid companyId, CancellationToken ct)
+    public static async Task SeedAsync(IServiceProvider services, Guid companyId, CancellationToken ct)
     {
         var db = services.GetRequiredService<CatalogDbContext>();
         var lists = await db.PriceLists.IgnoreQueryFilters().Include(l => l.Lines).Where(l => l.CompanyId == companyId).ToListAsync(ct);
@@ -46,6 +45,5 @@ internal static class DemoPricing
         }
 
         await db.SaveChangesAsync(ct);
-        return lists.ToDictionary(l => l.Code, l => l.Id);
     }
 }

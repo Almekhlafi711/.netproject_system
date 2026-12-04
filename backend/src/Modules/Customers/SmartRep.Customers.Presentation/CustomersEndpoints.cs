@@ -20,9 +20,12 @@ public sealed record CustomerListRequest(
     int Page = 1, int PageSize = PageRequest.DefaultPageSize, string? Search = null,
     CustomerStatus? Status = null, CustomerSegment? Segment = null, Guid? TerritoryId = null, Guid? RepId = null, bool? Unassigned = null);
 
-public sealed record CreditTermsRequest(decimal CreditLimit, int PaymentTermDays, Guid? PriceListId);
+/// <summary>الحقول المحلية للعميل؛ خطا العرض والطول معاً أو لا شيء.</summary>
+public sealed record FieldProfileRequest(
+    CustomerSegment Segment, Guid? TerritoryId, string? ContactPerson, decimal? Latitude, decimal? Longitude, int? GeofenceMeters, string? Notes);
 
-public sealed record StatusRequest(CustomerStatus Status, string? Reason);
+/// <summary>السبب إلزامي عند الإيقاف.</summary>
+public sealed record CreditHoldRequest(bool Hold, string? Reason);
 
 public sealed record LogRequest(int Page = 1, int PageSize = PageRequest.DefaultPageSize, string? Search = null, Guid? RepId = null);
 
@@ -63,26 +66,18 @@ public static class CustomersEndpoints
             .RequirePermission(Permissions.Customers.Read)
             .WithSummary("ملف العميل الكامل مع تاريخ الإسناد");
 
-        customers.MapPost("", async (CreateCustomerCommand c, ICommandHandler<CreateCustomerCommand, Guid> h, CancellationToken ct) =>
-                (await h.Handle(c, ct)).ToCreated(id => $"/api/v1/crm/customers/{id}"))
+        // بيانات العميل الأساسية من الـ ERP (ADR-0009): هنا الحقول المحلية فقط، وإيقاف الآجل الميداني (D3.2)
+        customers.MapPut("{id:guid}/field-profile", async (Guid id, FieldProfileRequest r, ICommandHandler<UpdateFieldProfileCommand> h, CancellationToken ct) =>
+                (await h.Handle(new UpdateFieldProfileCommand(id, r.Segment, r.TerritoryId, r.ContactPerson, r.Latitude, r.Longitude, r.GeofenceMeters, r.Notes), ct)).ToNoContent())
             .RequirePermission(Permissions.Customers.Manage)
-            .WithSummary("فتح ملف عميل (برمز متسلسل من الخادم)")
+            .WithSummary("تعديل الحقول المحلية: الشريحة والمنطقة والموقع المؤكد ونطاقه والملاحظات")
             .ProducesValidationProblem();
 
-        customers.MapPut("{id:guid}", async (Guid id, CustomerProfileInput profile, ICommandHandler<UpdateCustomerCommand> h, CancellationToken ct) =>
-                (await h.Handle(new UpdateCustomerCommand(id, profile), ct)).ToNoContent())
+        customers.MapPut("{id:guid}/credit-hold", async (Guid id, CreditHoldRequest r, ICommandHandler<SetCreditHoldCommand> h, CancellationToken ct) =>
+                (await h.Handle(new SetCreditHoldCommand(id, r.Hold, r.Reason), ct)).ToNoContent())
             .RequirePermission(Permissions.Customers.Manage)
-            .WithSummary("تعديل بيانات العميل وموقعه");
-
-        customers.MapPut("{id:guid}/credit", async (Guid id, CreditTermsRequest r, ICommandHandler<UpdateCreditTermsCommand> h, CancellationToken ct) =>
-                (await h.Handle(new UpdateCreditTermsCommand(id, r.CreditLimit, r.PaymentTermDays, r.PriceListId), ct)).ToNoContent())
-            .RequirePermission(Permissions.Customers.Manage)
-            .WithSummary("تعديل الحد الائتماني وأجل السداد وقائمة الأسعار");
-
-        customers.MapPut("{id:guid}/status", async (Guid id, StatusRequest r, ICommandHandler<SetCustomerStatusCommand> h, CancellationToken ct) =>
-                (await h.Handle(new SetCustomerStatusCommand(id, r.Status, r.Reason), ct)).ToNoContent())
-            .RequirePermission(Permissions.Customers.Manage)
-            .WithSummary("إيقاف العميل بسبب أو إعادة تفعيله (لا حذف)");
+            .WithSummary("إيقاف البيع الآجل الميداني بسبب أو رفعه (D3.2)")
+            .ProducesValidationProblem();
     }
 
     private static void MapAssignments(RouteGroupBuilder assignments)

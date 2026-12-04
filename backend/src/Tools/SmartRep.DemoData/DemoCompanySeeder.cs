@@ -7,10 +7,8 @@ using SmartRep.Customers.Domain.Customers;
 using SmartRep.Customers.Infrastructure;
 using SmartRep.Customers.Infrastructure.Persistence;
 using SmartRep.Identity.Infrastructure;
-using SmartRep.Organization.Infrastructure;
 using SmartRep.Organization.Infrastructure.Persistence;
 using SmartRep.Planning.Infrastructure;
-using SmartRep.Planning.Infrastructure.Persistence;
 
 namespace SmartRep.DemoData;
 
@@ -22,9 +20,9 @@ public static class DemoDataServiceCollectionExtensions
 }
 
 /// <summary>
-/// شركة التوزيع التجريبية كاملة (نُقلت من مسار تشغيل الخادم في المرحلة 0.5): الشركة والفروع والأصناف وقوائم الأسعار من المحاكي
-/// بالمزامنة، والهيكل والمستخدمون لكل دور، وضوابط التسعير المحلية والعملاء والخطط والمخزون، وتاريخ المبيعات والأهداف وقناة
-/// الشركاء. كل خطوة آمنة للتكرار.
+/// شركة التوزيع التجريبية كاملة (نُقلت من مسار تشغيل الخادم في المرحلة 0.5): الشركة والفروع والأصناف وقوائم الأسعار والعملاء
+/// من المحاكي بالمزامنة، والهيكل والمستخدمون لكل دور، وضوابط التسعير المحلية وحقول العملاء المحلية وإسنادهم والخطط والمخزون،
+/// وتاريخ المبيعات والأهداف وقناة الشركاء. كل خطوة آمنة للتكرار.
 /// ينتقل كل جزء منها عند المرور بوحدته: البيانات الأساسية إلى المحاكي عبر المزامنة، والتاريخ يبقى هنا.
 /// </summary>
 public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopmentDataSeeder
@@ -84,7 +82,7 @@ public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopme
         await DemoOrganization.AssignSupervisorAsync(services, teamA, ids["sup1"], ct);
         await DemoOrganization.AssignSupervisorAsync(services, teamB, ids["sup2"], ct);
 
-        var priceLists = await DemoPricing.SeedAsync(services, companyId, ct);
+        await DemoPricing.SeedAsync(services, companyId, ct);
 
         // وسط صنعاء يخدمه مندوب من كل فريق
         DemoRep[] reps =
@@ -96,8 +94,8 @@ public sealed class DemoCompanySeeder(IConfiguration configuration) : IDevelopme
             new(ids["rep2"], "خالد العنسي", teamA, "T-C"),
             new(ids["rep4"], "ياسر المقطري", teamB, "T-C"),
         ];
-        await services.GetRequiredService<CustomersSeeder>()
-            .SeedDemoAsync(companyId, hqBranchId, structure.Territories, reps, priceLists, ids["salesmgr"], ct);
+        await DemoCustomers.SeedAsync(services, companyId, structure.Territories, reps, ids["salesmgr"], ct);
+        await services.GetRequiredService<CustomersSeeder>().SeedDemoAsync(companyId, hqBranchId, structure.Territories, reps, ct);
 
         // الزرع يعمل بلا مستخدم، فنقرأ عملاء كل مندوب مباشرة (دون مرشح النطاق) لنبني خططهم التجريبية
         var crm = services.GetRequiredService<CustomersDbContext>();

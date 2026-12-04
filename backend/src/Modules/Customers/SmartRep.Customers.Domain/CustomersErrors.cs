@@ -45,11 +45,28 @@ public static class CustomersErrors
     public static readonly Error RejectReasonRequired = Error.Validation(
         "Customers.RejectReasonRequired", "سبب الرفض مطلوب.");
 
-    public static readonly Error SuspendReasonRequired = Error.Validation(
-        "Customers.SuspendReasonRequired", "سبب الإيقاف مطلوب.");
+    public static readonly Error IncompleteLocation = Error.Validation(
+        "Customers.IncompleteLocation", "أدخل خطي العرض والطول معاً.");
 
-    public static readonly Error AlreadyInStatus = Error.Conflict(
-        "Customers.AlreadyInStatus", "العميل في هذه الحالة مسبقاً.");
+    public static readonly Error CreditHoldReasonRequired = Error.Validation(
+        "Customers.CreditHoldReasonRequired", "سبب إيقاف البيع الآجل مطلوب.");
+
+    // ما يرد من الـ ERP ولا يُطبَّق: يُسجَّل في أخطاء المزامنة بسببه، ويُعاد في التشغيل التالي
+
+    public static Error InvalidCode(string code) => Error.Validation(
+        "Customers.InvalidCode", $"رمز العميل «{code}» غير صالح: حروف لاتينية وأرقام وشرطة، حتى 20.");
+
+    public static Error InvalidSourceData(string what) => Error.Validation(
+        "Customers.InvalidSourceData", $"بيانات غير صالحة من الـ ERP: {what}.");
+
+    public static Error LinkedElsewhere(string code) => Error.Conflict(
+        "Customers.LinkedElsewhere", $"العميل «{code}» مربوط بسجل آخر في الـ ERP.");
+
+    public static Error UnknownBranch(string customerCode, string branchCode) => Error.Validation(
+        "Customers.UnknownBranch", $"فرع العميل «{customerCode}» برمز «{branchCode}» لا يقابل فرعاً نشطاً عندنا.");
+
+    public static Error UnknownPriceList(string customerCode, string priceListCode) => Error.Validation(
+        "Customers.UnknownPriceList", $"قائمة أسعار العميل «{customerCode}» برمز «{priceListCode}» لم تصل من مجال المبيعات.");
 
     public static readonly Error InvalidTiers = Error.Validation(
         "Customers.InvalidTiers", "شرائح الحوافز يجب أن تكون بكميات مختلفة تصاعدية ونسب بين 0 و30%.");

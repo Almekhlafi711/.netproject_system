@@ -21,7 +21,7 @@ public interface ICustomersDbContext : IUnitOfWork
     DbSet<Partner> Partners { get; }
 }
 
-/// <summary>توليد رموز متسلسلة للعملاء والشركاء (C-00001، P-0001) من الخادم لا من الواجهة.</summary>
+/// <summary>توليد رموز متسلسلة محلية (عميل من مستهدف N-00001، موزع D-0001، وكيل A-0001) من الخادم لا من الواجهة.</summary>
 public interface ICodeGenerator
 {
     Task<string> NextAsync(Guid companyId, string prefix, int digits, CancellationToken cancellationToken);

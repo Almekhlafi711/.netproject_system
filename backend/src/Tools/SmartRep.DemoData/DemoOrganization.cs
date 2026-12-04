@@ -22,12 +22,14 @@ internal static class DemoOrganization
 
     public static async Task<DemoStructure> SeedAsync(IServiceProvider services, Guid companyId, CancellationToken ct)
     {
-        // المسارات التي يحتاجها العرض بترتيب اعتمادياتها (الأصناف قبل الأسعار)؛ كل وحدة تالية تضيف هنا مساراتها
+        // المسارات التي يحتاجها العرض بترتيب اعتمادياتها (الأصناف قبل الأسعار، والفروع والأسعار قبل العملاء)؛ كل وحدة تالية
+        // تضيف هنا مساراتها
         var sync = services.GetRequiredService<SyncOrchestrator>();
         foreach (var feed in new[]
                  {
                      SyncFeedCatalog.Names.Company, SyncFeedCatalog.Names.Branches,
                      SyncFeedCatalog.Names.ProductCategories, SyncFeedCatalog.Names.Products, SyncFeedCatalog.Names.PriceLists,
+                     SyncFeedCatalog.Names.Customers,
                  })
         {
             await sync.RunForCompanyAsync(companyId, feed, "أداة بيانات العرض", ct);

@@ -164,7 +164,7 @@ public static class Permissions
         new(Catalog.PricesManage, "catalog", "ضبط الحدود الدنيا للأسعار وقواعد الخصم"),
 
         new(Customers.Read, "customers", "عرض العملاء"),
-        new(Customers.Manage, "customers", "إدارة بيانات العملاء"),
+        new(Customers.Manage, "customers", "الحقول المحلية للعملاء وإيقاف الآجل الميداني"),
         new(Customers.Assign, "customers", "إسناد العملاء وتحويلهم"),
         new(Customers.ProspectSubmit, "customers", "رفع عميل مستهدف"),
         new(Customers.ProspectReview, "customers", "مراجعة العملاء المستهدفين"),

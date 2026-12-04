@@ -21,6 +21,12 @@ public interface ICatalogDirectory
 {
     Task<DirectoryPriceList?> GetPriceListAsync(Guid priceListId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// قوائم أسعار الشركة كلها، النشطة والموقوفة، دون مرشح النطاق: لمزامنة العملاء التي تعمل بلا مستخدم وتربط العميل بقائمته
+    /// برمزها في الـ ERP.
+    /// </summary>
+    Task<IReadOnlyList<DirectoryPriceList>> GetCompanyPriceListsAsync(Guid companyId, CancellationToken cancellationToken);
+
     Task<IReadOnlyDictionary<Guid, string>> GetPriceListNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<DirectoryProduct>> GetProductsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);

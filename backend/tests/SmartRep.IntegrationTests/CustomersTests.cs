@@ -111,9 +111,10 @@ public sealed class CustomersTests(SmartRepApiFactory factory)
         approved.StatusCode.ShouldBe(HttpStatusCode.OK);
         var customerId = await approved.Content.ReadFromJsonAsync<Guid>(ct);
 
-        // أُسند للمندوب الذي استقطبه، فيراه في عملائه برمز متسلسل من الخادم
+        // أُسند للمندوب الذي استقطبه، فيراه في عملائه برمز محلي متسلسل من الخادم، غير رموز الـ ERP (C-) فلا يُربط بعميل آخر
+        // هناك بالرمز حتى يصير طلب إنشاء في الـ ERP (F3.7)
         var mine = await rep.GetFromJsonAsync<CustomerDetail>($"/api/v1/crm/customers/{customerId}", ct);
-        mine!.Code.ShouldStartWith("C-");
+        mine!.Code.ShouldStartWith("N-");
         mine.Assignments.ShouldHaveSingleItem().IsCurrent.ShouldBeTrue();
 
         // لا يُراجَع مرتين

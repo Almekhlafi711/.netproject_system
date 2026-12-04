@@ -24,7 +24,7 @@
 | `catalog.prices.manage` | ضبط الحدود الدنيا للأسعار وقواعد الخصم |  |  | ✓ |  |  |  |  |  |
 | **customers** | | | | | | | | | |
 | `customers.customers.read` | عرض العملاء | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |
-| `customers.customers.manage` | إدارة بيانات العملاء |  |  | ✓ |  |  |  |  |  |
+| `customers.customers.manage` | الحقول المحلية للعملاء وإيقاف الآجل الميداني |  |  | ✓ |  |  |  |  |  |
 | `customers.assignments.manage` | إسناد العملاء وتحويلهم |  | ✓ | ✓ |  |  |  |  |  |
 | `customers.prospects.submit` | رفع عميل مستهدف | ✓ |  |  |  |  |  |  |  |
 | `customers.prospects.review` | مراجعة العملاء المستهدفين |  | ✓ | ✓ |  |  |  |  |  |
@@ -114,7 +114,7 @@
 
 ## 4. نقاط الـ API المحمية بصلاحية
 
-207 نقطة من 226. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
+205 نقطة من 224. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
 
 ### `archive`
 
@@ -155,12 +155,10 @@
 | GET | `/api/v1/crm/assignments/log` | `customers.customers.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
 | GET | `/api/v1/crm/assignments/reps` | `customers.customers.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
 | GET | `/api/v1/crm/customers` | `customers.customers.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| POST | `/api/v1/crm/customers` | `customers.customers.manage` | مدير المبيعات |
 | GET | `/api/v1/crm/customers/stats` | `customers.customers.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
 | GET | `/api/v1/crm/customers/{id:guid}` | `customers.customers.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| PUT | `/api/v1/crm/customers/{id:guid}` | `customers.customers.manage` | مدير المبيعات |
-| PUT | `/api/v1/crm/customers/{id:guid}/credit` | `customers.customers.manage` | مدير المبيعات |
-| PUT | `/api/v1/crm/customers/{id:guid}/status` | `customers.customers.manage` | مدير المبيعات |
+| PUT | `/api/v1/crm/customers/{id:guid}/credit-hold` | `customers.customers.manage` | مدير المبيعات |
+| PUT | `/api/v1/crm/customers/{id:guid}/field-profile` | `customers.customers.manage` | مدير المبيعات |
 | GET | `/api/v1/crm/partners` | `customers.customers.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
 | POST | `/api/v1/crm/partners` | `customers.partners.manage` | مدير المبيعات |
 | PUT | `/api/v1/crm/partners/{id:guid}` | `customers.partners.manage` | مدير المبيعات |

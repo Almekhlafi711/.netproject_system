@@ -43,9 +43,6 @@ public static class CatalogErrors
     public static Error LinkedElsewhere(string code) => Error.Conflict(
         "Catalog.LinkedElsewhere", $"«{code}» مربوط بسجل آخر في الـ ERP.");
 
-    public static Error CodeTaken(string code) => Error.Conflict(
-        "Catalog.CodeTaken", $"الرمز «{code}» لسجل آخر مربوط بالـ ERP.");
-
     public static Error UnknownProductsInList(string listCode, IEnumerable<string> productCodes) => Error.Validation(
         "Catalog.UnknownProductsInList",
         $"قائمة الأسعار «{listCode}» فيها أصناف لم تصل من مجال المخزون: {string.Join("، ", productCodes)}.");

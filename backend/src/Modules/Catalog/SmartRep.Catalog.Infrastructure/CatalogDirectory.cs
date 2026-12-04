@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Catalog.Infrastructure.Persistence;
 
@@ -12,6 +13,12 @@ internal sealed class CatalogDirectory(CatalogDbContext db) : ICatalogDirectory
             .Where(l => l.Id == priceListId)
             .Select(l => new DirectoryPriceList(l.Id, l.Code, l.Name, l.IsActive, l.IsDefault))
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<DirectoryPriceList>> GetCompanyPriceListsAsync(Guid companyId, CancellationToken cancellationToken) =>
+        await db.PriceLists.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(l => l.CompanyId == companyId)
+            .Select(l => new DirectoryPriceList(l.Id, l.Code, l.Name, l.IsActive, l.IsDefault))
+            .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, string>> GetPriceListNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         ids.Count == 0

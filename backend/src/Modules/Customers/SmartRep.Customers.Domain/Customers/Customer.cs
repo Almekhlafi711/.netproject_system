@@ -1,67 +1,27 @@
+using System.Text.RegularExpressions;
 using SmartRep.SharedKernel.Domain;
 using SmartRep.SharedKernel.Primitives;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Customers.Domain.Customers;
 
-/// <summary>شريحة العميل: تؤثر في قائمة أسعاره، وفي تحليل ربحية القنوات (FR-32).</summary>
-public enum CustomerSegment
-{
-    Retail = 0,
-    Wholesale = 1,
-    Supermarket = 2,
-    HoReCa = 3,
-    Kiosk = 4,
-    Institution = 5,
-}
-
 /// <summary>
-/// دورة حياة العميل (القسم 3.8.5): يصبح نشطاً بعد مراجعة المستهدف، ويُوقف ويُعاد تفعيله،
-/// ولا يُحذف في أي مسار فيبقى تاريخه متاحاً للتحليل.
+/// العميل (FR-02): نسخة قراءة من مجال العملاء في الـ ERP (ADR-0009) ببياناته التجارية وحده الائتماني وأجله وقائمة أسعاره
+/// وفرعه وحالته، ومعها حقول محلية لا تمسها المزامنة: الموقع ونطاقه، الشريحة والمنطقة، الملاحظات، إيقاف البيع الآجل
+/// الميداني (D3.2)، وتاريخ إسناده للمناديب كاملاً (FR-07). الإسناد الحالي منسوخ في حقول Current* لتسريع مرشح نطاق البيانات
+/// («عملائي» للمندوب، «عملاء فريقي» للمشرف).
 /// </summary>
-public enum CustomerStatus
+public sealed class Customer : AuditableAggregateRoot, IExternallyOwned
 {
-    Active = 0,
-    Suspended = 1,
-}
+    public const int CodeMaxLength = 20;
 
-/// <summary>من يتحمل متابعة دين العميل القائم عند تحويله لمندوب آخر (FR-07).</summary>
-public enum DebtResponsibility
-{
-    /// <summary>الديون السابقة تبقى على المندوب السابق حتى تحصيلها، والجديد مسؤول عمّا يبيعه هو.</summary>
-    PreviousRep = 0,
+    public const decimal MaxCreditLimit = 1_000_000_000;
 
-    /// <summary>ينتقل الرصيد القائم كله إلى مسؤولية المندوب الجديد.</summary>
-    NewRep = 1,
-}
+    /// <summary>سبب الحالة حين يوقف الـ ERP العميل.</summary>
+    public const string StoppedInErp = "موقوف في الـ ERP";
 
-/// <summary>المندوب كما يُحفظ مع الإسناد: معرّفه واسمه وفريقه لحظة الإسناد.</summary>
-public sealed record RepInfo(Guid UserId, string Name, Guid? TeamId);
+    private static readonly Regex CodePattern = new("^[A-Z0-9-]+$", RegexOptions.CultureInvariant);
 
-/// <summary>بيانات العميل القابلة للتعديل (FR-02).</summary>
-public sealed record CustomerProfile(
-    string Name,
-    string? LegalName,
-    CustomerSegment Segment,
-    Guid? TerritoryId,
-    string? ContactPerson,
-    string? Phone,
-    string? City,
-    string? Address,
-    decimal? Latitude,
-    decimal? Longitude,
-    int? GeofenceMeters,
-    string? TaxNumber,
-    string? CommercialRegister,
-    string? Notes);
-
-/// <summary>
-/// العميل (FR-02): بياناته وموقعه ونطاقه الجغرافي وحده الائتماني وقائمة أسعاره وحالته،
-/// مع تاريخ إسناده للمناديب كاملاً (FR-07). الإسناد الحالي منسوخ في حقول Current* لتسريع
-/// مرشح نطاق البيانات («عملائي» للمندوب، «عملاء فريقي» للمشرف).
-/// </summary>
-public sealed class Customer : AuditableAggregateRoot
-{
     private readonly List<CustomerAssignment> _assignments = [];
 
     private Customer(Guid id, Guid companyId, Guid branchId, string code)
@@ -127,8 +87,16 @@ public sealed class Customer : AuditableAggregateRoot
 
     public CustomerStatus Status { get; private set; }
 
-    /// <summary>سبب آخر تغيير في حالة العميل (إيقاف، إعادة تفعيل).</summary>
+    /// <summary>سبب الإيقاف (من الـ ERP)؛ فارغ للعميل النشط.</summary>
     public string? StatusReason { get; private set; }
+
+    public string? ExternalId { get; private set; }
+
+    public string? SourceSystem { get; private set; }
+
+    public DateTime? SyncedAtUtc { get; private set; }
+
+    public DateTime? SourceModifiedAtUtc { get; private set; }
 
     /// <summary>المندوب المسند إليه العميل حالياً؛ نسخة من آخر إسناد لتسريع الاستعلام والنطاق.</summary>
     public Guid? CurrentRepId { get; private set; }
@@ -142,7 +110,10 @@ public sealed class Customer : AuditableAggregateRoot
     /// <summary>العميل المستهدف الذي تحوّل إلى هذا العميل (FR-03)، لتتبع مصدره.</summary>
     public Guid? SourceProspectId { get; private set; }
 
-    /// <summary>تجميد البيع الآجل (FR-31): يُفرض بتوصية معتمدة، فلا يُباع له إلا نقداً حتى يُرفع.</summary>
+    /// <summary>
+    /// إيقاف البيع الآجل الميداني (D3.2، FR-31): محلي، بقرار مدير المبيعات أو بتوصية معتمدة، فلا يُباع له إلا نقداً حتى يُرفع.
+    /// أما إيقاف العميل في الـ ERP فيمنع كل بيع (<see cref="Status"/>).
+    /// </summary>
     public bool CreditHold { get; private set; }
 
     /// <summary>سبب إيقاف البيع الآجل.</summary>
@@ -167,15 +138,107 @@ public sealed class Customer : AuditableAggregateRoot
 
     public IReadOnlyCollection<CustomerAssignment> Assignments => _assignments.AsReadOnly();
 
+    /// <summary>
+    /// عميل محلي من مستهدف معتمد (FR-03)، برمز محلي لا يتقاطع مع رموز الـ ERP، حتى يصير الاعتماد طلب إنشاء في الـ ERP (F3.7).
+    /// </summary>
     public static Customer Create(Guid companyId, Guid branchId, string code, CustomerProfile profile, decimal creditLimit, int paymentTermDays, Guid? priceListId, Guid? sourceProspectId = null)
     {
         var customer = new Customer(SequentialGuid.New(), companyId, branchId, code) { SourceProspectId = sourceProspectId };
         customer.Update(profile);
-        customer.SetCommercialTerms(creditLimit, paymentTermDays, priceListId);
+        customer.CreditLimit = creditLimit;
+        customer.PaymentTermDays = paymentTermDays;
+        customer.PriceListId = priceListId;
         return customer;
     }
 
-    public void Update(CustomerProfile profile)
+    public static Result<Customer> FromSource(
+        Guid companyId, string externalId, string sourceSystem, CustomerSourceData data, DateTime sourceModifiedAtUtc, DateTime nowUtc)
+    {
+        // الرمز يُكتب في التطبيق بعد التحقق منه؛ وغيابه علامة السجل الجديد
+        var customer = new Customer(SequentialGuid.New(), companyId, data.BranchId, code: null!);
+        var applied = customer.ApplyFromSource(externalId, sourceSystem, data, sourceModifiedAtUtc, nowUtc);
+        return applied.IsFailure ? applied.Error : customer;
+    }
+
+    /// <summary>
+    /// تطبيق نسخة واردة من الـ ERP (أو ربط عميل محلي قائم بالرمز، فيبقى معرّفه وإسناده وفواتيره وزياراته). لا يكتب إلا ما
+    /// يملكه الـ ERP؛ والنسخة الأقدم من المحفوظة لا تُطبَّق، والإيقاف هناك يُقبل دائماً. وإن نقله الـ ERP إلى فرع آخر فُرِّغت
+    /// منطقته (مناطق الفرع السابق).
+    /// </summary>
+    public Result<SourceChange> ApplyFromSource(
+        string externalId, string sourceSystem, CustomerSourceData data, DateTime sourceModifiedAtUtc, DateTime nowUtc)
+    {
+        var code = data.Code.Trim().ToUpperInvariant();
+        if (code.Length is 0 or > CodeMaxLength || !CodePattern.IsMatch(code))
+        {
+            return CustomersErrors.InvalidCode(data.Code);
+        }
+
+        if (Invalid(code, data) is { } reason)
+        {
+            return CustomersErrors.InvalidSourceData(reason);
+        }
+
+        if (this.IsLinkedElsewhere(externalId, sourceSystem))
+        {
+            return CustomersErrors.LinkedElsewhere(Code);
+        }
+
+        if (this.HasNewerThan(sourceModifiedAtUtc))
+        {
+            return SourceChange.Unchanged;
+        }
+
+        var wasActive = Status == CustomerStatus.Active;
+        var isNew = Code is null;
+        if (BranchId != data.BranchId)
+        {
+            TerritoryId = null;
+        }
+
+        ExternalId = externalId;
+        SourceSystem = sourceSystem;
+        Code = code;
+        Name = data.Name.Trim();
+        LegalName = Clean(data.LegalName);
+        Phone = Clean(data.Phone);
+        City = Clean(data.City);
+        Address = Clean(data.Address);
+        TaxNumber = Clean(data.TaxNumber);
+        CommercialRegister = Clean(data.CommercialRegister);
+        CreditLimit = data.CreditLimit;
+        PaymentTermDays = data.PaymentTermDays;
+        PriceListId = data.PriceListId;
+        BranchId = data.BranchId;
+        Status = data.IsActive ? CustomerStatus.Active : CustomerStatus.Suspended;
+        StatusReason = data.IsActive ? null : StoppedInErp;
+        SourceModifiedAtUtc = sourceModifiedAtUtc;
+        SyncedAtUtc = nowUtc;
+
+        return isNew || wasActive == data.IsActive ? SourceChange.Updated
+            : data.IsActive ? SourceChange.Reactivated
+            : SourceChange.Deactivated;
+    }
+
+    /// <summary>ما تملكه المنصة (D3.5): الشريحة والمنطقة والموقع ونطاقه ومن يُسأل عنه والملاحظات. المزامنة لا تمسها.</summary>
+    public Result UpdateFieldProfile(CustomerFieldProfile profile)
+    {
+        if (profile.Latitude.HasValue != profile.Longitude.HasValue)
+        {
+            return Result.Failure(CustomersErrors.IncompleteLocation);
+        }
+
+        Segment = profile.Segment;
+        TerritoryId = profile.TerritoryId;
+        ContactPerson = Clean(profile.ContactPerson);
+        Latitude = profile.Latitude;
+        Longitude = profile.Longitude;
+        GeofenceMeters = profile.GeofenceMeters;
+        Notes = Clean(profile.Notes);
+        return Result.Success();
+    }
+
+    private void Update(CustomerProfile profile)
     {
         Name = profile.Name.Trim();
         LegalName = Clean(profile.LegalName);
@@ -191,13 +254,6 @@ public sealed class Customer : AuditableAggregateRoot
         TaxNumber = Clean(profile.TaxNumber);
         CommercialRegister = Clean(profile.CommercialRegister);
         Notes = Clean(profile.Notes);
-    }
-
-    public void SetCommercialTerms(decimal creditLimit, int paymentTermDays, Guid? priceListId)
-    {
-        CreditLimit = creditLimit;
-        PaymentTermDays = paymentTermDays;
-        PriceListId = priceListId;
     }
 
     /// <summary>
@@ -250,94 +306,16 @@ public sealed class Customer : AuditableAggregateRoot
         return true;
     }
 
-    public Result Suspend(string reason)
-    {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            return Result.Failure(CustomersErrors.SuspendReasonRequired);
-        }
-
-        if (Status == CustomerStatus.Suspended)
-        {
-            return Result.Failure(CustomersErrors.AlreadyInStatus);
-        }
-
-        Status = CustomerStatus.Suspended;
-        StatusReason = reason.Trim();
-        return Result.Success();
-    }
-
-    public Result Reactivate()
-    {
-        if (Status == CustomerStatus.Active)
-        {
-            return Result.Failure(CustomersErrors.AlreadyInStatus);
-        }
-
-        Status = CustomerStatus.Active;
-        StatusReason = null;
-        return Result.Success();
-    }
+    private static string? Invalid(string code, CustomerSourceData data) =>
+        string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200 ? $"اسم العميل «{code}» فارغ أو أطول من 200 حرف"
+        : data.CreditLimit is < 0 or > MaxCreditLimit ? $"الحد الائتماني للعميل «{code}» خارج 0–{MaxCreditLimit:N0}"
+        : data.PaymentTermDays is < 0 or > 365 ? $"أجل السداد للعميل «{code}» خارج 0–365 يوماً"
+        : data.LegalName?.Trim().Length > 200 ? $"الاسم القانوني للعميل «{code}» أطول من 200 حرف"
+        : data.Phone?.Trim().Length > 30 ? $"هاتف العميل «{code}» أطول من 30 حرفاً"
+        : data.City?.Trim().Length > 80 ? $"مدينة العميل «{code}» أطول من 80 حرفاً"
+        : data.Address?.Trim().Length > 300 ? $"عنوان العميل «{code}» أطول من 300 حرف"
+        : data.TaxNumber?.Trim().Length > 50 || data.CommercialRegister?.Trim().Length > 50 ? $"الرقم الضريبي أو السجل التجاري للعميل «{code}» أطول من 50 حرفاً"
+        : null;
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-}
-
-/// <summary>
-/// فترة إسناد العميل لمندوب. سجل تاريخي: يُنشأ ثم تُغلق فترته عند التحويل، ولا يُحذف أبداً (BR-04).
-/// </summary>
-public sealed class CustomerAssignment : Entity
-{
-    internal CustomerAssignment(
-        Guid id, Guid customerId, RepInfo rep, DateOnly validFrom, DebtResponsibility? debt, string? reason,
-        Guid assignedById, string assignedByName, string? previousRepName, DateTime assignedAtUtc)
-        : base(id)
-    {
-        CustomerId = customerId;
-        RepId = rep.UserId;
-        RepName = rep.Name;
-        TeamId = rep.TeamId;
-        ValidFrom = validFrom;
-        DebtResponsibility = debt;
-        Reason = reason;
-        AssignedById = assignedById;
-        AssignedByName = assignedByName;
-        PreviousRepName = previousRepName;
-        AssignedAtUtc = assignedAtUtc;
-    }
-
-    private CustomerAssignment()
-    {
-    }
-
-    public Guid CustomerId { get; private set; }
-
-    public Guid RepId { get; private set; }
-
-    public string RepName { get; private set; } = null!;
-
-    public Guid? TeamId { get; private set; }
-
-    public DateOnly ValidFrom { get; private set; }
-
-    /// <summary>فارغ = الإسناد الحالي.</summary>
-    public DateOnly? ValidTo { get; private set; }
-
-    /// <summary>قرار مسؤولية الدين عند التحويل (فارغ في أول إسناد).</summary>
-    public DebtResponsibility? DebtResponsibility { get; private set; }
-
-    public string? Reason { get; private set; }
-
-    /// <summary>اسم المندوب السابق قبل هذا الإسناد (فارغ في الإسناد الأول).</summary>
-    public string? PreviousRepName { get; private set; }
-
-    /// <summary>المستخدم الذي نفّذ الإسناد.</summary>
-    public Guid AssignedById { get; private set; }
-
-    /// <summary>اسم من نفّذ الإسناد (نسخة للعرض).</summary>
-    public string AssignedByName { get; private set; } = null!;
-
-    /// <summary>وقت تنفيذ الإسناد (UTC).</summary>
-    public DateTime AssignedAtUtc { get; private set; }
-
-    internal void Close(DateOnly validTo) => ValidTo = validTo;
 }

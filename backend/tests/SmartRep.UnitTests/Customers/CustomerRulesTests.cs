@@ -4,7 +4,10 @@ using SmartRep.Customers.Domain.Prospects;
 
 namespace SmartRep.UnitTests.Customers;
 
-/// <summary>قواعد العمل الخاصة بالعملاء على مستوى النطاق (بلا قاعدة بيانات). قواعد الأسعار في <c>Catalog/CatalogReplicaTests</c>.</summary>
+/// <summary>
+/// قواعد العمل الخاصة بالعملاء على مستوى النطاق (بلا قاعدة بيانات). نسخة العميل من الـ ERP في <c>CustomerReplicaRulesTests</c>،
+/// وقواعد الأسعار في <c>Catalog/CatalogReplicaTests</c>.
+/// </summary>
 public sealed class CustomerRulesTests
 {
     private static readonly DateTime Now = new(2026, 10, 9, 8, 0, 0, DateTimeKind.Utc);
@@ -55,19 +58,6 @@ public sealed class CustomerRulesTests
 
         customer.AssignTo(RepA, Today, Now, null, DebtResponsibility.PreviousRep, Guid.NewGuid(), "م").Error.Code.ShouldBe("BR-04.AlreadyAssigned");
         customer.AssignTo(RepB, Today.AddDays(5), Now, null, DebtResponsibility.PreviousRep, Guid.NewGuid(), "م").IsFailure.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void Suspend_RequiresReason_AndNeverDeletes()
-    {
-        var customer = NewCustomer();
-
-        customer.Suspend(" ").IsFailure.ShouldBeTrue();
-        customer.Suspend("شيك مرتجع").IsSuccess.ShouldBeTrue();
-        customer.Status.ShouldBe(CustomerStatus.Suspended);
-        customer.IsDeleted.ShouldBeFalse();
-        customer.Reactivate().IsSuccess.ShouldBeTrue();
-        customer.StatusReason.ShouldBeNull();
     }
 
     [Fact]
