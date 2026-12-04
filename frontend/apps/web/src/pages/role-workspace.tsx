@@ -7,7 +7,6 @@ import {
 import { can, Permissions } from "@smartrep/shared";
 import { useAuth } from "../lib/auth";
 import { fmtNumber, toIso, fmtMoney, fmtCompact } from "../lib/format";
-import { api } from "../lib/api";
 import { StatCard } from "../components/ui/card";
 import { Skeleton, stagger } from "../components/ui/motion";
 import { useWorkspace } from "../workspace/workspace";
@@ -16,7 +15,7 @@ import { fieldApi } from "../features/field/field-api";
 import { inventoryApi } from "../features/inventory/inventory-api";
 import { approvalsApi } from "../features/governance/approvals-api";
 import { profitApi } from "../features/profitability/profit-api";
-import { staffingApi } from "../features/admin/identity-api";
+import { identityApi, staffingApi } from "../features/admin/identity-api";
 import { notesApi } from "../features/notes/notes-api";
 import { distributionApi } from "../features/distribution/distribution-api";
 
@@ -62,7 +61,7 @@ export function RoleWorkspace({ extra = [] }: { extra?: ReactNode[] }) {
   const channel = useQuery({ queryKey: ["dist", "overview", "home"], queryFn: () => distributionApi.overview(), enabled: canDist });
   const users = useQuery({
     queryKey: ["identity", "users", "home"], enabled: canUsers,
-    queryFn: () => api.get<{ items: { isActive: boolean; isLockedOut: boolean; mustChangePassword: boolean }[]; totalCount: number }>("/api/v1/identity/users?pageSize=200"),
+    queryFn: () => identityApi.users({ page: 1, pageSize: 200 }),
   });
 
   let i = 0;
@@ -167,7 +166,7 @@ export function RoleWorkspace({ extra = [] }: { extra?: ReactNode[] }) {
     { key: "params", icon: <Scale className="size-4" />, label: "معاملات التكلفة", screen: "profit.parameters", show: has(Permissions.profitability.costParametersManage) },
     { key: "requests", icon: <PackageOpen className="size-4" />, label: "طلبات المخزون", screen: "inventory.requests", show: canStock },
     { key: "users", icon: <Users className="size-4" />, label: "المستخدمون", screen: "admin.users", show: canUsers },
-    { key: "roles", icon: <UserCog className="size-4" />, label: "الأدوار والصلاحيات", screen: "admin.roles", show: has(Permissions.identity.rolesManage) },
+    { key: "roles", icon: <UserCog className="size-4" />, label: "الأدوار والصلاحيات", screen: "admin.roles", show: canUsers },
   ].filter((s) => s.show);
 
   if (cards.length === 0 && attention.length === 0 && shortcuts.length === 0) return null;

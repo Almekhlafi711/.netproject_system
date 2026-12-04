@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAction } from "../../lib/use-action";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Ban, CheckCircle2, Copy, KeyRound, Laptop, Lock, Plus, ShieldCheck, Smartphone, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Copy, KeyRound, Laptop, Lock, Plus, ShieldCheck, ShieldPlus, Smartphone, UserPlus, Users } from "lucide-react";
 import { can, errorMessage, Permissions } from "@smartrep/shared";
 import { useAuth } from "../../lib/auth";
 import { fmtDateTime, fmtRelative } from "../../lib/format";
@@ -16,6 +16,7 @@ import { Drawer, Tabs } from "../../components/ui/overlay";
 import { PageHeader } from "../../components/ui/page-header";
 import { stagger } from "../../components/ui/motion";
 import { confirmAction } from "../../components/ui/confirm";
+import { UserPermissionsPanel } from "./permission-grants";
 import {
   byHierarchy, defaultScopeOf, identityApi, moduleNames, roleTone, scopeInfo, temporaryPassword,
   type AccessInput, type AccessOptions, type ScopeLevel, type UserRow,
@@ -161,7 +162,7 @@ function scopeUnit(u: Pick<UserRow, "scopeLevel" | "branchId" | "teamId" | "ware
 function UserDrawer({ user, options, names, canManage, isMe, onClose, onChanged }: {
   user: UserRow; options: AccessOptions; names: Names; canManage: boolean; isMe: boolean; onClose: () => void; onChanged: (u?: UserRow) => void;
 }) {
-  const [tab, setTab] = useState<"access" | "devices">("access");
+  const [tab, setTab] = useState<"access" | "permissions" | "devices">("access");
   const [resetting, setResetting] = useState(false);
   const active = useAction({
     run: () => identityApi.setActive(user.id, !user.isActive),
@@ -187,20 +188,22 @@ function UserDrawer({ user, options, names, canManage, isMe, onClose, onChanged 
           )}
         </>
       )}>
-      <Tabs active={tab} onChange={setTab} tabs={[{ key: "access", label: "الأدوار والنطاق", icon: <ShieldCheck className="size-4" /> }, { key: "devices", label: "الأجهزة", icon: <Smartphone className="size-4" /> }]} />
+      <Tabs active={tab} onChange={setTab} tabs={[
+        { key: "access", label: "الأدوار والنطاق", icon: <ShieldCheck className="size-4" /> },
+        { key: "permissions", label: "الصلاحيات", icon: <ShieldPlus className="size-4" /> },
+        { key: "devices", label: "الأجهزة", icon: <Smartphone className="size-4" /> },
+      ]} />
       <div className="pt-4">
-        {tab === "access" ? (
-          <AccessEditor user={user} options={options} names={names} readOnly={!canManage} onSaved={onChanged} />
-        ) : (
-          <DevicesPanel userId={user.id} canManage={canManage} />
-        )}
+        {tab === "access" && <AccessEditor user={user} options={options} names={names} readOnly={!canManage} onSaved={onChanged} />}
+        {tab === "permissions" && <UserPermissionsPanel userId={user.id} isMe={isMe} />}
+        {tab === "devices" && <DevicesPanel userId={user.id} canManage={canManage} />}
       </div>
       <ResetPasswordModal user={resetting ? user : null} onClose={() => setResetting(false)} />
     </Drawer>
   );
 }
 
-/** محرر الأدوار والنطاق، مع معاينة الصلاحيات الفعلية والتعارضات قبل الحفظ (الخادم يتحقق مرة أخرى). */
+/** محرر الأدوار والنطاق، مع معاينة صلاحيات الأدوار والتعارضات قبل الحفظ (الخادم يتحقق مرة أخرى). الإضافية في تبويبها. */
 function AccessEditor({ user, options, names, readOnly, onSaved }: {
   user: UserRow | null; options: AccessOptions; names: Names; readOnly?: boolean; onSaved?: (u?: UserRow) => void;
 }) {
@@ -312,7 +315,7 @@ function AccessFields({ access, onChange, options, names, readOnly }: {
 
       <div>
         <p className="mb-2 flex items-center justify-between text-sm font-semibold">
-          الصلاحيات الفعلية <span className="text-xs font-normal text-muted">{effective.size} صلاحية من أدواره · تُطبَّق على {scopeUnit({ ...access }, names) ?? scopeInfo[access.scopeLevel].label}</span>
+          صلاحيات أدواره <span className="text-xs font-normal text-muted">{effective.size} صلاحية · والإضافية في تبويب «الصلاحيات» · تُطبَّق على {scopeUnit({ ...access }, names) ?? scopeInfo[access.scopeLevel].label}</span>
         </p>
         {effective.size === 0 ? (
           <p className="rounded-lg bg-surface-alt p-3 text-sm text-faint">اختر دوراً واحداً على الأقل.</p>

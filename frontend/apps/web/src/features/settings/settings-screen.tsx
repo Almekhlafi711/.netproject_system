@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useAction } from "../../lib/use-action";
 import { Check, Eye, EyeOff, KeyRound, Keyboard, Monitor, Moon, Palette, ShieldCheck, Sun, UserRound, X } from "lucide-react";
+import { postAuthChangePassword } from "@smartrep/api-client";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useTheme, type ThemeChoice } from "../../lib/theme";
@@ -56,12 +57,15 @@ export function SettingsScreen() {
   const valid = rules.every((r) => r.ok) && next === confirm && !!current;
 
   const change = useAction({
-    run: () => api.post<void>("/api/v1/auth/change-password", { currentPassword: current, newPassword: next }),
+    run: () => postAuthChangePassword({ currentPassword: current, newPassword: next }),
     failure: "لم تُغيَّر كلمة المرور",
-    onSuccess: () => {
-      // تغيير كلمة المرور يبطل كل الجلسات (بصمة الأمان)، فنخرج ليدخل المستخدم بكلمته الجديدة
-      toast.success("تم تغيير كلمة المرور", "سجّل الدخول من جديد بكلمة المرور الجديدة.");
-      setTimeout(() => void logout(), 1500);
+    onSuccess: async () => {
+      // F1.3: التغيير ينهي جلسات الأجهزة الأخرى ويُبقي هذا الجهاز. نجدد الجلسة الآن لتوكن بالبصمة الجديدة وملف محدَّث
+      // (لا «يجب تغيير كلمة المرور» بعده)، فيكمل المستخدم عمله دون دخول من جديد
+      setCurrent(""); setNext(""); setConfirm("");
+      const renewed = await api.refreshSession();
+      if (renewed) toast.success("تم تغيير كلمة المرور", "خرجت أجهزتك الأخرى، وبقيت جلستك على هذا الجهاز.");
+      else { toast.success("تم تغيير كلمة المرور", "سجّل الدخول من جديد بكلمة المرور الجديدة."); void logout(); }
     },
   });
 
@@ -105,7 +109,7 @@ export function SettingsScreen() {
           </div>
         </Section>
 
-        <Section card icon={<ShieldCheck className="size-5" />} title="تغيير كلمة المرور" hint="بعد التغيير تُغلق جلساتك على كل الأجهزة وتدخل من جديد.">
+        <Section card icon={<ShieldCheck className="size-5" />} title="تغيير كلمة المرور" hint="بعد التغيير تُغلق جلساتك على أجهزتك الأخرى، وتبقى جلستك على هذا الجهاز.">
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (valid) change.mutate(); }}>
             <Field label="كلمة المرور الحالية" required>
               <TextInput type={show ? "text" : "password"} value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" dir="ltr" />

@@ -51,6 +51,8 @@ const fieldFinance = from(() => import("../features/field/finance-screens"));
 const approvals = from(() => import("../features/governance/approvals-screen"));
 const users = from(() => import("../features/admin/users-screen"));
 const roles = from(() => import("../features/admin/roles-screen"));
+const grants = from(() => import("../features/admin/permission-grants"));
+const signIns = from(() => import("../features/admin/sign-in-events-screen"));
 const staffing = from(() => import("../features/org/staffing-screen"));
 const profitDashboard = from(() => import("../features/profitability/profit-dashboard"));
 const profit = from(() => import("../features/profitability/profit-screens"));
@@ -136,6 +138,8 @@ export const screens: Record<string, Screen> = {
   "archive.requests": archive("ArchiveRequestsScreen"),
   "admin.users": users("UsersScreen"),
   "admin.roles": roles("RolesScreen"),
+  "admin.grants": grants("PermissionGrantsScreen"),
+  "admin.signins": signIns("SignInEventsScreen"),
   "admin.audit": admin("AuditScreen"),
   "admin.policies": admin("PoliciesScreen"),
   "admin.erp": erp("ErpScreen"),

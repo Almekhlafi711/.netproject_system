@@ -8,7 +8,7 @@ export const Permissions = {
   identity: {
     usersRead: "identity.users.read",
     usersManage: "identity.users.manage",
-    rolesManage: "identity.roles.manage",
+    permissionsGrant: "identity.permissions.grant",
   },
   governance: {
     approvalsDecide: "governance.approvals.decide",

@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity, AlertOctagon, CloudUpload, KeyRound, FileMinus2, FileSpreadsheet, Calculator, ListTree, NotebookPen, ScanSearch, SlidersHorizontal, TrendingUp, Trophy, UserRoundCog,
   Archive, ArrowLeftRight, BadgePercent, BellRing, Building2, CalendarRange, CheckCheck, Crosshair, Footprints, MapPinned, Navigation, Route, FileClock, GitBranch, Handshake, LayoutDashboard, Map, Megaphone, MessagesSquare,
-  Package, ScrollText, Boxes, Briefcase, ClipboardList, Inbox, ReceiptText as Receipt, Wallet, BarChart3, FileText, ReceiptText, Scale, ShieldAlert, ShoppingCart, Undo2, ClipboardCheck, Grid3x3, History, PackageOpen, Truck, Warehouse, Settings2, ShieldCheck, Store, Tags, Target, UserCog, Users,
+  Package, ScrollText, Boxes, Briefcase, ClipboardList, Inbox, ReceiptText as Receipt, Wallet, BarChart3, FileText, ReceiptText, Scale, ShieldAlert, ShoppingCart, Undo2, ClipboardCheck, Grid3x3, History, PackageOpen, Truck, Warehouse, Settings2, ShieldCheck, ShieldPlus, LogIn, Store, Tags, Target, UserCog, Users,
 } from "lucide-react";
 import { Permissions } from "@smartrep/shared";
 
@@ -213,6 +213,8 @@ export const navigation: NavNode[] = [
     children: [
       { id: "admin.users", title: "المستخدمون", icon: UserCog, permission: Permissions.identity.usersRead, screen: "admin.users" },
       { id: "admin.roles", title: "الأدوار والصلاحيات", icon: ShieldCheck, permission: Permissions.identity.usersRead, screen: "admin.roles" },
+      { id: "admin.grants", title: "الصلاحيات الإضافية", icon: ShieldPlus, permission: Permissions.identity.usersRead, screen: "admin.grants" },
+      { id: "admin.signins", title: "سجل الدخول", icon: LogIn, permission: Permissions.identity.usersRead, screen: "admin.signins" },
       { id: "admin.audit", title: "سجل التدقيق", icon: ScrollText, permission: Permissions.governance.auditRead, screen: "admin.audit" },
       { id: "admin.policies", title: "السياسات", icon: Settings2, permission: Permissions.governance.policiesManage, screen: "admin.policies" },
       { id: "admin.erp", title: "التكامل مع ERP", icon: CloudUpload, permission: Permissions.integration.manage, screen: "admin.erp" },

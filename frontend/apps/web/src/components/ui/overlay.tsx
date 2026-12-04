@@ -18,6 +18,9 @@ function useDialog(ref: React.RefObject<HTMLDialogElement | null>, open: boolean
   }, [ref, open]);
 }
 
+// تنبيه: React يوصل حدث close لنافذة متداخلة إلى onClose كل <dialog> أعلى منها في الشجرة، فإغلاق نافذة فُتحت من لوحة
+// جانبية كان يغلق اللوحة معها. لذا لا يُغلق كل عنصر إلا بحدثه هو (e.target هو العنصر نفسه)، كما في النقر خارج اللوحة.
+
 /**
  * نافذة حوار (Modal) مبنية على عنصر <dialog> الأصلي في المتصفح: يحبس التركيز داخلها، يغلق بـ Esc،
  * ويُعلن لقارئات الشاشة كحوار، دون مكتبة خارجية.
@@ -32,7 +35,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={(e) => e.target === ref.current && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       className={`m-auto w-[calc(100%-2rem)] ${size === "lg" ? "max-w-3xl" : "max-w-lg"} rounded-xl bg-surface p-0 text-fg shadow-pop ring-1 ring-line backdrop:bg-[rgb(15_30_48/0.45)]`}
     >
@@ -63,7 +66,7 @@ export function Drawer({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={(e) => e.target === ref.current && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
       className={`m-0 ms-auto h-full max-h-none w-full ${size === "lg" ? "max-w-3xl" : "max-w-xl"} bg-transparent p-0 backdrop:bg-slate-950/40`}
     >

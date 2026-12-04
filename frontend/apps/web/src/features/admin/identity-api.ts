@@ -1,52 +1,81 @@
+import {
+  getIdentityAccessOptions, getIdentityPermissionGrants, getIdentityPermissions, getIdentityRoles, getIdentitySignInEvents, getIdentityUsers,
+  getIdentityUsersByIdDevices, getIdentityUsersByIdPermissions, postIdentityPermissionGrantsByIdRevoke, postIdentityUsers,
+  postIdentityUsersByIdPermissionGrants, postIdentityUsersByIdResetPassword, putIdentityUsersByIdAccess, putIdentityUsersByIdActive,
+  putIdentityUsersByIdDevicesByDeviceId,
+  type AccessOptions as AccessOptionsDto, type DeviceResponse, type GetIdentitySignInEventsParams, type PagedResultOfPermissionGrantItem,
+  type PagedResultOfSignInEventItem, type PagedResultOfUserListItem, type PermissionDefinition, type PermissionGrantItem, type RoleOption as RoleOptionDto,
+  type RoleResponse, type SignInEventItem, type UnitOption as UnitOptionDto, type UserListItem, type UserPermissionsResponse,
+} from "@smartrep/api-client";
 import { api } from "../../lib/api";
 
-// أنواع إدارة المستخدمين والأدوار وتوزيع الفرق (مطابقة لوحدة الهوية في الخادم)
+// أنواع إدارة المستخدمين والأدوار: من العميل المولَّد من العقد (F0.6)، فحقل يُحذف أو نقطة تُحذف في الخادم تُسقط فحص
+// الأنواع في الشاشة التي تستخدمها (F1.12). يُضيَّق هنا ما يصفه العقد نصاً وهو قائمة محددة (مستوى النطاق).
 
 export type ScopeLevel = "None" | "Own" | "Team" | "Warehouse" | "Branch" | "Company";
 
-export interface RoleOption { name: string; arabicName: string; defaultScope: ScopeLevel; isCommercial: boolean; permissions: string[] }
-export interface UnitOption { id: string; branchId: string | null; code: string; name: string; detail: string | null }
-export interface AccessOptions {
-  roles: RoleOption[]; branches: UnitOption[]; teams: UnitOption[]; warehouses: UnitOption[]; conflictingPairs: [string, string][];
-}
-
-export interface UserRow {
-  id: string; userName: string; fullName: string; email: string | null; phoneNumber: string | null; roles: string[]; scopeLevel: ScopeLevel;
-  branchId: string | null; teamId: string | null; warehouseId: string | null; isActive: boolean; isLockedOut: boolean; mustChangePassword: boolean;
-  lastLoginAtUtc: string | null;
-}
-
-export interface Role { id: string; name: string; arabicName: string; isSystem: boolean; permissions: string[]; usersCount: number }
-export interface PermissionDef { code: string; module: string; arabicName: string }
-
-export interface Device {
-  id: string; deviceId: string; deviceName: string | null; platform: string; isApproved: boolean; isBlocked: boolean; firstSeenUtc: string; lastSeenUtc: string;
-}
+export type RoleOption = Omit<RoleOptionDto, "defaultScope"> & { defaultScope: ScopeLevel };
+export type UnitOption = UnitOptionDto;
+export type AccessOptions = Omit<AccessOptionsDto, "roles" | "conflictingPairs"> & { roles: RoleOption[]; conflictingPairs: [string, string][] };
+export type UserRow = Omit<UserListItem, "scopeLevel"> & { scopeLevel: ScopeLevel };
+export type Role = RoleResponse;
+export type PermissionDef = PermissionDefinition;
+export type Device = DeviceResponse;
+export type { PermissionGrantItem, SignInEventItem, UserPermissionsResponse };
 
 export interface AccessInput { roles: string[]; scopeLevel: ScopeLevel; branchId: string | null; teamId: string | null; warehouseId: string | null }
 
-interface Page<T> { items: T[]; totalCount: number; page: number; pageSize: number }
+export type GrantStatus = "Active" | "Expired" | "Revoked";
+export type SignInOutcome = "Succeeded" | "InvalidPassword" | "UnknownUser" | "LockedOut" | "AccountDisabled" | "DeviceBlocked" | "DevicePendingApproval";
 
 export const identityApi = {
-  users: (q: { page: number; pageSize: number; search?: string; role?: string; isActive?: boolean }) => {
-    const p = new URLSearchParams({ page: String(q.page), pageSize: String(q.pageSize) });
-    if (q.search) p.set("search", q.search);
-    if (q.role) p.set("role", q.role);
-    if (q.isActive !== undefined) p.set("isActive", String(q.isActive));
-    return api.get<Page<UserRow>>(`/api/v1/identity/users?${p}`);
-  },
-  options: () => api.get<AccessOptions>("/api/v1/identity/access-options"),
-  roles: () => api.get<Role[]>("/api/v1/identity/roles"),
-  catalog: () => api.get<PermissionDef[]>("/api/v1/identity/permissions"),
+  users: (q: { page: number; pageSize: number; search?: string; role?: string; isActive?: boolean }) =>
+    getIdentityUsers({ Page: q.page, PageSize: q.pageSize, Search: q.search || undefined, Role: q.role, IsActive: q.isActive }) as Promise<
+      Omit<PagedResultOfUserListItem, "items"> & { items: UserRow[] }>,
+  options: () => getIdentityAccessOptions() as Promise<AccessOptions>,
+  roles: () => getIdentityRoles(),
+  catalog: () => getIdentityPermissions(),
   create: (body: AccessInput & { userName: string; fullName: string; email: string | null; phoneNumber: string | null; temporaryPassword: string }) =>
-    api.post<string>("/api/v1/identity/users", body),
-  updateAccess: (id: string, body: AccessInput) => api.put<void>(`/api/v1/identity/users/${id}/access`, body),
-  setActive: (id: string, isActive: boolean) => api.put<void>(`/api/v1/identity/users/${id}/active`, { isActive }),
-  resetPassword: (id: string, temporaryPassword: string) => api.post<void>(`/api/v1/identity/users/${id}/reset-password`, { temporaryPassword }),
-  devices: (id: string) => api.get<Device[]>(`/api/v1/identity/users/${id}/devices`),
+    postIdentityUsers(body),
+  updateAccess: (id: string, body: AccessInput) => putIdentityUsersByIdAccess(id, body),
+  setActive: (id: string, isActive: boolean) => putIdentityUsersByIdActive(id, { isActive }),
+  resetPassword: (id: string, temporaryPassword: string) => postIdentityUsersByIdResetPassword(id, { temporaryPassword }),
+  devices: (id: string) => getIdentityUsersByIdDevices(id),
   setDevice: (id: string, deviceId: string, isApproved: boolean, isBlocked: boolean) =>
-    api.put<void>(`/api/v1/identity/users/${id}/devices/${deviceId}`, { isApproved, isBlocked }),
-  setRolePermissions: (roleId: string, permissions: string[]) => api.put<void>(`/api/v1/identity/roles/${roleId}/permissions`, { permissions }),
+    putIdentityUsersByIdDevicesByDeviceId(id, deviceId, { isApproved, isBlocked }),
+
+  // ---------- الصلاحيات الإضافية (ADR-0006) ----------
+  userPermissions: (id: string) => getIdentityUsersByIdPermissions(id),
+  grant: (id: string, body: { permission: string; reason: string; expiresAtUtc: string | null }) => postIdentityUsersByIdPermissionGrants(id, body),
+  grants: (q: { page: number; pageSize: number; userId?: string; status?: GrantStatus }): Promise<PagedResultOfPermissionGrantItem> =>
+    getIdentityPermissionGrants({ Page: q.page, PageSize: q.pageSize, UserId: q.userId, Status: q.status }),
+  revoke: (grantId: string, reason: string) => postIdentityPermissionGrantsByIdRevoke(grantId, { reason }),
+
+  // ---------- سجل الدخول (F1.5) ----------
+  signInEvents: (q: { page: number; pageSize: number; search?: string; outcome?: SignInOutcome; fromUtc?: string; toUtc?: string }): Promise<PagedResultOfSignInEventItem> => {
+    const params: GetIdentitySignInEventsParams = {
+      Page: q.page, PageSize: q.pageSize, Search: q.search || undefined, Outcome: q.outcome, FromUtc: q.fromUtc, ToUtc: q.toUtc,
+    };
+    return getIdentitySignInEvents(params);
+  },
+};
+
+/** حالة الصلاحية الإضافية كما يعيدها الخادم (Active / Expired / Revoked). */
+export const grantStatusInfo: Record<GrantStatus, { label: string; tone: "green" | "slate" | "red" }> = {
+  Active: { label: "سارية", tone: "green" },
+  Expired: { label: "منتهية", tone: "slate" },
+  Revoked: { label: "مسحوبة", tone: "red" },
+};
+
+/** نتائج محاولة الدخول السبع (F1.5). */
+export const signInOutcomeInfo: Record<SignInOutcome, { label: string; tone: "green" | "amber" | "red" | "slate" | "blue" }> = {
+  Succeeded: { label: "دخول ناجح", tone: "green" },
+  InvalidPassword: { label: "كلمة مرور خاطئة", tone: "amber" },
+  UnknownUser: { label: "اسم غير موجود", tone: "amber" },
+  LockedOut: { label: "حساب مقفل", tone: "red" },
+  AccountDisabled: { label: "حساب موقوف", tone: "red" },
+  DeviceBlocked: { label: "جهاز محظور", tone: "red" },
+  DevicePendingApproval: { label: "جهاز بانتظار الاعتماد", tone: "blue" },
 };
 
 // ---------- توزيع الفرق ----------
