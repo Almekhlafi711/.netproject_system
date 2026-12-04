@@ -31,10 +31,11 @@ public sealed partial class ApprovalService
             return GovernanceErrors.ApprovalNotPermitted(request.Type);
         }
 
+        // خارج النطاق كأنه غير موجود (404): لا يعرف معتمِد فريقٍ أو فرعٍ آخر أن الطلب موجود
         var authority = ApprovalAuthority.For(user.Roles, user.Scope.CompanyId, user.Scope.BranchId, user.Scope.TeamId, request);
         if (authority == 0)
         {
-            return ApprovalAuthority.LevelOf(user.Roles) == 0 ? GovernanceErrors.ApprovalNotAnApprover : GovernanceErrors.ApprovalOutOfScope;
+            return ApprovalAuthority.LevelOf(user.Roles) == 0 ? GovernanceErrors.ApprovalNotAnApprover : GovernanceErrors.ApprovalNotFound;
         }
 
         var approver = new Approver(user.UserId, user.FullName ?? user.UserName ?? "—", authority);

@@ -5,7 +5,7 @@
 
 | الوحدات (schemas) | الجداول | الأعمدة | قيود CHECK | الفهارس | العلاقات |
 |---|---|---|---|---|---|
-| 13 | 114 | 1642 | 121 | 180 | 39 |
+| 13 | 114 | 1642 | 121 | 181 | 39 |
 
 ## الفهرس
 
@@ -539,6 +539,7 @@ erDiagram
 - قيد `CK_ApprovalRequests_ExecutionFollowsDecision`: `([Execution]=N'None' AND ([Status]=N'Cancelled' OR [Status]=N'Pending') OR [Execution]<>N'None' AND ([Status]=N'Returned' OR [Status]=N'Rejected' OR [Status]=N'Approved'))`
 - قيد `CK_ApprovalRequests_Levels`: `([CurrentLevel]>=(1) AND [CurrentLevel]<=(3) AND ([RequiredLevel]>=(1) AND [RequiredLevel]<=(3)))`
 - قيد `CK_ApprovalRequests_Status`: `([Status]=N'Cancelled' OR [Status]=N'Returned' OR [Status]=N'Rejected' OR [Status]=N'Approved' OR [Status]=N'Pending')`
+- فهرس `IX_ApprovalRequests_CompanyId_DecidedAtUtc` على (CompanyId, DecidedAtUtc)
 - فهرس `IX_ApprovalRequests_CompanyId_Status_DueAtUtc` على (CompanyId, Status, DueAtUtc)
 - فهرس `IX_ApprovalRequests_Type_SourceId` على (Type, SourceId)
 

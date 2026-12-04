@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setSession } from "../../lib/api";
-import { approvalsApi, decisionMessage, EXECUTION_WATCH_MS, outcomeInfo, stepLabels, watchingExecution, type DecisionResult } from "./approvals-api";
+import {
+  approvalsApi, APPROVALS_PAGE_SIZE, decisionMessage, EXECUTION_WATCH_MS, outcomeInfo, pageCount, stepLabels, typeChips, watchingExecution, type DecisionResult,
+} from "./approvals-api";
 
 const result = (over: Partial<DecisionResult>): DecisionResult => ({ requestId: "r", status: "Approved", currentLevel: 1, requiredLevel: 1, final: true, execution: "Pending", ...over });
 
@@ -46,5 +48,42 @@ describe("الاعتمادات: القرار ثم التنفيذ", () => {
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect([init.method, url, JSON.parse(init.body as string)]).toEqual(["POST", "/api/v1/gov/approvals/a1/decide", { decision: "Approve", note: null }]);
+  });
+});
+
+/** F2.12 (قرار بوابة سبرنت 2): الصندوق صفحات من الخادم، والتصفية بالنوع وعدّه هناك على كل ما في النطاق. */
+describe("الاعتمادات: صفحات الصندوق وعدّه من الخادم", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setSession(null);
+  });
+
+  it("الصندوق يُطلب صفحةً بمرشح النوع، وبلا نوع حين لا مرشح", async () => {
+    const page = { items: [], page: 2, pageSize: APPROVALS_PAGE_SIZE, totalCount: 0, totalPages: 0, byType: [] };
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(page), { status: 200, headers: { "Content-Type": "application/json" } })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await approvalsApi.list("Pending", "Expense", 2);
+    await approvalsApi.list("Mine", null, 1);
+
+    const urls = fetchMock.mock.calls.map(([url]) => url as string);
+    expect(urls).toEqual([
+      `/api/v1/gov/approvals?box=Pending&type=Expense&page=2&pageSize=${APPROVALS_PAGE_SIZE}`,
+      `/api/v1/gov/approvals?box=Mine&page=1&pageSize=${APPROVALS_PAGE_SIZE}`,
+    ]);
+  });
+
+  it("أزرار الأنواع من عدّ الخادم، و«الكل» مجموعها، والمختار يبقى ولو خلا منه الصندوق", () => {
+    const byType = [{ type: "Expense", count: 160 }, { type: "SalesInvoice", count: 1 }];
+    expect(typeChips(byType, null)).toEqual({ all: 161, counts: byType });
+    expect(typeChips(byType, "Custody")).toEqual({ all: 161, counts: [...byType, { type: "Custody", count: 0 }] });
+    expect(typeChips(undefined, null)).toEqual({ all: 0, counts: [] });
+  });
+
+  it("عدد الصفحات من العدد الكلي، وصفحة واحدة على الأقل", () => {
+    expect(pageCount({ totalCount: 161, pageSize: 50 })).toBe(4);
+    expect(pageCount({ totalCount: 150, pageSize: 50 })).toBe(3);
+    expect(pageCount({ totalCount: 0, pageSize: 50 })).toBe(1);
+    expect(pageCount(undefined)).toBe(1);
   });
 });

@@ -174,9 +174,9 @@ public sealed class DistributionTests(SmartRepApiFactory factory)
 
         // من سجّلها لا يعتمدها (BR-02)، والمدير العام يعتمد فتُرحَّل وتُصرف (بعد أن يُفتح طلبها من حدث حفظها، F2.2b)
         await ApprovalExecution.OpenedAsync(manager, created.Id, ct);
-        var mine = await manager.GetFromJsonAsync<List<Card>>("/api/v1/gov/approvals?box=Pending", ct);
-        mine!.Single(c => c.SourceId == created.Id).CanDecide.ShouldBeFalse();
-        var card = (await gm.GetFromJsonAsync<List<Card>>("/api/v1/gov/approvals?box=Mine", ct))!.Single(c => c.SourceId == created.Id);
+        var mine = await ApprovalExecution.BoxAsync<Card>(manager, "Pending", ct);
+        mine.Single(c => c.SourceId == created.Id).CanDecide.ShouldBeFalse();
+        var card = (await ApprovalExecution.BoxAsync<Card>(gm, "Mine", ct)).Single(c => c.SourceId == created.Id);
         card.Type.ShouldBe("PartnerOrder");
         var decision = await (await gm.PostAsJsonAsync($"/api/v1/gov/approvals/{card.Id}/decide", new { decision = "Approve", note = "شريك جديد بضمان بنكي" }, ct))
             .Content.ReadFromJsonAsync<Decision>(ct);

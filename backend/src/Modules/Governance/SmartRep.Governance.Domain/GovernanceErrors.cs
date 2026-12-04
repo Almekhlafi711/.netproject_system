@@ -77,8 +77,6 @@ public static class GovernanceErrors
     public static Error ApprovalLevelTooLow(string level) => Error.Forbidden(
         "Approval.LevelTooLow", $"الطلب الآن لدى مستوى «{level}»، وصلاحيتك أدنى منه.");
 
-    public static readonly Error ApprovalOutOfScope = Error.Forbidden("Approval.OutOfScope", "الطلب خارج نطاق فريقك أو فرعك.");
-
     public static readonly Error ApprovalNotAnApprover = Error.Forbidden("Approval.NotAnApprover", "دورك ليس من مستويات الاعتماد.");
 
     public static readonly Error ApprovalNoteRequired = Error.Validation("Approval.NoteRequired", "اذكر سبب الرفض أو الإعادة؛ يصل للمنشئ ويُحفظ في سجل الطلب.");

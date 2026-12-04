@@ -109,7 +109,7 @@ public sealed class ApprovalSubmissionTests(SmartRepApiFactory factory)
         (await ScalarAsync(
                 $"SELECT COUNT(*) FROM gov.ApprovalSteps WHERE RequestId = '{request.Id}' AND Action = N'Cancelled' AND ActorName <> N'النظام'", ct))
             .ShouldBe(1);
-        (await manager.GetFromJsonAsync<List<ApprovalExecution.Request>>("/api/v1/gov/approvals?box=Pending", ct))!.ShouldNotContain(r => r.SourceId == created.Id);
+        (await ApprovalExecution.BoxAsync<ApprovalExecution.Request>(manager, "Pending", ct)).ShouldNotContain(r => r.SourceId == created.Id);
     }
 
     [Fact]

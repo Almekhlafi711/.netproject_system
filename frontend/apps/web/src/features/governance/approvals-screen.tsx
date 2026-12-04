@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { useAction } from "../../lib/use-action";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlarmClock, ArrowUpCircle, Briefcase, Check, CheckCircle2, CircleDot, ExternalLink, FileText, Gauge, Handshake, Inbox, Lightbulb, ReceiptText, RotateCcw, ShieldCheck,
+  AlarmClock, ArrowUpCircle, Briefcase, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleDot, ExternalLink, FileText, Gauge, Handshake, Inbox, Lightbulb, ReceiptText, RotateCcw, ShieldCheck,
   Timer, Undo2, Wallet, X, type LucideProps,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -14,7 +14,8 @@ import { Skeleton, stagger } from "../../components/ui/motion";
 import { useWorkspace } from "../../workspace/workspace";
 import { fmtDateTime, fmtNumber, fmtRelative } from "../../lib/format";
 import {
-  approvalsApi, decisionMessage, executionInfo, levelNames, outcomeInfo, statusInfo, stepLabels, watchingExecution, type ApprovalBox, type ApprovalCard, type ApprovalDecision,
+  approvalsApi, decisionMessage, executionInfo, levelNames, outcomeInfo, pageCount, statusInfo, stepLabels, typeChips, watchingExecution, type ApprovalBox, type ApprovalCard,
+  type ApprovalDecision,
 } from "./approvals-api";
 
 type TypeInfo = { label: string; icon: ComponentType<LucideProps>; color: string; screen?: (c: ApprovalCard) => { key: string; screen: string; title: string; params?: Record<string, string> } };
@@ -42,23 +43,37 @@ const boxes: { key: ApprovalBox; label: string }[] = [
  * قائمة الطلبات بمهلتها ومستواها ← تفاصيل الطلب ومسار المستويات وسجل خطواته ← القرار (اعتماد، إعادة، رفض).
  * الطلب يصعد المستويات حتى المطلوب بحسب مبلغه، ويُصعَّد آلياً إن تجاوز المهلة. وبعد القرار يُطبَّق أثره على المستند في
  * الخلفية خلال ثوانٍ («منفّذ»)، أو يتعذر فيبقى القرار ويظهر السبب (F2.2)؛ فتُحدَّث القائمة كل ثلاث ثوانٍ ما دام أثرُ قرارٍ حديث قيد التطبيق.
+ * والصندوق صفحات من الخادم بمرشح النوع وعدد كل نوع فيه (F2.12).
  */
 export function ApprovalsScreen() {
   const { open } = useWorkspace();
   const [box, setBox] = useState<ApprovalBox>("Mine");
   const [type, setType] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<ApprovalDecision | null>(null);
   const stats = useQuery({ queryKey: ["gov", "approvals", "stats"], queryFn: approvalsApi.stats, refetchInterval: 30_000 });
   const list = useQuery({
-    queryKey: ["gov", "approvals", box],
-    queryFn: () => approvalsApi.list(box),
-    refetchInterval: (q) => (watchingExecution(q.state.data) ? 3_000 : 20_000),
+    queryKey: ["gov", "approvals", box, type, page],
+    queryFn: () => approvalsApi.list(box, type, page),
+    // الصفحة السابقة تبقى حتى تصل التالية في الصندوق نفسه، وتبديل الصندوق يبدأ بهيكل التحميل
+    placeholderData: (previous, query) => (query?.queryKey[2] === box ? previous : undefined),
+    refetchInterval: (q) => (watchingExecution(q.state.data?.items) ? 3_000 : 20_000),
   });
 
-  const items = useMemo(() => (list.data ?? []).filter((c) => !type || c.type === type), [list.data, type]);
+  const items = useMemo(() => list.data?.items ?? [], [list.data]);
+  const pages = pageCount(list.data);
+  const chips = useMemo(() => typeChips(list.data?.byType, type), [list.data, type]);
   const current = items.find((c) => c.id === selected) ?? items[0];
   useEffect(() => { if (current && current.id !== selected) setSelected(current.id); }, [current, selected]);
+  // حسم آخر طلب في آخر صفحة يُفرغها: نعود إلى آخر صفحة باقية
+  useEffect(() => { if (list.data && !list.isPlaceholderData && page > pages) setPage(pages); }, [list.data, list.isPlaceholderData, page, pages]);
+  const filter = (next: { box?: ApprovalBox; type?: string | null }) => {
+    if (next.box !== undefined) setBox(next.box);
+    if (next.type !== undefined) setType(next.type);
+    setPage(1);
+    setSelected(null);
+  };
 
   const decide = useAction({
     run: ({ decision, note }: { decision: ApprovalDecision; note?: string }) => approvalsApi.decide(current!.id, decision, note),
@@ -68,11 +83,6 @@ export function ApprovalsScreen() {
     onSuccess: () => { setNoteFor(null); },
   });
 
-  const counts = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const c of list.data ?? []) m[c.type] = (m[c.type] ?? 0) + 1;
-    return m;
-  }, [list.data]);
   const s = stats.data;
 
   return (
@@ -81,10 +91,10 @@ export function ApprovalsScreen() {
         subtitle="كل عملية تتجاوز صلاحية منفذها تصل هنا بمستواها المطلوب، ولا يقرر أحد في طلبه (BR-02)، وتُصعَّد آلياً عند تجاوز المهلة" />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard style={stagger(0)} className="stagger" label="بانتظار قراري" value={String(s?.awaitingMe ?? "…")} icon={<Inbox className="size-5" />} tone="warning" onClick={() => setBox("Mine")} />
-        <StatCard style={stagger(1)} className="stagger" label="متأخرة عن المهلة" value={String(s?.overdue ?? "…")} icon={<AlarmClock className="size-5" />} tone="danger" onClick={() => setBox("Pending")} />
+        <StatCard style={stagger(0)} className="stagger" label="بانتظار قراري" value={String(s?.awaitingMe ?? "…")} icon={<Inbox className="size-5" />} tone="warning" onClick={() => filter({ box: "Mine" })} />
+        <StatCard style={stagger(1)} className="stagger" label="متأخرة عن المهلة" value={String(s?.overdue ?? "…")} icon={<AlarmClock className="size-5" />} tone="danger" onClick={() => filter({ box: "Pending" })} />
         <StatCard style={stagger(2)} className="stagger" label="مُصعَّدة آلياً" value={String(s?.escalatedOpen ?? "…")} icon={<ArrowUpCircle className="size-5" />} tone="info" />
-        <StatCard style={stagger(3)} className="stagger" label="حُسمت اليوم" value={String(s?.decidedToday ?? "…")} icon={<CheckCircle2 className="size-5" />} tone="success" onClick={() => setBox("History")} />
+        <StatCard style={stagger(3)} className="stagger" label="حُسمت اليوم" value={String(s?.decidedToday ?? "…")} icon={<CheckCircle2 className="size-5" />} tone="success" onClick={() => filter({ box: "History" })} />
         <StatCard style={stagger(4)} className="stagger" label="متوسط زمن القرار" value={s ? `${fmtNumber(s.averageDecisionHours, 1)} س` : "…"} icon={<Gauge className="size-5" />} />
       </div>
 
@@ -92,15 +102,15 @@ export function ApprovalsScreen() {
         <Card padded={false} className="overflow-hidden">
           <div className="flex gap-1 border-b border-line p-2">
             {boxes.map((b) => (
-              <button key={b.key} onClick={() => { setBox(b.key); setSelected(null); }}
+              <button key={b.key} onClick={() => filter({ box: b.key })}
                 className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold transition ${box === b.key ? "bg-primary text-white" : "text-muted hover:bg-surface-alt"}`}>
                 {b.label}
               </button>
             ))}
           </div>
           <div className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2">
-            <Chip active={!type} onClick={() => setType(null)}>الكل ({list.data?.length ?? 0})</Chip>
-            {Object.entries(counts).map(([t, n]) => <Chip key={t} active={type === t} onClick={() => setType(t)} color={typeOf(t).color}>{typeOf(t).label} ({n})</Chip>)}
+            <Chip active={!type} onClick={() => filter({ type: null })}>الكل ({chips.all})</Chip>
+            {chips.counts.map((t) => <Chip key={t.type} active={type === t.type} onClick={() => filter({ type: t.type })} color={typeOf(t.type).color}>{typeOf(t.type).label} ({t.count})</Chip>)}
           </div>
           <ul className="max-h-[calc(100vh-380px)] min-h-64 divide-y divide-line overflow-auto">
             {list.isPending && [0, 1, 2].map((k) => <li key={k} className="p-4"><Skeleton className="h-16" /></li>)}
@@ -129,6 +139,18 @@ export function ApprovalsScreen() {
               );
             })}
           </ul>
+          {list.data && (
+            <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[13px] text-muted">
+              <span className="tabular-nums">{fmtNumber(list.data.totalCount, 0)} طلب</span>
+              {pages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button type="button" disabled={page <= 1} onClick={() => { setPage(page - 1); setSelected(null); }} aria-label="الصفحة السابقة" className="grid size-[30px] place-items-center rounded hover:bg-surface-alt disabled:opacity-40"><ChevronRight className="size-4" /></button>
+                  <span className="min-w-12 text-center tabular-nums">{page} / {pages}</span>
+                  <button type="button" disabled={page >= pages} onClick={() => { setPage(page + 1); setSelected(null); }} aria-label="الصفحة التالية" className="grid size-[30px] place-items-center rounded hover:bg-surface-alt disabled:opacity-40"><ChevronLeft className="size-4" /></button>
+                </div>
+              )}
+            </div>
+          )}
         </Card>
 
         {current ? (

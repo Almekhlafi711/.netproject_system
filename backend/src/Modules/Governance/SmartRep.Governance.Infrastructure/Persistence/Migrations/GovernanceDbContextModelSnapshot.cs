@@ -208,9 +208,15 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompanyId", "DecidedAtUtc");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompanyId", "DecidedAtUtc"), new[] { "Status", "Type", "BranchId", "TeamId", "RequestedById", "IsDeleted" });
+
                     b.HasIndex("Type", "SourceId");
 
                     b.HasIndex("CompanyId", "Status", "DueAtUtc");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CompanyId", "Status", "DueAtUtc"), new[] { "Type", "BranchId", "TeamId", "RequestedById", "CurrentLevel", "EscalationCount", "IsDeleted" });
 
                     b.ToTable("ApprovalRequests", "gov", t =>
                         {

@@ -57,8 +57,8 @@ public sealed class GovernanceApprovalTests(SmartRepApiFactory factory)
 
         // 3) المشرف يراه في «بانتظار قراري»، والمندوب لا يملك القرار
         await ApprovalExecution.OpenedAsync(supervisor, pendingExpense.Id, ct); // طلبه يُفتح من حدث حفظه (F2.2b)
-        var inbox = await supervisor.GetFromJsonAsync<List<Card>>("/api/v1/gov/approvals?box=Mine", ct);
-        var expenseCard = inbox!.Single(c => c.SourceId == pendingExpense.Id);
+        var inbox = await ApprovalExecution.BoxAsync<Card>(supervisor, "Mine", ct);
+        var expenseCard = inbox.Single(c => c.SourceId == pendingExpense.Id);
         expenseCard.CanDecide.ShouldBeTrue();
         (await rep.PostAsJsonAsync($"/api/v1/gov/approvals/{expenseCard.Id}/decide", new { decision = "Approve" }, ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await supervisor.PostAsJsonAsync($"/api/v1/gov/approvals/{expenseCard.Id}/decide", new { decision = "Reject" }, ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest); // الرفض بلا سبب
@@ -71,7 +71,7 @@ public sealed class GovernanceApprovalTests(SmartRepApiFactory factory)
         custodyResponse.StatusCode.ShouldBe(HttpStatusCode.Created);
         var custodyId = await custodyResponse.Content.ReadFromJsonAsync<Guid>(ct);
         await ApprovalExecution.OpenedAsync(supervisor, custodyId, ct);
-        var custodyCard = (await supervisor.GetFromJsonAsync<List<Card>>("/api/v1/gov/approvals?box=Mine", ct))!.Single(c => c.SourceId == custodyId);
+        var custodyCard = (await ApprovalExecution.BoxAsync<Card>(supervisor, "Mine", ct)).Single(c => c.SourceId == custodyId);
         custodyCard.RequiredLevel.ShouldBe(2);
 
         var first = await (await supervisor.PostAsJsonAsync($"/api/v1/gov/approvals/{custodyCard.Id}/decide", new { decision = "Approve", note = "موافق من جهتي" }, ct)).Content.ReadFromJsonAsync<Decision>(ct);

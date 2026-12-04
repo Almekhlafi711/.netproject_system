@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartRep.Governance.Domain.Approvals;
 using SmartRep.Infrastructure.Common.Persistence;
 
-namespace SmartRep.Governance.Infrastructure.Persistence;
+namespace SmartRep.Governance.Infrastructure.Persistence.Configurations;
 
 internal sealed class ApprovalRequestConfiguration : IEntityTypeConfiguration<ApprovalRequest>
 {
@@ -33,22 +33,17 @@ internal sealed class ApprovalRequestConfiguration : IEntityTypeConfiguration<Ap
             "ExecutionErrorWhenFailed",
             "([Execution] = N'Failed' AND [ExecutionError] IS NOT NULL) OR ([Execution] <> N'Failed' AND [ExecutionError] IS NULL)");
 
-        // صندوق القرار والتصعيد يقرآن المعلّق حسب المهلة؛ والمستند يبحث عن طلبه المفتوح
-        builder.HasIndex(r => new { r.CompanyId, r.Status, r.DueAtUtc });
+        // صناديق المعلّق والتصعيد تقرأ المعلّق حسب المهلة، وتعدّه بالنوع في نطاق المستخدم ومستواه: الفهرس يحمل أعمدة النطاق
+        // فيُقرأ المعلّق وحده لا الجدول كله. والمستند يبحث عن طلبه المفتوح
+        builder.HasIndex(r => new { r.CompanyId, r.Status, r.DueAtUtc })
+            .IncludeProperties(r => new { r.Type, r.BranchId, r.TeamId, r.RequestedById, r.CurrentLevel, r.EscalationCount, r.IsDeleted });
         builder.HasIndex(r => new { r.Type, r.SourceId });
+
+        // «المحسوم» يُقرأ الأحدث أولاً، ويُعدّ بالنوع في نطاق المستخدم: الفهرس يغطي الترتيب والمرشحات فلا يُقرأ الجدول
+        builder.HasIndex(r => new { r.CompanyId, r.DecidedAtUtc })
+            .IncludeProperties(r => new { r.Status, r.Type, r.BranchId, r.TeamId, r.RequestedById, r.IsDeleted });
+
         builder.HasMany(r => r.Steps).WithOne().HasForeignKey(s => s.RequestId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(r => r.Steps).HasField("_steps").UsePropertyAccessMode(PropertyAccessMode.Field);
-    }
-}
-
-internal sealed class ApprovalStepConfiguration : IEntityTypeConfiguration<ApprovalStep>
-{
-    public void Configure(EntityTypeBuilder<ApprovalStep> builder)
-    {
-        builder.ToTable("ApprovalSteps");
-        builder.HasKey(s => s.Id);
-        builder.Property(s => s.ActorName).HasMaxLength(200).IsRequired();
-        builder.Property(s => s.Note).HasMaxLength(ApprovalRequest.MaxNoteLength);
-        builder.Property(s => s.Action).HasConversion<string>().HasMaxLength(20);
     }
 }

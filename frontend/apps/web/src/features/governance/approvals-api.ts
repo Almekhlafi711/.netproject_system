@@ -1,6 +1,7 @@
 import {
   getGovApprovals, getGovApprovalsStats, postGovApprovalsByIdDecide,
-  type ApprovalCard as ApprovalCardDto, type ApprovalStats, type ApprovalStepView, type DecisionResult as DecisionResultDto,
+  type ApprovalCard as ApprovalCardDto, type ApprovalPage as ApprovalPageDto, type ApprovalStats, type ApprovalStepView, type ApprovalTypeCount,
+  type DecisionResult as DecisionResultDto,
 } from "@smartrep/api-client";
 
 // مركز الاعتمادات على العميل المولَّد من العقد (F2.11). يُضيَّق هنا ما يصفه العقد نصاً وهو قائمة محددة: حالة الطلب، وحالة
@@ -14,10 +15,18 @@ export type ApprovalExecution = "None" | "Pending" | "Executed" | "Failed";
 export type ApprovalStep = ApprovalStepView;
 export type ApprovalCard = Omit<ApprovalCardDto, "status" | "execution"> & { status: ApprovalStatus; execution: ApprovalExecution };
 export type DecisionResult = Omit<DecisionResultDto, "execution"> & { execution: ApprovalExecution };
-export type { ApprovalStats };
+export type ApprovalPage = Omit<ApprovalPageDto, "items"> & { items: ApprovalCard[] };
+export type { ApprovalStats, ApprovalTypeCount };
+
+/**
+ * الصندوق صفحات من الخادم (F2.12، قرار بوابة سبرنت 2): يُصفّى بالنوع ويُعدّ هناك على كل ما في النطاق، لا على أول 150
+ * طلباً. ومع الصفحة عدد كل نوع في الصندوق كله، فتبقى أزرار التصفية صحيحة أياً كانت الصفحة.
+ */
+export const APPROVALS_PAGE_SIZE = 50;
 
 export const approvalsApi = {
-  list: (box: ApprovalBox, type?: string) => getGovApprovals({ box, type }) as Promise<ApprovalCard[]>,
+  list: (box: ApprovalBox, type: string | null, page: number) =>
+    getGovApprovals({ box, type: type ?? undefined, page, pageSize: APPROVALS_PAGE_SIZE }) as Promise<ApprovalPage>,
   stats: () => getGovApprovalsStats(),
   decide: (id: string, decision: ApprovalDecision, note?: string | null) =>
     postGovApprovalsByIdDecide(id, { decision, note: note ?? null }) as Promise<DecisionResult>,
@@ -58,9 +67,22 @@ export const executionInfo: Record<Exclude<ApprovalExecution, "None">, { label: 
  * نصف دقيقة). وما بقي «يُنفَّذ» بعدها علِق باستثناء استنفد محاولاته وينتظر تدخلاً يدوياً، فلا يُبقي الشاشة تسأل بلا نهاية.
  */
 export const EXECUTION_WATCH_MS = 120_000;
-export function watchingExecution(cards: Pick<ApprovalCard, "execution" | "decidedAtUtc">[] | undefined, now = Date.now()) {
+export function watchingExecution(cards: readonly Pick<ApprovalCard, "execution" | "decidedAtUtc">[] | undefined, now = Date.now()) {
   return cards?.some((c) => c.execution === "Pending" && c.decidedAtUtc !== null && now - Date.parse(c.decidedAtUtc) < EXECUTION_WATCH_MS) ?? false;
 }
+
+/**
+ * أزرار تصفية الصندوق بالنوع من عدّ الخادم: «الكل» مجموعها، والنوع المختار يبقى ظاهراً ولو خلا منه الصندوق (بعد قرار
+ * أو تبديل الصندوق) فيُرى المرشح ويُلغى.
+ */
+export function typeChips(byType: readonly ApprovalTypeCount[] | undefined, selected: string | null) {
+  const counts = [...(byType ?? [])];
+  if (selected && !counts.some((t) => t.type === selected)) counts.push({ type: selected, count: 0 });
+  return { all: counts.reduce((n, t) => n + t.count, 0), counts };
+}
+
+/** عدد صفحات الصندوق، وصفحة واحدة على الأقل. */
+export const pageCount = (p: Pick<ApprovalPage, "totalCount" | "pageSize"> | undefined) => (p && p.pageSize > 0 ? Math.max(1, Math.ceil(p.totalCount / p.pageSize)) : 1);
 
 /** خلاصة الطلب المحسوم في سطر: المعتمد يُعرض بتنفيذه («منفّذ»)، وتعذّر التنفيذ يظهر أياً كان القرار. */
 export function outcomeInfo(c: Pick<ApprovalCard, "status" | "execution">): { label: string; tone: Tone } {

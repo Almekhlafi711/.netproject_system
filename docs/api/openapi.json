@@ -698,7 +698,7 @@
         "tags": [
           "Governance - Approvals"
         ],
-        "summary": "صندوق الاعتمادات: بانتظار قراري، كل المعلّق، طلباتي، المحسوم",
+        "summary": "صندوق الاعتمادات: بانتظار قراري، كل المعلّق، طلباتي، المحسوم؛ صفحة بعددها الكلي وعدد كل نوع في الصندوق",
         "parameters": [
           {
             "name": "box",
@@ -715,6 +715,32 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -723,10 +749,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ApprovalCard"
-                  }
+                  "$ref": "#/components/schemas/ApprovalPage"
                 }
               }
             }
@@ -9879,6 +9902,62 @@
           "Return"
         ]
       },
+      "ApprovalPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "byType"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalCard"
+            }
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "byType": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalTypeCount"
+            }
+          },
+          "totalPages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ApprovalReasons": {
         "type": "string"
       },
@@ -9993,14 +10072,14 @@
       "ApprovalTypeCount": {
         "required": [
           "type",
-          "pending"
+          "count"
         ],
         "type": "object",
         "properties": {
           "type": {
             "type": "string"
           },
-          "pending": {
+          "count": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
