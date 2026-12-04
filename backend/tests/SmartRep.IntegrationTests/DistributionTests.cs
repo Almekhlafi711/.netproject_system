@@ -220,6 +220,8 @@ public sealed class DistributionTests(SmartRepApiFactory factory)
         var finance = await factory.CreateClientForAsync("finance");
         var supervisor = await factory.CreateClientForAsync("sup1");
 
+        // نقطتان مختلفتان على البيانات نفسها: تُقرآن بعد أن تهدأ قيود الاختبارات السابقة في الخلفية، لا بينها
+        await BackgroundWork.SettledAsync(ct);
         var total = (await finance.GetFromJsonAsync<Overview>("/api/v1/profit/overview", ct))!.Statement;
         foreach (var dimension in new[] { "Center", "Channel" })
         {
