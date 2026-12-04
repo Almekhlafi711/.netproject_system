@@ -51,16 +51,17 @@ public static class GovernanceEndpoints
 
         policies.MapGet("", async (string? category, IQueryHandler<GetPoliciesQuery, IReadOnlyList<PolicyResponse>> handler, CancellationToken ct) =>
                 (await handler.Handle(new GetPoliciesQuery(category), ct)).ToOk())
-            .RequirePermission(Permissions.Governance.PoliciesManage)
+            .RequireAnyPermission(Permissions.Governance.PoliciesTechnical, Permissions.Governance.PoliciesBusiness)
             .WithName("GetPolicies")
-            .WithSummary("قائمة السياسات القابلة للتهيئة");
+            .WithSummary("السياسات القابلة للتهيئة في الفئات التي يضبطها المستخدم");
 
         policies.MapPut("{key}", async (string key, UpdatePolicyRequest request, ICommandHandler<UpdatePolicyCommand> handler, CancellationToken ct) =>
                 (await handler.Handle(new UpdatePolicyCommand(key, request.Value), ct)).ToNoContent())
-            .RequirePermission(Permissions.Governance.PoliciesManage)
+            .RequireAnyPermission(Permissions.Governance.PoliciesTechnical, Permissions.Governance.PoliciesBusiness)
             .WithName("UpdatePolicy")
-            .WithSummary("تعديل قيمة سياسة")
+            .WithSummary("تعديل قيمة سياسة: التقنية للمسؤولَين والتجارية للمدير العام (403 لغير صاحب فئتها)")
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 }

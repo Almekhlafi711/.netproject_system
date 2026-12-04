@@ -216,7 +216,7 @@ export const navigation: NavNode[] = [
       { id: "admin.grants", title: "الصلاحيات الإضافية", icon: ShieldPlus, permission: Permissions.identity.usersRead, screen: "admin.grants" },
       { id: "admin.signins", title: "سجل الدخول", icon: LogIn, permission: Permissions.identity.usersRead, screen: "admin.signins" },
       { id: "admin.audit", title: "سجل التدقيق", icon: ScrollText, permission: Permissions.governance.auditRead, screen: "admin.audit" },
-      { id: "admin.policies", title: "السياسات", icon: Settings2, permission: Permissions.governance.policiesManage, screen: "admin.policies" },
+      { id: "admin.policies", title: "السياسات", icon: Settings2, permission: `${Permissions.governance.policiesTechnical}|${Permissions.governance.policiesBusiness}`, screen: "admin.policies" },
       { id: "admin.erp", title: "التكامل مع ERP", icon: CloudUpload, permission: Permissions.integration.manage, screen: "admin.erp" },
       { id: "admin.apiclients", title: "عملاء الـ API", icon: KeyRound, permission: Permissions.integration.clientsManage, screen: "admin.apiclients" },
     ],

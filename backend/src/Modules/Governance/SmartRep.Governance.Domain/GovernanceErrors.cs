@@ -1,3 +1,4 @@
+using SmartRep.SharedKernel.Policies;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Governance.Domain;
@@ -11,6 +12,12 @@ public static class GovernanceErrors
             : "ليست لديك صلاحية البت في طلبات الاعتماد.");
 
     public static readonly Error PolicyNotFound = Error.NotFound("Gov.PolicyNotFound", "السياسة غير موجودة.");
+
+    public static Error PolicyNotOwned(string category) => Error.Forbidden(
+        "Gov.PolicyNotOwned",
+        PolicyCategories.Technical.Contains(category)
+            ? "السياسات التقنية (الأمن، التتبع، التنبؤ) يضبطها مسؤول التقنية ومسؤول النظام."
+            : "السياسات التجارية (الاعتماد، الميدان، التخطيط، المبيعات) يضبطها المدير العام.");
 
     public static Error InvalidPolicyValue(string key, decimal? min, decimal? max) => Error.Validation(
         "Gov.InvalidPolicyValue",

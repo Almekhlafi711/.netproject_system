@@ -1,37 +1,14 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Messaging;
+using SmartRep.Application.Abstractions.Security;
 using SmartRep.Governance.Application.Abstractions;
 using SmartRep.Governance.Domain;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Governance.Application.Policies;
 
-// السياسات القابلة للتهيئة (FR-40): عرضها وتعديل قيمها.
-
-public sealed record PolicyResponse(
-    string Key, string Value, string ValueType, string Category, string Description, decimal? MinValue, decimal? MaxValue);
-
-public sealed record GetPoliciesQuery(string? Category) : IQuery<IReadOnlyList<PolicyResponse>>;
-
-internal sealed class GetPoliciesHandler(IGovernanceDbContext db) : IQueryHandler<GetPoliciesQuery, IReadOnlyList<PolicyResponse>>
-{
-    public async Task<Result<IReadOnlyList<PolicyResponse>>> Handle(GetPoliciesQuery query, CancellationToken cancellationToken)
-    {
-        var policies = db.SystemPolicies.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(query.Category))
-        {
-            policies = policies.Where(p => p.Category == query.Category);
-        }
-
-        var items = await policies
-            .OrderBy(p => p.Category).ThenBy(p => p.Key)
-            .Select(p => new PolicyResponse(p.Key, p.Value, p.ValueType.ToString(), p.Category, p.Description, p.MinValue, p.MaxValue))
-            .ToListAsync(cancellationToken);
-
-        return items;
-    }
-}
+// تعديل قيمة سياسة ضمن حدودها (FR-40)، ممن يضبط فئتها وحده (القرار D2.2)؛ يسري فوراً ويُدقَّق بقيمته قبل وبعد.
 
 public sealed record UpdatePolicyCommand(string Key, string Value) : ICommand;
 
@@ -44,7 +21,7 @@ internal sealed class UpdatePolicyValidator : AbstractValidator<UpdatePolicyComm
     }
 }
 
-internal sealed class UpdatePolicyHandler(IGovernanceDbContext db, IPolicyCacheInvalidator cache)
+internal sealed class UpdatePolicyHandler(IGovernanceDbContext db, IPolicyCacheInvalidator cache, ICurrentUser user)
     : ICommandHandler<UpdatePolicyCommand>
 {
     public async Task<Result> Handle(UpdatePolicyCommand command, CancellationToken cancellationToken)
@@ -53,6 +30,11 @@ internal sealed class UpdatePolicyHandler(IGovernanceDbContext db, IPolicyCacheI
         if (policy is null)
         {
             return Result.Failure(GovernanceErrors.PolicyNotFound);
+        }
+
+        if (!PolicyOwnership.CanManage(user.HasPermission, policy.Category))
+        {
+            return Result.Failure(GovernanceErrors.PolicyNotOwned(policy.Category));
         }
 
         var result = policy.ChangeValue(command.Value);

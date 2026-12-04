@@ -11,7 +11,7 @@ import { byHierarchy, identityApi, moduleNames, type PermissionDef } from "./ide
 const isCommercial = (code: string) =>
   !code.startsWith("identity.") && !code.startsWith("integration.")
   && (!code.startsWith("org.") || code === "org.teams.assign" || code === "org.structure.manage")
-  && code !== "notify.messages.use" && code !== "governance.audit.read" && code !== "governance.policies.manage";
+  && code !== "notify.messages.use" && code !== "governance.audit.read" && code !== "governance.policies.technical";
 
 const adminRoles = new Set(["SystemAdmin", "ItAdmin"]);
 

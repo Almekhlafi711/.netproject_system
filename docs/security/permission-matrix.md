@@ -63,7 +63,8 @@
 | **governance** | | | | | | | | | |
 | `governance.approvals.decide` | البت في طلبات الاعتماد |  | ✓ | ✓ | ✓ |  | ✓ |  |  |
 | `governance.audit.read` | مراجعة سجل التدقيق |  |  |  |  |  |  | ✓ |  |
-| `governance.policies.manage` | ضبط السياسات القابلة للتهيئة |  |  |  |  |  |  | ✓ | ✓ |
+| `governance.policies.technical` | ضبط السياسات التقنية (الأمن، التتبع، التنبؤ) |  |  |  |  |  |  | ✓ | ✓ |
+| `governance.policies.business` | ضبط السياسات التجارية (الاعتماد، الميدان، التخطيط، المبيعات) |  |  |  |  |  | ✓ |  |  |
 | **profitability** | | | | | | | | | |
 | `profitability.reports.read` | عرض تقارير الربحية |  | ✓ | ✓ | ✓ |  | ✓ |  |  |
 | `profitability.costparams.manage` | ضبط معاملات التكلفة |  |  |  | ✓ |  |  |  |  |
@@ -83,7 +84,7 @@
 | `integration.connectors.manage` | إدارة موصّلات التكامل |  |  |  |  |  |  |  | ✓ |
 | `integration.clients.manage` | إدارة عملاء الـ API الخارجيين |  |  |  |  |  |  |  | ✓ |
 | `integration.sync.read` | متابعة المزامنة مع أنظمة الشركة وطابور الإرسال |  |  |  |  |  |  |  | ✓ |
-| **المجموع** | | 17 | 23 | 35 | 15 | 9 | 24 | 7 | 5 |
+| **المجموع** | | 17 | 23 | 35 | 15 | 9 | 25 | 7 | 5 |
 
 ## 2. فصل المهام
 
@@ -237,8 +238,8 @@
 |---|---|---|---|
 | POST | `/api/v1/gov/approvals/{id:guid}/decide` | `governance.approvals.decide` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
 | GET | `/api/v1/gov/audit-logs` | `governance.audit.read` | مسؤول النظام |
-| GET | `/api/v1/gov/policies` | `governance.policies.manage` | مسؤول النظام، مسؤول تقنية المعلومات |
-| PUT | `/api/v1/gov/policies/{key}` | `governance.policies.manage` | مسؤول النظام، مسؤول تقنية المعلومات |
+| GET | `/api/v1/gov/policies` | `governance.policies.technical` أو `governance.policies.business` | المدير العام، مسؤول النظام، مسؤول تقنية المعلومات |
+| PUT | `/api/v1/gov/policies/{key}` | `governance.policies.technical` أو `governance.policies.business` | المدير العام، مسؤول النظام، مسؤول تقنية المعلومات |
 
 ### `identity`
 

@@ -102,7 +102,15 @@ public static class Permissions
     {
         public const string ApprovalsDecide = "governance.approvals.decide";
         public const string AuditRead = "governance.audit.read";
-        public const string PoliciesManage = "governance.policies.manage";
+
+        /// <summary>ضبط السياسات التقنية (الأمن، التتبع، التنبؤ): لمسؤول التقنية ومسؤول النظام (UC-30، القرار D2.2).</summary>
+        public const string PoliciesTechnical = "governance.policies.technical";
+
+        /// <summary>
+        /// ضبط السياسات التجارية (حدود الاعتماد، المصروف وتسامح الإغلاق، الخطط، الخصم والمرتجع): للمدير العام صاحب القرار التجاري،
+        /// لا للمسؤولَين (BR-03، القرار D2.2).
+        /// </summary>
+        public const string PoliciesBusiness = "governance.policies.business";
     }
 
     public static class Profitability
@@ -196,7 +204,8 @@ public static class Permissions
 
         new(Governance.ApprovalsDecide, "governance", "البت في طلبات الاعتماد"),
         new(Governance.AuditRead, "governance", "مراجعة سجل التدقيق"),
-        new(Governance.PoliciesManage, "governance", "ضبط السياسات القابلة للتهيئة"),
+        new(Governance.PoliciesTechnical, "governance", "ضبط السياسات التقنية (الأمن، التتبع، التنبؤ)"),
+        new(Governance.PoliciesBusiness, "governance", "ضبط السياسات التجارية (الاعتماد، الميدان، التخطيط، المبيعات)"),
 
         new(Profitability.Read, "profitability", "عرض تقارير الربحية"),
         new(Profitability.CostParametersManage, "profitability", "ضبط معاملات التكلفة"),
@@ -268,7 +277,7 @@ public static class Permissions
             [
                 Organization.Read, Catalog.Read, Customers.Read, Planning.Read, Planning.Approve,
                 Field.TrackingRead, Field.ClosingApprove, Inventory.Read, Sales.Read, Sales.ReceivablesRead,
-                Governance.ApprovalsDecide, Profitability.Read, Profitability.AlertsReceive,
+                Governance.ApprovalsDecide, Governance.PoliciesBusiness, Profitability.Read, Profitability.AlertsReceive,
                 Profitability.RecommendationsDecide, Organization.TeamsAssign, Distribution.Read,
                 Notifications.Messages, Notifications.Broadcast, Notifications.NotesRead, Archive.Read, Archive.Review, Archive.Override,
 
@@ -278,15 +287,16 @@ public static class Permissions
 
             // BR-03: الأدوار الإدارية والتقنية بلا أي صلاحية تجارية.
             // مسؤول النظام يعرض الهيكل فقط ليسند المستخدمين لفروعهم وفرقهم؛ إدارة المناطق والفرق لمدير المبيعات (D5)
+            // ويضبط المسؤولان السياسات التقنية وحدها؛ التجارية للمدير العام (D2.2)
             [Roles.SystemAdmin] =
             [
                 Identity.UsersRead, Identity.UsersManage, Identity.PermissionsGrant,
-                Governance.AuditRead, Governance.PoliciesManage, Organization.Read,
+                Governance.AuditRead, Governance.PoliciesTechnical, Organization.Read,
                 Notifications.Messages,
             ],
             [Roles.ItAdmin] =
             [
-                Integration.Manage, Integration.ClientsManage, Integration.SyncRead, Governance.PoliciesManage, Notifications.Messages,
+                Integration.Manage, Integration.ClientsManage, Integration.SyncRead, Governance.PoliciesTechnical, Notifications.Messages,
             ],
         };
 
@@ -329,5 +339,5 @@ public static class Permissions
         && !permission.StartsWith("integration.", StringComparison.Ordinal)
         && (!permission.StartsWith("org.", StringComparison.Ordinal) || permission is Organization.TeamsAssign or Organization.Manage)
         && permission is not Notifications.Messages
-        && permission is not Governance.AuditRead and not Governance.PoliciesManage;
+        && permission is not Governance.AuditRead and not Governance.PoliciesTechnical;
 }

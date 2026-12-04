@@ -16,5 +16,6 @@
     <ProjectReference Include="..\..\src\Modules\Field\SmartRep.Field.Domain\SmartRep.Field.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Profitability\SmartRep.Profitability.Domain\SmartRep.Profitability.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\SmartRep.Identity.Application\SmartRep.Identity.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Governance\SmartRep.Governance.Application\SmartRep.Governance.Application.csproj" />
   </ItemGroup>
 </Project>

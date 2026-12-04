@@ -13,7 +13,8 @@ export const Permissions = {
   governance: {
     approvalsDecide: "governance.approvals.decide",
     auditRead: "governance.audit.read",
-    policiesManage: "governance.policies.manage",
+    policiesTechnical: "governance.policies.technical",
+    policiesBusiness: "governance.policies.business",
   },
   field: {
     execute: "field.trips.execute",

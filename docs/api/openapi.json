@@ -113,7 +113,7 @@
         "tags": [
           "Governance - Policies"
         ],
-        "summary": "قائمة السياسات القابلة للتهيئة",
+        "summary": "السياسات القابلة للتهيئة في الفئات التي يضبطها المستخدم",
         "operationId": "GetPolicies",
         "parameters": [
           {
@@ -147,7 +147,7 @@
         "tags": [
           "Governance - Policies"
         ],
-        "summary": "تعديل قيمة سياسة",
+        "summary": "تعديل قيمة سياسة: التقنية للمسؤولَين والتجارية للمدير العام (403 لغير صاحب فئتها)",
         "operationId": "UpdatePolicy",
         "parameters": [
           {
@@ -180,6 +180,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
