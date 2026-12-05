@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Http.Resilience;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Integration.Application.Sync;
 using SmartRep.Integration.Infrastructure.Jobs;
@@ -19,12 +20,17 @@ public sealed class FirstSyncTests(SmartRepApiFactory factory)
 {
     private static readonly string Database = SmartRepApiFactory.ConnectionStringFor("SmartRep_Tests_FreshInstall");
 
-    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(2);
-
     private const string ItAdminName = "مسؤول التقنية الأول";
 
-    /// <summary>كل المسارات المجدولة (الشركة والفروع، والفئات والأصناف، وقوائم الأسعار): أنظمتها كلها مضبوطة على المحاكي.</summary>
+    /// <summary>كل المسارات المجدولة (الشركة والفروع، والفئات والأصناف، وقوائم الأسعار، والعملاء): أنظمتها كلها مضبوطة على المحاكي.</summary>
     private static readonly int Feeds = SyncFeedCatalog.All.Count;
+
+    /// <summary>
+    /// أقصى انتظار، لا مدة: والـ ERP متعطل لا يُسجَّل فشل المسار إلا بعد أن تستنفد المرونة القياسية إعاداتها، والمسارات تعمل واحداً
+    /// بعد الآخر؛ فالسقف مهلة الطلب الكلية لكل مسار، ودقيقة لالتقاط المهمة. كان دقيقتين ثابتتين فضاق حين صارت المسارات ستة، وفي
+    /// الحزمة الكاملة (خوادم متوازية وتأخير عشوائي) سُجّل فشل خمسة منها فقط في الدقيقتين.
+    /// </summary>
+    private static readonly TimeSpan Patience = new HttpStandardResilienceOptions().TotalRequestTimeout.Timeout * Feeds + TimeSpan.FromMinutes(1);
 
     [Fact]
     public async Task FreshInstall_SyncsOnStart_WithoutWaitingOrAnyone_AndNotAgainOnceSynced()
