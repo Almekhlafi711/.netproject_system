@@ -61,7 +61,7 @@ internal sealed class ApproveProspectHandler(
         var now = time.GetUtcNow().UtcDateTime;
         var code = await codes.NextAsync(prospect.CompanyId, LocalCustomerCodePrefix, 5, cancellationToken);
         var customer = Customer.Create(prospect.CompanyId, prospect.BranchId, code, prospect.ToProfile(),
-            command.CreditLimit, command.PaymentTermDays, command.PriceListId, prospect.Id);
+            command.CreditLimit, command.PaymentTermDays, command.PriceListId, DateOnly.FromDateTime(now), prospect.Id);
 
         if (command.AssignToSubmitter)
         {

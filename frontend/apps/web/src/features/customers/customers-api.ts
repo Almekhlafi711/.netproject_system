@@ -1,6 +1,6 @@
 import {
   getCrmCustomers, getCrmCustomersById, getCrmCustomersStats, putCrmCustomersByIdCreditHold, putCrmCustomersByIdFieldProfile,
-  type AssignmentResponse, type CustomerDetail as GeneratedCustomerDetail, type CustomerListItem, type CustomerSegment,
+  type AssignmentResponse, type CustomerDetail as GeneratedCustomerDetail, type CustomerListItem, type CustomerOrigin, type CustomerSegment,
   type CustomerStats as GeneratedCustomerStats, type CustomerStatus as GeneratedCustomerStatus, type DebtResponsibility,
   type FieldProfileRequest,
 } from "@smartrep/api-client";
@@ -34,6 +34,13 @@ export type CustomerItem = CustomerListItem;
 export type CustomerStats = GeneratedCustomerStats;
 export type Assignment = AssignmentResponse;
 export type CustomerDetail = GeneratedCustomerDetail;
+
+/** من أين جاء العميل (F3.14)، ومنه يُؤخذ بدء تعامله: عميل التحميل الأول لا يُعرف بدء تعامله إلا من تاريخ موثوق في الـ ERP. */
+export const originLabels: Record<CustomerOrigin, string> = {
+  Platform: "فُتح في المنصة",
+  ErpIncremental: "فُتح في الـ ERP",
+  BulkLoad: "التحميل الأول من الـ ERP",
+};
 /** ما تملكه المنصة من العميل (D3.5): الشريحة والمنطقة والموقع المؤكد وجهة الاتصال والملاحظات. */
 export type FieldProfileInput = FieldProfileRequest;
 

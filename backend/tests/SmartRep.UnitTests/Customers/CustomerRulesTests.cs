@@ -18,7 +18,7 @@ public sealed class CustomerRulesTests
     private static Customer NewCustomer() => Customer.Create(
         Guid.NewGuid(), Guid.NewGuid(), "C-00001",
         new CustomerProfile("بقالة", null, CustomerSegment.Retail, null, null, null, null, null, null, null, null, null, null, null),
-        100_000, 7, null);
+        100_000, 7, null, Today);
 
     [Fact]
     public void Transfer_ClosesPreviousPeriod_DayBeforeNewOne()

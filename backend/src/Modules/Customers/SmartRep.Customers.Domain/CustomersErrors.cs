@@ -36,6 +36,12 @@ public static class CustomersErrors
     public static readonly Error FutureAssignment = Error.Validation(
         "Customers.FutureAssignment", "تاريخ السريان لا يكون في المستقبل.");
 
+    public static readonly Error CustomerSinceInFuture = Error.Validation(
+        "Customers.CustomerSinceInFuture", "تاريخ بدء التعامل لا يكون في المستقبل.");
+
+    public static readonly Error CustomerSinceKnown = Error.Conflict(
+        "Customers.CustomerSinceKnown", "تاريخ بدء التعامل مع هذا العميل معروف، ولا يُغيَّر.");
+
     public static readonly Error SelfReview = Error.BusinessRule(
         "BR-02.SelfReview", "لا يمكنك مراجعة عميل مستهدف رفعته بنفسك. يراجعه مشرف أو مدير آخر.");
 

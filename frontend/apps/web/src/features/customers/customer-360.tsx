@@ -22,7 +22,7 @@ import { formatDate, formatDateTime } from "../archive/archive-api";
 import { fieldApi, minutesText, outcomeInfo } from "../field/field-api";
 import { FieldProfileModal } from "./customer-form";
 import { TransferModal } from "./transfer-modal";
-import { customersApi, debtLabels, segmentOf, termsLabel, type CustomerDetail } from "./customers-api";
+import { customersApi, debtLabels, originLabels, segmentOf, termsLabel, type CustomerDetail } from "./customers-api";
 import { CustomerAccountTab, InvoicesTable } from "../sales/sales-screens";
 
 type TabKey = "overview" | "assignments" | "sales" | "collections" | "visits" | "audit";
@@ -148,7 +148,9 @@ function Overview({ c }: { c: CustomerDetail }) {
   const rows: [string, string | null][] = [
     ["الاسم القانوني", c.legalName], ["الشخص المسؤول", c.contactPerson], ["الهاتف", c.phone], ["المدينة", c.city], ["العنوان", c.address],
     ["الفرع", c.branchName], ["المنطقة البيعية", c.territoryName], ["الرقم الضريبي", c.taxNumber], ["السجل التجاري", c.commercialRegister],
-    ["أول وصول للمنصة", formatDate(c.createdAtUtc)], ["آخر تعديل", c.modifiedAtUtc ? formatDateTime(c.modifiedAtUtc) : null],
+    // F3.14: بدء التعامل مع الشركة لا وصول السجل إلى المنصة، والمجهول يبقى «غير معروف» ولا يُملأ بتاريخ الوصول
+    ["عميل منذ", c.customerSince ? formatDate(c.customerSince) : "غير معروف"], ["مصدر العميل", originLabels[c.origin]],
+    ["وصل سجله إلى المنصة", formatDate(c.createdAtUtc)], ["آخر تعديل", c.modifiedAtUtc ? formatDateTime(c.modifiedAtUtc) : null],
   ];
 
   return (

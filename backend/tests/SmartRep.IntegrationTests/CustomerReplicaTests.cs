@@ -23,7 +23,8 @@ public sealed class CustomerReplicaTests(SmartRepApiFactory factory)
     private sealed record CustomerDetail(
         Guid Id, string Code, string Name, string Status, string Segment, Guid BranchId, Guid? TerritoryId, string? ContactPerson,
         decimal? Latitude, decimal? Longitude, int? GeofenceMeters, string? Notes, decimal CreditLimit, int PaymentTermDays,
-        string? PriceListName, Guid? CurrentRepId, string? SourceSystem, DateTime? SyncedAtUtc, bool CreditHold, string? CreditHoldReason);
+        string? PriceListName, Guid? CurrentRepId, string? SourceSystem, DateTime? SyncedAtUtc, bool CreditHold, string? CreditHoldReason,
+        DateOnly? CustomerSince, string Origin);
 
     private sealed record Rep(Guid RepId, string Name, int Customers);
 
@@ -96,14 +97,15 @@ public sealed class CustomerReplicaTests(SmartRepApiFactory factory)
         var ct = TestContext.Current.CancellationToken;
         var manager = await factory.CreateClientForAsync("salesmgr");
 
-        // عميل فُتح محلياً قبل الربط (كما كان قبل سبرنت 3) بموقعه
+        // عميل فُتح محلياً قبل الربط (كما كان قبل سبرنت 3) بموقعه، وبدأ التعامل معه في المنصة يوم فُتح (F3.14)
         var localId = Guid.NewGuid();
+        var since = new DateOnly(2025, 3, 10);
         await ErpSync.ExecuteSqlAsync(
             $"""
              INSERT INTO crm.Customers (Id, CompanyId, BranchId, Code, Name, Segment, Status, CreditLimit, PaymentTermDays, CreditHold,
-                                        Latitude, Longitude, Notes, IsDeleted, CreatedAtUtc)
+                                        Latitude, Longitude, Notes, IsDeleted, CreatedAtUtc, Origin, CustomerSince)
              SELECT '{localId}', CompanyId, BranchId, 'C-09102', N'اسم محلي قديم', 'Retail', 'Active', 1000, 0, 0,
-                    15.35, 44.20, N'ملاحظة ميدانية', 0, SYSUTCDATETIME()
+                    15.35, 44.20, N'ملاحظة ميدانية', 0, SYSUTCDATETIME(), 'Platform', '{since:yyyy-MM-dd}'
              FROM crm.Customers WHERE Code = 'C-00001'
              """, ct);
 
@@ -114,6 +116,7 @@ public sealed class CustomerReplicaTests(SmartRepApiFactory factory)
         linked.Id.ShouldBe(localId);
         (linked.Name, linked.CreditLimit, linked.SourceSystem).ShouldBe(("عميل مربوط بالرمز", 900_000m, "crm"));
         (linked.Latitude, linked.Longitude, linked.Notes).ShouldBe((15.35m, 44.20m, "ملاحظة ميدانية"));
+        (linked.Origin, linked.CustomerSince).ShouldBe(("Platform", (DateOnly?)since)); // الربط لا يجعله من الـ ERP ولا يغيّر بدء تعامله
     }
 
     [Fact]

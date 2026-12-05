@@ -9,7 +9,8 @@ namespace SmartRep.DemoData;
 /// ما تملكه المنصة من العملاء التجريبيين (D3.5): العملاء العشرون يصلون من مجال العملاء في الـ ERP بالمزامنة (ADR-0009،
 /// المسار في <see cref="DemoOrganization"/>) ببياناتهم التجارية وحدودهم وأجلهم وقوائم أسعارهم وحالتهم (بقالة الطموح موقوفة
 /// هناك)، وهذا يضبط ما يضبطه مدير المبيعات عليهم في الواقع: الشريحة والمنطقة والموقع المؤكد بإحداثيات أحياء صنعاء لتظهر على
-/// الخريطة، ثم إسنادهم للمناديب بتاريخ فيه تحويل سابق ليظهر سجل الإسناد كاملاً. آمن للتكرار: لا يمس عملاء ضُبطوا من قبل.
+/// الخريطة، ثم إسنادهم للمناديب بتاريخ فيه تحويل سابق ليظهر سجل الإسناد كاملاً، وبدء تعامل كل منهم في شهر سابق (F3.14). آمن
+/// للتكرار: لا يمس عملاء ضُبطوا من قبل، ولا تاريخاً معروفاً.
 /// </summary>
 internal static class DemoCustomers
 {
@@ -54,13 +55,31 @@ internal static class DemoCustomers
                 "لم يصل العملاء من الـ ERP. شغّل المحاكي src/Tools/SmartRep.CompanySimulator وتأكد من إعداد CompanySystems:crm، ثم أعد التشغيل.");
         }
 
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
+
+        // F3.14: وصلوا في التحميل الأول بلا تاريخ موثوق من الـ ERP، فبدء تعاملهم غير معروف. يُعطَون بدءاً موزعاً على الأشهر الأربعة
+        // والعشرين السابقة، لا الشهر الحالي، كعملاء شركة قائمة؛ فلا يكون أحد منهم «جديد هذا الشهر». ولا يُمس تاريخ معروف
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        for (var i = 0; i < customers.Count; i++)
+        {
+            if (customers[i].CustomerSince is null)
+            {
+                var since = thisMonth.AddMonths(-1 - (i * 23 / (customers.Count - 1))).AddDays(i * 7 % 27);
+                var recorded = customers[i].RecordCustomerSince(since, today);
+                if (recorded.IsFailure)
+                {
+                    throw new InvalidOperationException(recorded.Error.Message);
+                }
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
         if (customers.Exists(c => c.Latitude is not null || c.Assignments.Count > 0))
         {
             return;
         }
 
-        var now = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(now);
         var byTerritory = reps.GroupBy(r => r.TerritoryCode).ToDictionary(g => g.Key, g => g.ToList());
 
         for (var i = 0; i < customers.Count; i++)

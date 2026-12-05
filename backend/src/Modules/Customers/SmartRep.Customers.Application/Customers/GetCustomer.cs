@@ -14,7 +14,8 @@ public sealed record AssignmentResponse(
 
 /// <summary>
 /// ملف العميل الكامل: ما يملكه الـ ERP (الأسماء والاتصال والضريبة والحد والأجل وقائمة الأسعار والفرع والحالة، مع المصدر ووقت
-/// آخر مزامنة)، وما تملكه المنصة (الشريحة والمنطقة والموقع ونطاقه والملاحظات وإيقاف الآجل الميداني)، وتاريخ الإسناد.
+/// آخر مزامنة)، وما تملكه المنصة (الشريحة والمنطقة والموقع ونطاقه والملاحظات وإيقاف الآجل الميداني)، وتاريخ الإسناد، وبدء
+/// التعامل مع الشركة ومن أين جاء السجل (F3.14).
 /// </summary>
 public sealed record CustomerDetail(
     Guid Id, string Code, string Name, string? LegalName, CustomerSegment Segment, CustomerStatus Status, string? StatusReason,
@@ -24,7 +25,8 @@ public sealed record CustomerDetail(
     decimal CreditLimit, int PaymentTermDays, Guid? PriceListId, string? PriceListName,
     Guid? CurrentRepId, string? CurrentRepName, Guid? SourceProspectId,
     DateTime CreatedAtUtc, DateTime? ModifiedAtUtc, IReadOnlyList<AssignmentResponse> Assignments,
-    string? SourceSystem, DateTime? SyncedAtUtc, bool CreditHold, string? CreditHoldReason, DateTime? CreditHoldAtUtc);
+    string? SourceSystem, DateTime? SyncedAtUtc, bool CreditHold, string? CreditHoldReason, DateTime? CreditHoldAtUtc,
+    DateOnly? CustomerSince, CustomerOrigin Origin);
 
 public sealed record GetCustomerQuery(Guid Id) : IQuery<CustomerDetail>;
 
@@ -56,6 +58,6 @@ internal sealed class GetCustomerHandler(ICustomersDbContext db, IOrganizationDi
             c.ContactPerson, c.Phone, c.City, c.Address, c.Latitude, c.Longitude, c.GeofenceMeters, c.TaxNumber, c.CommercialRegister, c.Notes,
             c.CreditLimit, c.PaymentTermDays, c.PriceListId, priceList?.Name,
             c.CurrentRepId, c.CurrentRepName, c.SourceProspectId, c.CreatedAtUtc, c.ModifiedAtUtc, assignments,
-            c.SourceSystem, c.SyncedAtUtc, c.CreditHold, c.CreditHoldReason, c.CreditHoldAtUtc);
+            c.SourceSystem, c.SyncedAtUtc, c.CreditHold, c.CreditHoldReason, c.CreditHoldAtUtc, c.CustomerSince, c.Origin);
     }
 }

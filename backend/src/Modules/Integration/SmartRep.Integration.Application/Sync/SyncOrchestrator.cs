@@ -135,7 +135,7 @@ public sealed partial class SyncOrchestrator(
 
                 // ما يكتبه الـ ERP يُنسب إلى المزامنة لا إلى من شغّلها (F3.12): في سجل التدقيق وفي «عدّله»
                 scope.ServiceProvider.GetRequiredService<AuditActor>().ActAs(AuditActor.ErpSync);
-                var context = new ReplicaContext(companyId, feed.SourceSystem, time.GetUtcNow().UtcDateTime);
+                var context = new ReplicaContext(companyId, feed.SourceSystem, time.GetUtcNow().UtcDateTime, state.BulkLoadThrough);
                 var page = await feed.RunPageAsync(scope.ServiceProvider, client, new ChangeQuery(since, cursor, feed.PageSize), context, cancellationToken);
 
                 var result = page.Result;
@@ -156,7 +156,7 @@ public sealed partial class SyncOrchestrator(
             var watermark = SyncWatermark.Next(state.WatermarkUtc, maxModified, minFailed);
             var now = time.GetUtcNow().UtcDateTime;
             run.Complete(watermark, now);
-            state.RecordCompleted(watermark, run.Failed > 0, now);
+            state.RecordCompleted(watermark, maxModified, run.Failed > 0, now);
             await db.SaveChangesAsync(cancellationToken);
             LogCompleted(logger, feed.Name, companyId, run.Fetched, run.Created, run.Updated, run.Deactivated, run.Failed);
         }

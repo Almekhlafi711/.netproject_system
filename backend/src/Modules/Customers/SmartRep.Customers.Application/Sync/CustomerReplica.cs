@@ -13,7 +13,8 @@ namespace SmartRep.Customers.Application.Sync;
 /// تطبيق العملاء الواردين من مجال العملاء في الـ ERP (ADR-0009، F3.6): العميل المربوط يُحدَّث بمعرّفه الخارجي، والمحلي غير
 /// المربوط يُربط برمزه فيبقى معرّفه وإسناده وفواتيره وزياراته، والجديد يُنشأ. يُربط بفرعه وقائمة أسعاره برمزيهما (مساراهما
 /// يسبقان هذا المسار)؛ ورمز فرع لا يقابل فرعاً نشطاً عندنا، أو قائمة لم تصل بعد، خطأ في السجل يُعاد في الدفعة التالية. ولا
-/// تمس المزامنة الحقول المحلية (الموقع، الشريحة، المنطقة، الملاحظات، إيقاف الآجل) ولا الإسناد.
+/// تمس المزامنة الحقول المحلية (الموقع، الشريحة، المنطقة، الملاحظات، إيقاف الآجل) ولا الإسناد. والجديد من التحميل الأول للمسار
+/// كان عميلاً قبل أن تصل إليه المنصة، فلا يُعرف بدء تعامله؛ وما بعده فتحته الشركة الآن (F3.14).
 /// </summary>
 public sealed class CustomerReplica(ICustomersDbContext db, IOrganizationDirectory organization, ICatalogDirectory catalog)
     : IReplicaApplier<CustomerRecord>
@@ -60,7 +61,8 @@ public sealed class CustomerReplica(ICustomersDbContext db, IOrganizationDirecto
 
             var outcome = tally.ApplyOne(
                 known, record, Normalize(record.Code), c => c.Code, context,
-                () => Customer.FromSource(context.CompanyId, record.ExternalId, context.SourceSystem, data, record.ModifiedAtUtc, context.NowUtc),
+                () => Customer.FromSource(
+                    context.CompanyId, record.ExternalId, context.SourceSystem, data, record.ModifiedAtUtc, context.NowUtc, context.IsBulkLoad(record.ModifiedAtUtc)),
                 c => c.ApplyFromSource(record.ExternalId, context.SourceSystem, data, record.ModifiedAtUtc, context.NowUtc));
 
             if (outcome is { Created: true } created)

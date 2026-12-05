@@ -19,11 +19,14 @@ internal sealed class GetCustomerStatsHandler(ICustomersDbContext db, TimeProvid
 {
     public async Task<Result<CustomerStats>> Handle(GetCustomerStatsQuery query, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow().UtcDateTime;
-        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        // «جديد هذا الشهر» من بدأ التعامل مع الشركة هذا الشهر (F3.14)، لا من وصل سجله: تاريخ الإنشاء والمزامنة لا يدخلان هنا،
+        // ومن لا يُعرف بدء تعامله لا يُعدّ
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        var nextMonth = monthStart.AddMonths(1);
 
         var rows = await db.Customers.AsNoTracking()
-            .Select(c => new { c.Status, c.Segment, c.CurrentRepId, c.Latitude, c.CreditLimit, c.CreatedAtUtc })
+            .Select(c => new { c.Status, c.Segment, c.CurrentRepId, c.Latitude, c.CreditLimit, c.CustomerSince })
             .ToListAsync(cancellationToken);
 
         return new CustomerStats(
@@ -32,7 +35,7 @@ internal sealed class GetCustomerStatsHandler(ICustomersDbContext db, TimeProvid
             rows.Count(r => r.Status == CustomerStatus.Suspended),
             rows.Count(r => r.CurrentRepId == null),
             rows.Count(r => r.Latitude == null),
-            rows.Count(r => r.CreatedAtUtc >= monthStart),
+            rows.Count(r => r.CustomerSince >= monthStart && r.CustomerSince < nextMonth),
             rows.Sum(r => r.CreditLimit),
             rows.GroupBy(r => r.Segment).Select(g => new SegmentCount(g.Key, g.Count())).OrderByDescending(s => s.Count).ToList());
     }

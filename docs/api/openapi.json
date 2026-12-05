@@ -13393,7 +13393,9 @@
           "syncedAtUtc",
           "creditHold",
           "creditHoldReason",
-          "creditHoldAtUtc"
+          "creditHoldAtUtc",
+          "customerSince",
+          "origin"
         ],
         "type": "object",
         "properties": {
@@ -13611,6 +13613,16 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "customerSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/CustomerOrigin"
           }
         }
       },
@@ -13853,6 +13865,13 @@
             }
           }
         }
+      },
+      "CustomerOrigin": {
+        "enum": [
+          "Platform",
+          "ErpIncremental",
+          "BulkLoad"
+        ]
       },
       "CustomerSegment": {
         "enum": [

@@ -3,22 +3,6 @@ using SmartRep.SharedKernel.Primitives;
 
 namespace SmartRep.Integration.Domain.Sync;
 
-/// <summary>نتيجة تشغيل مزامنة.</summary>
-public enum SyncRunStatus
-{
-    /// <summary>جارٍ الآن.</summary>
-    Running = 0,
-
-    /// <summary>اكتمل وطُبِّقت كل السجلات.</summary>
-    Succeeded = 1,
-
-    /// <summary>اكتمل، لكن بعض السجلات رُفضت وستُعاد في التشغيل التالي.</summary>
-    CompletedWithErrors = 2,
-
-    /// <summary>توقف (نظام الشركة غير متاح مثلاً)، ولم تتقدم نقطة المزامنة.</summary>
-    Failed = 3,
-}
-
 /// <summary>
 /// حالة مزامنة نوع بيانات واحد لشركة واحدة (مثل «عملاء الشركة أ»): إلى أين وصلنا، ومتى نجحنا آخر مرة، وهل هي مفعّلة.
 /// نقطة المزامنة (<see cref="WatermarkUtc"/>) لا تتقدم إلا بعد نجاح الحفظ، ولا تتجاوز أقدم سجل فشل تطبيقه،
@@ -49,6 +33,13 @@ public sealed class SyncState : AggregateRoot
 
     /// <summary>أحدث وقت تعديل طُبِّق بنجاح من المصدر (UTC)؛ التشغيل التالي يطلب ما تغيّر بعده. فارغ = مزامنة كاملة.</summary>
     public DateTime? WatermarkUtc { get; private set; }
+
+    /// <summary>
+    /// آخر وقت تعديل في المصدر شمله أول تشغيل اكتمل للمسار (F3.14): ما عُدِّل حتى هذا الوقت كان عند الشركة قبل أن تصل إليه المنصة،
+    /// فهو من التحميل الأول ولو وصل لاحقاً لأنه رُفض أول مرة؛ وما بعده تغيير جديد. فارغ قبل اكتمال أول تشغيل (وعندها كل سجل من
+    /// التحميل الأول)، وكذلك لمسار اكتمل أول تشغيل له قبل F3.14 أو بلا سجلات (فلا شيء بعده من التحميل الأول).
+    /// </summary>
+    public DateTime? BulkLoadThroughUtc { get; private set; }
 
     /// <summary>المعطّل لا يعمل آلياً ولا يدوياً حتى يُفعَّل.</summary>
     public bool IsEnabled { get; private set; }
@@ -86,9 +77,21 @@ public sealed class SyncState : AggregateRoot
         LastStatus = SyncRunStatus.Running;
     }
 
+    /// <summary>حد التحميل الأول لسياق الدفعة: قبل اكتمال أول تشغيل كل سجل منه.</summary>
+    public DateTime? BulkLoadThrough => LastSuccessAtUtc is null ? DateTime.MaxValue : BulkLoadThroughUtc;
+
     /// <summary>نجاح التشغيل: تتقدم نقطة المزامنة إلى ما حسبه <see cref="SyncWatermark.Next"/>.</summary>
-    public void RecordCompleted(DateTime? watermarkUtc, bool withErrors, DateTime nowUtc)
+    /// <param name="watermarkUtc">نقطة المزامنة الجديدة.</param>
+    /// <param name="maxModifiedUtc">أحدث وقت تعديل في المصدر جلبه التشغيل؛ يصير حد التحميل الأول إن كان هذا أول تشغيل يكتمل.</param>
+    /// <param name="withErrors">رُفضت بعض السجلات.</param>
+    /// <param name="nowUtc">الآن.</param>
+    public void RecordCompleted(DateTime? watermarkUtc, DateTime? maxModifiedUtc, bool withErrors, DateTime nowUtc)
     {
+        if (LastSuccessAtUtc is null)
+        {
+            BulkLoadThroughUtc = maxModifiedUtc;
+        }
+
         WatermarkUtc = watermarkUtc;
         LastSuccessAtUtc = nowUtc;
         LastStatus = withErrors ? SyncRunStatus.CompletedWithErrors : SyncRunStatus.Succeeded;

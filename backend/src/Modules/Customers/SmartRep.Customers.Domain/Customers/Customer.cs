@@ -111,6 +111,15 @@ public sealed class Customer : AuditableAggregateRoot, IExternallyOwned
     public Guid? SourceProspectId { get; private set; }
 
     /// <summary>
+    /// تاريخ بدء التعامل مع الشركة (F3.14): به وحده يُعدّ العميل «جديداً». فارغ = غير معروف (عميل التحميل الأول بلا تاريخ موثوق
+    /// من الـ ERP)، فلا يُعدّ جديداً، ولا يُستبدل بتاريخ وصوله أو مزامنته أبداً: تلك حقول تقنية لا تدخل مؤشراً.
+    /// </summary>
+    public DateOnly? CustomerSince { get; private set; }
+
+    /// <summary>من أين جاء السجل: المنصة، أو الـ ERP بعد التحميل الأول، أو التحميل الأول. لا يتغير بعد إنشائه.</summary>
+    public CustomerOrigin Origin { get; private set; }
+
+    /// <summary>
     /// إيقاف البيع الآجل الميداني (D3.2، FR-31): محلي، بقرار مدير المبيعات أو بتوصية معتمدة، فلا يُباع له إلا نقداً حتى يُرفع.
     /// أما إيقاف العميل في الـ ERP فيمنع كل بيع (<see cref="Status"/>).
     /// </summary>
@@ -140,10 +149,18 @@ public sealed class Customer : AuditableAggregateRoot, IExternallyOwned
 
     /// <summary>
     /// عميل محلي من مستهدف معتمد (FR-03)، برمز محلي لا يتقاطع مع رموز الـ ERP، حتى يصير الاعتماد طلب إنشاء في الـ ERP (F3.7).
+    /// بدأ التعامل معه يوم تفعيله (<paramref name="activatedOn"/>).
     /// </summary>
-    public static Customer Create(Guid companyId, Guid branchId, string code, CustomerProfile profile, decimal creditLimit, int paymentTermDays, Guid? priceListId, Guid? sourceProspectId = null)
+    public static Customer Create(
+        Guid companyId, Guid branchId, string code, CustomerProfile profile, decimal creditLimit, int paymentTermDays, Guid? priceListId,
+        DateOnly activatedOn, Guid? sourceProspectId = null)
     {
-        var customer = new Customer(SequentialGuid.New(), companyId, branchId, code) { SourceProspectId = sourceProspectId };
+        var customer = new Customer(SequentialGuid.New(), companyId, branchId, code)
+        {
+            SourceProspectId = sourceProspectId,
+            Origin = CustomerOrigin.Platform,
+            CustomerSince = activatedOn,
+        };
         customer.Update(profile);
         customer.CreditLimit = creditLimit;
         customer.PaymentTermDays = paymentTermDays;
@@ -151,11 +168,20 @@ public sealed class Customer : AuditableAggregateRoot, IExternallyOwned
         return customer;
     }
 
+    /// <summary>
+    /// عميل يصل من الـ ERP لأول مرة. من التحميل الأول (<paramref name="bulkLoad"/>) كان عميلاً قبل أن تصل المنصة إلى الـ ERP،
+    /// فلا يُعرف بدء تعامله، ويبقى فارغاً حتى تاريخ موثوق من الـ ERP (F3.7). ومن مزامنة لاحقة فتحته الشركة هناك الآن، فبدأ
+    /// التعامل يوم وصوله (وبتاريخ الـ ERP إن وُجد، مع F3.7).
+    /// </summary>
     public static Result<Customer> FromSource(
-        Guid companyId, string externalId, string sourceSystem, CustomerSourceData data, DateTime sourceModifiedAtUtc, DateTime nowUtc)
+        Guid companyId, string externalId, string sourceSystem, CustomerSourceData data, DateTime sourceModifiedAtUtc, DateTime nowUtc, bool bulkLoad)
     {
         // الرمز يُكتب في التطبيق بعد التحقق منه؛ وغيابه علامة السجل الجديد
-        var customer = new Customer(SequentialGuid.New(), companyId, data.BranchId, code: null!);
+        var customer = new Customer(SequentialGuid.New(), companyId, data.BranchId, code: null!)
+        {
+            Origin = bulkLoad ? CustomerOrigin.BulkLoad : CustomerOrigin.ErpIncremental,
+            CustomerSince = bulkLoad ? null : DateOnly.FromDateTime(nowUtc),
+        };
         var applied = customer.ApplyFromSource(externalId, sourceSystem, data, sourceModifiedAtUtc, nowUtc);
         return applied.IsFailure ? applied.Error : customer;
     }
@@ -218,6 +244,26 @@ public sealed class Customer : AuditableAggregateRoot, IExternallyOwned
         return isNew || wasActive == data.IsActive ? SourceChange.Updated
             : data.IsActive ? SourceChange.Reactivated
             : SourceChange.Deactivated;
+    }
+
+    /// <summary>
+    /// تاريخ بدء تعامل موثوق يأتي من خارج المزامنة لعميل لا يُعرف بدء تعامله: تواريخ بيانات العرض اليوم، وتاريخ الـ ERP بعد فحص
+    /// عينته مع F3.7. لا يُكتب تاريخ في المستقبل، ولا يُغيَّر تاريخ معروف.
+    /// </summary>
+    public Result RecordCustomerSince(DateOnly since, DateOnly today)
+    {
+        if (since > today)
+        {
+            return Result.Failure(CustomersErrors.CustomerSinceInFuture);
+        }
+
+        if (CustomerSince is not null)
+        {
+            return Result.Failure(CustomersErrors.CustomerSinceKnown);
+        }
+
+        CustomerSince = since;
+        return Result.Success();
     }
 
     /// <summary>ما تملكه المنصة (D3.5): الشريحة والمنطقة والموقع ونطاقه ومن يُسأل عنه والملاحظات. المزامنة لا تمسها.</summary>

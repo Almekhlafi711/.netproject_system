@@ -66,6 +66,14 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                     b.Property<string>("OldValues")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("RootEntityId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RootEntityType")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTime>("TimestampUtc")
                         .HasColumnType("datetime2");
 
@@ -81,6 +89,8 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                     b.HasIndex("TimestampUtc");
 
                     b.HasIndex("EntityType", "EntityId");
+
+                    b.HasIndex("RootEntityType", "RootEntityId");
 
                     b.ToTable("AuditLogs", "gov", t =>
                         {
@@ -150,6 +160,9 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CurrentTeamId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateOnly?>("CustomerSince")
+                        .HasColumnType("date");
+
                     b.Property<DateTime?>("DeletedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -193,6 +206,11 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("PaymentTermDays")
                         .HasColumnType("int");
@@ -267,6 +285,8 @@ namespace SmartRep.Customers.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Customers_CreditLimit", "[CreditLimit] >= 0");
 
                             t.HasCheckConstraint("CK_Customers_GeofenceMeters", "[GeofenceMeters] > 0");
+
+                            t.HasCheckConstraint("CK_Customers_Origin", "[Origin] IN (N'Platform', N'ErpIncremental', N'BulkLoad')");
 
                             t.HasCheckConstraint("CK_Customers_PaymentTermDays", "[PaymentTermDays] >= 0");
 

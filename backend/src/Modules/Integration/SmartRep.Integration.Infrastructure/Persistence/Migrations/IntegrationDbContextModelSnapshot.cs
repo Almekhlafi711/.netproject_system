@@ -66,6 +66,14 @@ namespace SmartRep.Integration.Infrastructure.Persistence.Migrations
                     b.Property<string>("OldValues")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("RootEntityId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RootEntityType")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTime>("TimestampUtc")
                         .HasColumnType("datetime2");
 
@@ -81,6 +89,8 @@ namespace SmartRep.Integration.Infrastructure.Persistence.Migrations
                     b.HasIndex("TimestampUtc");
 
                     b.HasIndex("EntityType", "EntityId");
+
+                    b.HasIndex("RootEntityType", "RootEntityId");
 
                     b.ToTable("AuditLogs", "gov", t =>
                         {
@@ -553,6 +563,9 @@ namespace SmartRep.Integration.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("BulkLoadThroughUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uniqueidentifier");

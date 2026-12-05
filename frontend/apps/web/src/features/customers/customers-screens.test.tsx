@@ -21,7 +21,7 @@ const customer = (over: Partial<CustomerDetail>): CustomerDetail => ({
   latitude: null, longitude: null, geofenceMeters: null, taxNumber: null, commercialRegister: null, notes: null, creditLimit: 250_000,
   paymentTermDays: 7, priceListId: null, priceListName: null, currentRepId: null, currentRepName: null, sourceProspectId: null,
   createdAtUtc: hourAgo, modifiedAtUtc: null, assignments: [], sourceSystem: "crm", syncedAtUtc: hourAgo, creditHold: false,
-  creditHoldReason: null, creditHoldAtUtc: null, ...over,
+  creditHoldReason: null, creditHoldAtUtc: null, customerSince: null, origin: "BulkLoad", ...over,
 });
 
 function stubFetch() {
@@ -80,6 +80,24 @@ describe("العملاء على العقد النهائي", () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(sent(fetchMock)).toEqual([{ call: "PUT /api/v1/crm/customers/c1/credit-hold", body: { hold: false, reason: null } }]);
+  });
+
+  // F3.14: «عميل منذ» بدء التعامل مع الشركة لا وصول السجل إلى المنصة؛ عميل التحميل الأول بلا تاريخ موثوق يبقى «غير معروف»
+  it("ملف العميل يعرض بدء التعامل ومصدره، وغير المعروف لا يُملأ بتاريخ الوصول", async () => {
+    const detail = vi.spyOn(customersApi, "detail").mockResolvedValue(customer({}));
+    const view = wrap(<Customer360Screen params={{ id: "c1" }} />);
+
+    expect(await screen.findByText("عميل منذ")).toBeTruthy();
+    expect(screen.getByText("غير معروف")).toBeTruthy();
+    expect(screen.getByText("التحميل الأول من الـ ERP")).toBeTruthy();
+    view.unmount();
+
+    detail.mockResolvedValue(customer({ customerSince: "2026-12-03", origin: "Platform", sourceProspectId: "p1" }));
+    wrap(<Customer360Screen params={{ id: "c1" }} />);
+
+    expect(await screen.findByText("فُتح في المنصة")).toBeTruthy();
+    expect(screen.getByText(/٣ ديسمبر ٢٠٢٦|3 ديسمبر 2026/)).toBeTruthy();
+    expect(screen.queryByText("غير معروف")).toBeNull();
   });
 
   it("العميل الموقوف في نظام الشركة يظهر بسببه دون زر لإعادة تفعيله", async () => {

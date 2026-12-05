@@ -5,7 +5,7 @@
 
 | الوحدات (schemas) | الجداول | الأعمدة | قيود CHECK | الفهارس | العلاقات |
 |---|---|---|---|---|---|
-| 13 | 115 | 1675 | 121 | 188 | 39 |
+| 13 | 115 | 1678 | 122 | 188 | 39 |
 
 ## الفهرس
 
@@ -1176,10 +1176,13 @@ erDiagram
 | `SourceModifiedAtUtc` | datetime2(7) | نعم |  | وقت آخر تعديل للسجل في نظام الشركة (UTC)؛ لا تُطبَّق نسخة أقدم منه. |
 | `SourceSystem` | varchar(20) | نعم |  | نظام الشركة المصدر للسجل: hr أو accounting أو inventory أو crm أو sales. |
 | `SyncedAtUtc` | datetime2(7) | نعم |  | وقت آخر تغيير طُبِّق من نظام الشركة (UTC). |
+| `CustomerSince` | date | نعم |  | تاريخ بدء التعامل مع الشركة (F3.14): به وحده يُعدّ العميل «جديداً». فارغ = غير معروف (عميل التحميل الأول بلا تاريخ موثوق من الـ ERP)، فلا يُعدّ جديداً، ولا يُستبدل بتاريخ وصوله أو مزامنته أبداً: تلك حقول تقنية لا تدخل مؤشراً. |
+| `Origin` | nvarchar(20) | لا |  | من أين جاء السجل: المنصة، أو الـ ERP بعد التحميل الأول، أو التحميل الأول. لا يتغير بعد إنشائه. القيم المسموحة: Platform = فُتح في المنصة من مستهدف معتمد. بدأ التعامل يوم اعتماده.، ErpIncremental = فتحته الشركة في الـ ERP بعد التحميل الأول.، BulkLoad = كان عميلاً قبل وصول المنصة إلى الـ ERP.. |
 
 - قيد `CK_Customers_Coordinates`: `(([Latitude] IS NULL OR [Latitude]>=(-90) AND [Latitude]<=(90)) AND ([Longitude] IS NULL OR [Longitude]>=(-180) AND [Longitude]<=(180)))`
 - قيد `CK_Customers_CreditLimit`: `([CreditLimit]>=(0))`
 - قيد `CK_Customers_GeofenceMeters`: `([GeofenceMeters]>(0))`
+- قيد `CK_Customers_Origin`: `([Origin]=N'BulkLoad' OR [Origin]=N'ErpIncremental' OR [Origin]=N'Platform')`
 - قيد `CK_Customers_PaymentTermDays`: `([PaymentTermDays]>=(0))`
 - قيد `CK_Customers_Segment`: `([Segment]=N'Institution' OR [Segment]=N'Kiosk' OR [Segment]=N'HoReCa' OR [Segment]=N'Supermarket' OR [Segment]=N'Wholesale' OR [Segment]=N'Retail')`
 - قيد `CK_Customers_Status`: `([Status]=N'Suspended' OR [Status]=N'Active')`
@@ -3044,6 +3047,7 @@ erDiagram
 | `LastError` | nvarchar(1000) | نعم |  | آخر رسالة خطأ. |
 | `ConsecutiveFailures` | int | لا |  | عدد مرات الفشل المتتالية؛ يُصفَّر عند أول نجاح. |
 | `RowVersion` | timestamp | نعم |  | رقم إصدار الصف (rowversion) للتزامن المتفائل: يُرفض حفظ تعديل بُني على نسخة قديمة بدل أن يمسح تعديل مستخدم آخر. |
+| `BulkLoadThroughUtc` | datetime2(7) | نعم |  | آخر وقت تعديل في المصدر شمله أول تشغيل اكتمل للمسار (F3.14): ما عُدِّل حتى هذا الوقت كان عند الشركة قبل أن تصل إليه المنصة، فهو من التحميل الأول ولو وصل لاحقاً لأنه رُفض أول مرة؛ وما بعده تغيير جديد. فارغ قبل اكتمال أول تشغيل (وعندها كل سجل من التحميل الأول)، وكذلك لمسار اكتمل أول تشغيل له قبل F3.14 أو بلا سجلات (فلا شيء بعده من التحميل الأول). |
 
 - قيد `CK_SyncStates_Failures`: `([ConsecutiveFailures]>=(0))`
 - قيد `CK_SyncStates_LastStatus`: `([LastStatus]=N'Failed' OR [LastStatus]=N'CompletedWithErrors' OR [LastStatus]=N'Succeeded' OR [LastStatus]=N'Running')`

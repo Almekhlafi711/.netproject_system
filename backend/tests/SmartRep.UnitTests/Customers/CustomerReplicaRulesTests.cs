@@ -21,7 +21,7 @@ public sealed class CustomerReplicaRulesTests
         string code = " c-00001 ", string name = " بقالة الوفاء ", decimal credit = 250_000, int days = 7, Guid? branch = null, bool active = true) =>
         new(code, name, null, " 771234500 ", "صنعاء", " ", null, null, credit, days, PriceListId: null, branch ?? Hq, active);
 
-    private static Customer NewCustomer() => Customer.FromSource(CompanyId, "5001", Crm, Data(), T0, T0).Value;
+    private static Customer NewCustomer() => Customer.FromSource(CompanyId, "5001", Crm, Data(), T0, T0, bulkLoad: false).Value;
 
     [Fact]
     public void FromSource_NormalizesAndLinks_AndOlderVersionsAreIgnored()
@@ -86,7 +86,7 @@ public sealed class CustomerReplicaRulesTests
     [InlineData("C-00001", "بقالة", -1, 7)]
     [InlineData("C-00001", "بقالة", 1000, 400)]
     public void InvalidSourceData_IsRejected(string code, string name, decimal credit, int days) =>
-        Customer.FromSource(CompanyId, "5001", Crm, Data(code, name, credit, days), T0, T0).IsFailure.ShouldBeTrue();
+        Customer.FromSource(CompanyId, "5001", Crm, Data(code, name, credit, days), T0, T0, bulkLoad: false).IsFailure.ShouldBeTrue();
 
     [Fact]
     public void LinkedToAnotherErpRecord_IsNotOverwritten()
