@@ -6,12 +6,12 @@ using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Catalog.Application.Products;
 
-/// <summary>مؤشرات الأصناف؛ متوسط الهامش وعدد ضعيفة الربحية لمن يرى التكلفة فقط.</summary>
-public sealed record ProductStats(int Total, int Active, int Categories, decimal? AverageMargin, int? LowMargin);
+/// <summary>مؤشرات الأصناف؛ متوسط الهامش وعدد ضعيفة الربحية لمن يملك <c>catalog.cost.read</c> وحده.</summary>
+public sealed record ProductStats(int Total, int Active, int Categories, [property: CostData] decimal? AverageMargin, [property: CostData] int LowMargin);
 
 public sealed record GetProductStatsQuery : IQuery<ProductStats>;
 
-internal sealed class GetProductStatsHandler(ICatalogDbContext db, ICurrentUser currentUser) : IQueryHandler<GetProductStatsQuery, ProductStats>
+internal sealed class GetProductStatsHandler(ICatalogDbContext db) : IQueryHandler<GetProductStatsQuery, ProductStats>
 {
     public async Task<Result<ProductStats>> Handle(GetProductStatsQuery query, CancellationToken cancellationToken)
     {
@@ -21,11 +21,6 @@ internal sealed class GetProductStatsHandler(ICatalogDbContext db, ICurrentUser 
         var total = products.Count;
         var active = products.Count(p => p.IsActive);
         var categories = products.Select(p => p.Category).Distinct().Count();
-        if (!currentUser.CanSeeCost())
-        {
-            return new ProductStats(total, active, categories, null, null);
-        }
-
         var prices = await (from l in db.PriceListLines.AsNoTracking()
                             join list in db.PriceLists.AsNoTracking() on l.PriceListId equals list.Id
                             where list.IsDefault

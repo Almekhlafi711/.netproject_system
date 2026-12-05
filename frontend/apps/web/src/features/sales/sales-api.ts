@@ -68,13 +68,14 @@ export interface SellCustomer {
 export interface SellCatalog { customer: SellCustomer; repMaxDiscount: number; hasOpenTrip: boolean; visitMatches: boolean; visitStartedAtUtc: string | null; items: SellItem[] }
 
 export interface SaleLine { productId: string; quantity: number; discountPercent: number }
+// F3.13: حقول التكلفة والهامش وقيمة المخزون («?:») لا يرسلها الخادم لمن لا يملك catalog.cost.read؛ الشاشات تخفيها بـ useCanSeeCost.
 export interface QuoteLine {
   productId: string; code: string; name: string; unit: string; quantity: number; listPrice: number; minPrice: number; autoDiscountPercent: number;
   autoRuleName: string | null; manualDiscountPercent: number; discountPercent: number; unitPrice: number; netAmount: number; taxAmount: number;
-  lineTotal: number; available: number; shortage: boolean; belowMinPrice: boolean; exceedsDiscount: boolean; margin: number;
+  lineTotal: number; available: number; shortage: boolean; belowMinPrice: boolean; exceedsDiscount: boolean; margin?: number;
 }
 export interface InvoiceQuote {
-  lines: QuoteLine[]; gross: number; discount: number; net: number; tax: number; total: number; cost: number; margin: number; creditLimit: number;
+  lines: QuoteLine[]; gross: number; discount: number; net: number; tax: number; total: number; cost?: number; margin?: number; creditLimit: number;
   openBalance: number; balanceAfter: number; exceedsCredit: boolean; exceedsDiscount: boolean; requiresApproval: boolean; blocking: string[];
 }
 /** نتيجة القرار من محرك الاعتماد: نهائي (نُفّذ الأثر) أو أُحيل للمستوى التالي. */
@@ -88,7 +89,7 @@ export interface InvoiceResult { id: string; number: string | null; status: Invo
 export interface DocRef { kind: "Invoice" | "Receipt"; id: string; number: string | null; customerName: string; amount: number; status: string; atUtc: string; balance: number; paymentType: "Cash" | "Credit" | null }
 export interface MySalesDay {
   hasOpenTrip: boolean; visitCustomerId: string | null; visitCustomerName: string | null; visitStartedAtUtc: string | null; invoices: number; sales: number;
-  cashSales: number; creditSales: number; collected: number; cashInHand: number; pending: number; margin: number; recent: DocRef[];
+  cashSales: number; creditSales: number; collected: number; cashInHand: number; pending: number; margin?: number; recent: DocRef[];
   /** صافي مبيعات اليوم قبل الضريبة (أساس الهدف) والهدف اليومي العادل (المتبقي من هدف الشهر ÷ أيام العمل الباقية). */
   netSales: number; dailyTarget: number; monthSales: number; monthTarget: number; workDaysLeft: number;
   /** المستحق للتحصيل حتى اليوم (هدف التحصيل) وعدد العملاء المتأخرين وعملاؤه النشطون (60 يوماً). */
@@ -100,20 +101,20 @@ export interface MySalesDay {
 export interface InvoiceRow {
   id: string; number: string | null; status: InvoiceStatus; paymentType: PaymentType; invoiceDate: string; dueDate: string; customerId: string;
   customerCode: string; customerName: string; repId: string; repName: string; linesCount: number; total: number; paid: number; returned: number;
-  balance: number; overdue: boolean; approvalReasons: string; margin: number; createdAtUtc: string;
+  balance: number; overdue: boolean; approvalReasons: string; margin?: number; createdAtUtc: string;
 }
 export interface InvoiceList { items: InvoiceRow[]; page: number; pageSize: number; totalCount: number; sumTotal: number; sumBalance: number; sumOverdue: number }
 
 export interface InvoiceLineView {
   productId: string; code: string; name: string; unit: string; quantity: number; listPrice: number; autoDiscountPercent: number; autoRuleName: string | null;
   manualDiscountPercent: number; discountPercent: number; unitPrice: number; netAmount: number; taxRate: number; taxAmount: number; lineTotal: number;
-  unitCost: number; costAmount: number; returnedQuantity: number; unitGross: number;
+  unitCost?: number; costAmount?: number; returnedQuantity: number; unitGross: number;
 }
 export interface InvoiceDetail {
   id: string; number: string | null; status: InvoiceStatus; paymentType: PaymentType; approvalReasons: string; invoiceDate: string; dueDate: string;
   postedAtUtc: string | null; createdAtUtc: string; customerId: string; customerCode: string; customerName: string; customerPhone: string | null;
   customerAddress: string | null; customerTaxNumber: string | null; repId: string; repName: string; branchName: string; priceListName: string | null;
-  linkedToVisit: boolean; gross: number; discount: number; net: number; tax: number; total: number; cost: number; paid: number; returned: number;
+  linkedToVisit: boolean; gross: number; discount: number; net: number; tax: number; total: number; cost?: number; paid: number; returned: number;
   balance: number; overdue: boolean; creditLimitAtSale: number; openBalanceAtSale: number; repMaxDiscountAtSale: number; decidedByName: string | null;
   decidedAtUtc: string | null; decisionNote: string | null; notes: string | null; isMigrated: boolean; lines: InvoiceLineView[];
   payments: { receiptId: string; number: string; date: string; method: PaymentMethod; amount: number; isAutomatic: boolean }[];
@@ -133,7 +134,7 @@ export interface CreditNoteRow {
 }
 export interface PendingInvoice {
   id: string; customerId: string; customerCode: string; customerName: string; repId: string; repName: string; paymentType: PaymentType; reasons: string;
-  total: number; margin: number; creditLimit: number; openBalance: number; repMaxDiscount: number; maxManualDiscount: number; linesCount: number;
+  total: number; margin?: number; creditLimit: number; openBalance: number; repMaxDiscount: number; maxManualDiscount: number; linesCount: number;
   createdAtUtc: string; canDecide: boolean;
 }
 
@@ -167,21 +168,21 @@ export interface ReceivablesReport { totals: Aging; customers: number; overdueCu
 
 // ---------- المرتجعات ----------
 
-export interface ReturnLineView { productId: string; code: string; name: string; unit: string; quantity: number; condition: ItemCondition; unitPrice: number; amount: number; costAmount: number }
+export interface ReturnLineView { productId: string; code: string; name: string; unit: string; quantity: number; condition: ItemCondition; unitPrice: number; amount: number; costAmount?: number }
 export interface ReturnRow {
   id: string; number: string | null; status: ReturnStatus; invoiceId: string; invoiceNumber: string; customerId: string; customerName: string; repName: string;
-  reason: string; total: number; costAmount: number; soundAmount: number; damagedAmount: number; requestedAtUtc: string; decidedByName: string | null;
+  reason: string; total: number; costAmount?: number; soundAmount: number; damagedAmount: number; requestedAtUtc: string; decidedByName: string | null;
   decidedAtUtc: string | null; decisionNote: string | null; appliedToInvoice: number; creditNoteAmount: number; canDecide: boolean; lines: ReturnLineView[];
 }
 
 // ---------- اللوحة ----------
 
-export interface RankRow { id: string; name: string; sales: number; margin: number; count: number; quantity: number }
+export interface RankRow { id: string; name: string; sales: number; margin?: number; count: number; quantity: number }
 export interface SalesOverview {
   from: string; to: string; sales: number; previousSales: number; invoices: number; averageInvoice: number; cashSales: number; creditSales: number;
-  collected: number; returns: number; margin: number; marginPercent: number; receivables: number; overdue: number; overdueCustomers: number;
+  collected: number; returns: number; margin?: number; marginPercent?: number; receivables: number; overdue: number; overdueCustomers: number;
   pendingInvoices: number; pendingReturns: number; daily: { date: string; sales: number; collected: number; invoices: number }[];
-  topReps: RankRow[]; topProducts: RankRow[]; topCustomers: RankRow[]; categories: { category: string; sales: number; margin: number }[];
+  topReps: RankRow[]; topProducts: RankRow[]; topCustomers: RankRow[]; categories: { category: string; sales: number; margin?: number }[];
 }
 
 interface Page<T> { items: T[]; totalCount: number }

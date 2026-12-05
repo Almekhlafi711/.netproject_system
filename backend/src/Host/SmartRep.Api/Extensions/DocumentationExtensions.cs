@@ -1,5 +1,7 @@
+using System.Text.Json.Serialization.Metadata;
 using Asp.Versioning;
 using Microsoft.OpenApi;
+using SmartRep.Infrastructure.Common.Security;
 
 namespace SmartRep.Api.Extensions;
 
@@ -27,6 +29,25 @@ internal static class DocumentationExtensions
             {
                 // نوعان بالاسم نفسه في وحدتين لا يُدمجان في نموذج واحد (F3.11)
                 options.Document.CreateSchemaReferenceId = new UniqueSchemaIds().Create;
+
+                // حقل التكلفة لا يُرسل لمن لا يملك catalog.cost.read (F3.13): اختياري في العقد بوصف يقول ذلك، فتعامله
+                // الواجهة المولَّدة على أنه قد يغيب
+                options.Document.AddSchemaTransformer((schema, context, _) =>
+                {
+                    if (context.JsonPropertyInfo is { } property && CostDataFilter.IsCost(property))
+                    {
+                        schema.Description = CostDataFilter.Description;
+                    }
+                    else if (context.JsonPropertyInfo is null && context.JsonTypeInfo.Kind == JsonTypeInfoKind.Object && schema.Required is { Count: > 0 } required)
+                    {
+                        foreach (var cost in context.JsonTypeInfo.Properties.Where(CostDataFilter.IsCost))
+                        {
+                            required.Remove(cost.Name);
+                        }
+                    }
+
+                    return Task.CompletedTask;
+                });
                 options.Document.AddDocumentTransformer((document, _, _) =>
                 {
                     document.Info = new OpenApiInfo

@@ -10498,8 +10498,6 @@
           "category",
           "unit",
           "quantity",
-          "unitCost",
-          "value",
           "updatedAtUtc"
         ],
         "type": "object",
@@ -10544,6 +10542,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "value": {
@@ -10552,6 +10551,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "updatedAtUtc": {
@@ -11048,8 +11048,7 @@
       "CategoryShare": {
         "required": [
           "category",
-          "sales",
-          "margin"
+          "sales"
         ],
         "type": "object",
         "properties": {
@@ -11070,6 +11069,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           }
         }
@@ -11856,6 +11856,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "expensesTotal": {
@@ -12218,7 +12219,6 @@
           "reviewNote",
           "notes",
           "differences",
-          "varianceValue",
           "canReview",
           "lines"
         ],
@@ -12287,6 +12287,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "canReview": {
@@ -14662,7 +14663,6 @@
           "productName",
           "quantity",
           "received",
-          "unitCost",
           "systemQuantity",
           "difference"
         ],
@@ -14701,6 +14701,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "systemQuantity": {
@@ -15989,11 +15990,7 @@
       },
       "InventoryOverview": {
         "required": [
-          "totalValue",
-          "warehouseValue",
-          "vanValue",
           "inTransit",
-          "inTransitValue",
           "pendingRequests",
           "pendingCounts",
           "pendingVariances",
@@ -16009,6 +16006,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "warehouseValue": {
@@ -16017,6 +16015,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "vanValue": {
@@ -16025,6 +16024,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "inTransit": {
@@ -16041,6 +16041,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "pendingRequests": {
@@ -16170,7 +16171,6 @@
           "net",
           "tax",
           "total",
-          "cost",
           "paid",
           "returned",
           "balance",
@@ -16324,6 +16324,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "paid": {
@@ -16485,8 +16486,6 @@
           "taxRate",
           "taxAmount",
           "lineTotal",
-          "unitCost",
-          "costAmount",
           "returnedQuantity",
           "unitGross"
         ],
@@ -16597,6 +16596,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "costAmount": {
@@ -16605,6 +16605,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "returnedQuantity": {
@@ -16739,8 +16740,6 @@
           "net",
           "tax",
           "total",
-          "cost",
-          "margin",
           "creditLimit",
           "openBalance",
           "balanceAfter",
@@ -16803,6 +16802,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "margin": {
@@ -16811,6 +16811,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "creditLimit": {
@@ -16946,7 +16947,6 @@
           "balance",
           "overdue",
           "approvalReasons",
-          "margin",
           "createdAtUtc"
         ],
         "type": "object",
@@ -17044,6 +17044,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "createdAtUtc": {
@@ -17108,8 +17109,7 @@
           "plateNumber",
           "isActive",
           "skus",
-          "units",
-          "value"
+          "units"
         ],
         "type": "object",
         "properties": {
@@ -17170,6 +17170,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           }
         }
@@ -17522,7 +17523,6 @@
           "type",
           "quantity",
           "balanceAfter",
-          "unitCost",
           "documentKind",
           "documentId",
           "documentNumber",
@@ -17576,6 +17576,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "documentKind": {
@@ -17702,7 +17703,6 @@
           "collected",
           "cashInHand",
           "pending",
-          "margin",
           "recent"
         ],
         "type": "object",
@@ -17792,6 +17792,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "recent": {
@@ -18461,6 +18462,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           }
         }
@@ -18597,7 +18599,6 @@
       },
       "OrderPreview": {
         "required": [
-          "profit",
           "total",
           "openBalance",
           "exposure",
@@ -18740,7 +18741,8 @@
           "summary": {
             "type": "string"
           }
-        }
+        },
+        "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13)."
       },
       "OrderResult": {
         "required": [
@@ -21222,7 +21224,6 @@
           "paymentType",
           "reasons",
           "total",
-          "margin",
           "creditLimit",
           "openBalance",
           "repMaxDiscount",
@@ -21274,6 +21275,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "creditLimit": {
@@ -21836,11 +21838,8 @@
           "productName",
           "category",
           "unit",
-          "standardCost",
           "price",
-          "minPrice",
-          "marginPercent",
-          "belowCost"
+          "minPrice"
         ],
         "type": "object",
         "properties": {
@@ -21863,10 +21862,10 @@
           "standardCost": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
-              "null",
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "price": {
@@ -21892,13 +21891,12 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "belowCost": {
-            "type": [
-              "null",
-              "boolean"
-            ]
+            "type": "boolean",
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13)."
           }
         }
       },
@@ -21914,7 +21912,6 @@
           "isActive",
           "isCurrent",
           "linesCount",
-          "averageMargin",
           "sourceSystem",
           "syncedAtUtc"
         ],
@@ -21968,6 +21965,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "sourceSystem": {
@@ -22034,11 +22032,9 @@
           "brand",
           "unit",
           "packSize",
-          "standardCost",
           "taxRate",
           "isActive",
           "defaultPrice",
-          "marginPercent",
           "sourceSystem",
           "syncedAtUtc"
         ],
@@ -22089,10 +22085,10 @@
           "standardCost": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
-              "null",
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "taxRate": {
@@ -22122,6 +22118,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "sourceSystem": {
@@ -22143,9 +22140,7 @@
         "required": [
           "total",
           "active",
-          "categories",
-          "averageMargin",
-          "lowMargin"
+          "categories"
         ],
         "type": "object",
         "properties": {
@@ -22180,15 +22175,16 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "lowMargin": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
-              "null",
               "integer",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "int32"
           }
         }
@@ -23364,8 +23360,7 @@
           "available",
           "shortage",
           "belowMinPrice",
-          "exceedsDiscount",
-          "margin"
+          "exceedsDiscount"
         ],
         "type": "object",
         "properties": {
@@ -23491,6 +23486,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           }
         }
@@ -23500,7 +23496,6 @@
           "id",
           "name",
           "sales",
-          "margin",
           "count",
           "quantity"
         ],
@@ -23527,6 +23522,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "count": {
@@ -24743,7 +24739,6 @@
           "handledByName",
           "handledAtUtc",
           "transferId",
-          "value",
           "lines"
         ],
         "type": "object",
@@ -24821,6 +24816,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "lines": {
@@ -24884,8 +24880,7 @@
           "quantity",
           "condition",
           "unitPrice",
-          "amount",
-          "costAmount"
+          "amount"
         ],
         "type": "object",
         "properties": {
@@ -24935,6 +24930,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           }
         }
@@ -24976,7 +24972,6 @@
           "repName",
           "reason",
           "total",
-          "costAmount",
           "soundAmount",
           "damagedAmount",
           "requestedAtUtc",
@@ -25037,6 +25032,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "soundAmount": {
@@ -25296,8 +25292,6 @@
           "creditSales",
           "collected",
           "returns",
-          "margin",
-          "marginPercent",
           "receivables",
           "overdue",
           "overdueCustomers",
@@ -25389,6 +25383,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "marginPercent": {
@@ -25397,6 +25392,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "receivables": {
@@ -27982,7 +27978,6 @@
           "receivedAtUtc",
           "receiveNote",
           "settledByName",
-          "value",
           "variance",
           "notes",
           "canReceive",
@@ -28056,6 +28051,7 @@
               "number",
               "string"
             ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
             "format": "double"
           },
           "variance": {

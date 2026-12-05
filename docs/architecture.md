@@ -88,6 +88,7 @@ POST /api/v1/org/territories
 | بقاء صلاحية مستخدم موقوف | بصمة الأمان تُفحص مع كل طلب (مع تخزين مؤقت لدقيقتين، ويُبطل فوراً عند التغيير) | `TokenStampValidator.cs` |
 | الوصول لبيانات خارج النطاق | مرشحات EF Core على كل استعلام، ومعها Row-Level Security في SQL Server كدفاع ثانٍ | `OrganizationDbContext.cs`، `SessionContextInterceptor.cs` |
 | تجاوز الصلاحيات | صلاحية لكل Endpoint، وسياسة افتراضية تتطلب تسجيل الدخول (Secure by default) | `PermissionAuthorization.cs` |
+| كشف التكلفة لغير أهلها | كل حقل تكلفة أو هامش أو قيمة مخزون معلَّم `[property: CostData]` يُحذف من استجابة HTTP لمن لا يملك `catalog.cost.read` (مُعدِّل JSON واحد، والعقد يعلّمه اختيارياً)، ونقاط الربحية مغلقة دونها، واختبار معمارية يُفشل أي حقل تكلفة في استجابة بلا علامة (F3.13) | `CostDataFilter.cs`، `CostDataTests.cs` |
 | تضارب المصالح | فصل المهام: BR-02، BR-03، والأزواج المتعارضة (FR-35) | `AccessPolicyGuard.cs`، `Permissions.cs` |
 | العبث بسجل التدقيق | جدول Ledger للإضافة فقط، وإخفاء الحقول الحساسة | `AuditTrailInterceptor.cs` |
 | تكرار العمليات بعد انقطاع الشبكة | ترويسة `Idempotency-Key` مع فهرس فريد | `Idempotency.cs`، `IdempotencyStore.cs` |

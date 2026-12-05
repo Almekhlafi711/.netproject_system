@@ -8,16 +8,17 @@ using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Catalog.Application.PriceLists;
 
-/// <summary>سعر صنف في القائمة وحدّه الأدنى المحلي؛ التكلفة والهامش و«الحد دون التكلفة» لمن يرى التكلفة فقط.</summary>
+/// <summary>سعر صنف في القائمة وحدّه الأدنى المحلي؛ التكلفة والهامش و«الحد دون التكلفة» لمن يملك <c>catalog.cost.read</c> وحده.</summary>
 public sealed record PriceListLineResponse(
     Guid ProductId, string ProductCode, string ProductName, string Category, string Unit,
-    decimal? StandardCost, decimal Price, decimal MinPrice, decimal? MarginPercent, bool? BelowCost);
+    [property: CostData] decimal StandardCost, decimal Price, decimal MinPrice, [property: CostData] decimal? MarginPercent,
+    [property: CostData] bool BelowCost);
 
 public sealed record PriceListDetailResponse(PriceListResponse Header, IReadOnlyList<PriceListLineResponse> Lines);
 
 public sealed record GetPriceListQuery(Guid Id) : IQuery<PriceListDetailResponse>;
 
-internal sealed class GetPriceListHandler(ICatalogDbContext db, ICurrentUser currentUser, TimeProvider time)
+internal sealed class GetPriceListHandler(ICatalogDbContext db, TimeProvider time)
     : IQueryHandler<GetPriceListQuery, PriceListDetailResponse>
 {
     public async Task<Result<PriceListDetailResponse>> Handle(GetPriceListQuery query, CancellationToken cancellationToken)
@@ -35,10 +36,9 @@ internal sealed class GetPriceListHandler(ICatalogDbContext db, ICurrentUser cur
                            select new { l.ProductId, p.Code, p.Name, p.Category, p.Unit, p.StandardCost, l.Price, l.MinPrice })
             .ToListAsync(cancellationToken);
 
-        var cost = currentUser.CanSeeCost();
         var items = lines.Select(l => new PriceListLineResponse(
-            l.ProductId, l.Code, l.Name, l.Category, l.Unit, cost ? l.StandardCost : null, l.Price, l.MinPrice,
-            cost ? Margin.Of(l.Price, l.StandardCost) : null, cost ? l.MinPrice < l.StandardCost : null)).ToList();
+            l.ProductId, l.Code, l.Name, l.Category, l.Unit, l.StandardCost, l.Price, l.MinPrice,
+            Margin.Of(l.Price, l.StandardCost), l.MinPrice < l.StandardCost)).ToList();
 
         var margins = items.Where(i => i.MarginPercent.HasValue).Select(i => i.MarginPercent!.Value).ToList();
         var header = new PriceListResponse(

@@ -3,7 +3,7 @@ import { useAction } from "../../lib/use-action";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Info, Save, Star, Tags, Undo2, Wand2 } from "lucide-react";
 import { can, Permissions } from "@smartrep/shared";
-import { useAuth } from "../../lib/auth";
+import { useAuth, useCanSeeCost } from "../../lib/auth";
 import { Button } from "../../components/ui/button";
 import { Card, EmptyState } from "../../components/ui/card";
 import { Badge, TextInput } from "../../components/ui/fields";
@@ -20,9 +20,9 @@ interface EditLine extends PriceLine { dirty?: boolean }
 /** الحد الأدنى صالح إذا كان موجباً ولا يتجاوز سعر البيع (BR-05). */
 const validMin = (l: PriceLine) => l.minPrice > 0 && l.minPrice <= l.price;
 
-/** يعيد حساب «دون التكلفة» بعد تعديل الحد؛ ويبقى null لمن لا يرى التكلفة. */
+/** يعيد حساب «دون التكلفة» بعد تعديل الحد؛ ويبقى غائباً لمن لا يرى التكلفة (الخادم لا يرسلها له). */
 const withMin = (l: EditLine, minPrice: number): EditLine => ({
-  ...l, minPrice, dirty: true, belowCost: l.standardCost === null ? null : minPrice < l.standardCost,
+  ...l, minPrice, dirty: true, belowCost: l.standardCost === undefined ? undefined : minPrice < l.standardCost,
 });
 
 /**
@@ -47,7 +47,7 @@ export function PriceListsScreen() {
 
   const dirty = lines.filter((l) => l.dirty);
   const invalid = lines.filter((l) => !validMin(l));
-  const showCost = lines.some((l) => l.standardCost !== null);
+  const showCost = useCanSeeCost();
 
   const save = useAction({
     run: () => catalogApi.setMinPrices(current!, dirty.map((l) => ({ productId: l.productId, minPrice: l.minPrice }))),
@@ -145,7 +145,7 @@ export function PriceListsScreen() {
                           <p className="font-semibold">{l.productName}</p>
                           <p className="text-xs text-faint"><span dir="ltr" className="whitespace-nowrap font-mono">{l.productCode}</span> · {l.category}</p>
                         </td>
-                        {showCost && <td className="px-3 py-2 font-mono tabular-nums text-muted">{l.standardCost === null ? "—" : money(l.standardCost)}</td>}
+                        {showCost && <td className="px-3 py-2 font-mono tabular-nums text-muted">{money(l.standardCost)}</td>}
                         <td className="px-3 py-2 font-mono font-semibold tabular-nums">{money(l.price)}</td>
                         <td className="px-3 py-2">
                           {canManage

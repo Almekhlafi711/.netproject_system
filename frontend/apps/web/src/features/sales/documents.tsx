@@ -3,7 +3,7 @@ import { useAction } from "../../lib/use-action";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, FileMinus2, FileText, Printer, ReceiptText, RotateCcw, ShieldAlert, TrendingUp, Undo2, X } from "lucide-react";
 import { can, Permissions } from "@smartrep/shared";
-import { useAuth } from "../../lib/auth";
+import { canSeeProfit, useAuth } from "../../lib/auth";
 import { useWorkspace } from "../../workspace/workspace";
 import { printElement } from "../../lib/print";
 import { fmtDate, fmtDateTime, toIso } from "../../lib/format";
@@ -187,7 +187,8 @@ export function InvoiceDocumentScreen({ params }: { params?: Record<string, stri
     ? { text: status.label, tone: status.tone === "violet" ? "slate" as const : status.tone as "amber" }
     : inv.balance <= 0 ? { text: inv.returned > 0 && inv.paid === 0 ? "مرتجعة" : "مدفوعة", tone: "green" as const }
       : inv.paid > 0 ? { text: "مدفوعة جزئياً", tone: "blue" as const } : { text: inv.overdue ? "متأخرة السداد" : "آجلة", tone: inv.overdue ? "red" as const : "amber" as const };
-  const showCost = !can(user, Permissions.sales.invoiceCreate);
+  // الربحية لمن يملك catalog.cost.read وحده (F3.13)؛ الخادم لا يرسل التكلفة لغيره
+  const showCost = can(user, Permissions.catalog.costRead);
 
   return (
     <section className="space-y-4">
@@ -202,7 +203,7 @@ export function InvoiceDocumentScreen({ params }: { params?: Record<string, stri
           {inv.canReturn && <Button size="sm" icon={<Undo2 className="size-3.5" />} onClick={() => setReturning(true)}>مرتجع</Button>}
           {inv.canCancel && <Button size="sm" variant="danger" loading={cancel.isPending} onClick={() => cancel.mutate()}>إلغاء الطلب</Button>}
           {inv.canCreditNote && <Button size="sm" icon={<FileMinus2 className="size-3.5" />} onClick={() => setCrediting(true)}>إشعار دائن</Button>}
-          {inv.status === "Posted" && can(user, Permissions.profitability.read) && (
+          {inv.status === "Posted" && canSeeProfit(user) && (
             <Button size="sm" icon={<TrendingUp className="size-3.5" />} onClick={() => open({ key: `profit.operation:${inv.id}`, screen: "profit.operation", title: `ربحية ${inv.number}`, params: { id: inv.id } })}>ربحيتها</Button>
           )}
           <Button size="sm" variant="primary" icon={<Printer className="size-3.5" />} onClick={() => printElement(paper.current)}>طباعة</Button>
@@ -347,7 +348,7 @@ export function InvoiceDocumentScreen({ params }: { params?: Record<string, stri
               </ul>
             </Card>
           )}
-          {showCost && (
+          {showCost && inv.cost !== undefined && (
             <Card>
               <h3 className="mb-3 font-bold">الربحية الإجمالية</h3>
               <dl className="space-y-1.5 text-sm">

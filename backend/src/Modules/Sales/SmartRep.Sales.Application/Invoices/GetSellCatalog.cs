@@ -1,0 +1,81 @@
+using Microsoft.EntityFrameworkCore;
+using SmartRep.Application.Abstractions.Directory;
+using SmartRep.Application.Abstractions.Messaging;
+using SmartRep.Application.Abstractions.Policies;
+using SmartRep.Application.Abstractions.Security;
+using SmartRep.Sales.Application.Abstractions;
+using SmartRep.Sales.Application.Shared;
+using SmartRep.SharedKernel.Policies;
+using SmartRep.SharedKernel.Results;
+
+namespace SmartRep.Sales.Application.Invoices;
+
+// كتالوج البيع (نقطة البيع الميدانية)
+
+public sealed record SellRule(string Name, decimal MinQuantity, decimal Percent);
+
+public sealed record SellItem(
+    Guid ProductId, string Code, string Name, string Category, string Unit, int PackSize, decimal Price, decimal MinPrice, decimal TaxRate,
+    decimal VanQuantity, decimal MaxDiscountPercent, IReadOnlyList<SellRule> Rules);
+
+public sealed record SellCustomer(
+    Guid Id, string Code, string Name, string Segment, string? Phone, string? Address, decimal CreditLimit, int PaymentTermDays,
+    decimal Balance, decimal Available, decimal Overdue, int OpenInvoices, string? PriceListName, bool CreditHold = false, string? CreditHoldReason = null);
+
+public sealed record SellCatalog(SellCustomer Customer, decimal RepMaxDiscount, bool HasOpenTrip, bool VisitMatches, DateTime? VisitStartedAtUtc, IReadOnlyList<SellItem> Items);
+
+public sealed record GetSellCatalogQuery(Guid CustomerId) : IQuery<SellCatalog>;
+
+internal sealed class GetSellCatalogHandler(
+    ISalesDbContext db, SalesAccess access, SalesClock clock, CustomerProfiles customers, ICatalogDirectory catalog, IVanStock van, IFieldDirectory field,
+    IPolicyProvider policies) : IQueryHandler<GetSellCatalogQuery, SellCatalog>
+{
+    public async Task<Result<SellCatalog>> Handle(GetSellCatalogQuery query, CancellationToken cancellationToken)
+    {
+        var profile = await customers.GetAsync(query.CustomerId, cancellationToken);
+        if (profile.IsFailure)
+        {
+            return profile.Error;
+        }
+
+        var p = profile.Value;
+        var (list, prices) = await catalog.GetPricesAsync(p.PriceListId, null, clock.Today, cancellationToken);
+        var rules = await catalog.GetDiscountRulesAsync(clock.Today, cancellationToken);
+        var stock = await van.GetBalancesAsync(access.UserId, cancellationToken);
+
+        var open = await Receivables.OpenInvoices(db, p.Id).Select(i => new { i.Balance, i.DueDate }).ToListAsync(cancellationToken);
+        var balance = await Receivables.BalanceAsync(db, p.Id, cancellationToken);
+        var overdue = open.Where(i => i.DueDate < clock.Today).Sum(i => i.Balance);
+
+        var items = prices
+            .Select(x =>
+            {
+                var info = InvoicePricer.ToInfo(x);
+                var applicable = rules.Select(InvoicePricer.ToRule)
+                    .Where(r => r.Target switch { "Product" => r.ProductId == x.ProductId, "Category" => r.Category == x.Category, _ => true })
+                    .OrderBy(r => r.MinQuantity)
+                    .Select(r => new SellRule(r.Name, r.MinQuantity, r.Percent))
+                    .ToList();
+                var maxDiscount = info.ListPrice <= 0 ? 0 : Math.Round((1 - (info.MinPrice / info.ListPrice)) * 100, 2);
+                return new SellItem(x.ProductId, x.Code, x.Name, x.Category, x.Unit, x.PackSize, x.Price, x.MinPrice, x.TaxRate,
+                    stock.GetValueOrDefault(x.ProductId), maxDiscount, applicable);
+            })
+            .OrderByDescending(i => i.VanQuantity > 0)
+            .ThenBy(i => i.Category, StringComparer.Ordinal)
+            .ThenBy(i => i.Name, StringComparer.Ordinal)
+            .ToList();
+
+        var visit = await field.GetOpenVisitAsync(access.UserId, cancellationToken);
+        var customer = new SellCustomer(
+            p.Id, p.Code, p.Name, p.Segment, p.Phone, p.Address, p.CreditLimit, p.PaymentTermDays, balance, Math.Max(0, p.CreditLimit - balance), overdue,
+            open.Count, list?.Name, p.CreditHold, p.CreditHoldReason);
+
+        return new SellCatalog(
+            customer,
+            await policies.GetDecimalAsync(PolicyKeys.RepMaxDiscountPercent, 5, cancellationToken),
+            await field.HasOpenTripAsync(access.UserId, cancellationToken),
+            visit?.CustomerId == p.Id,
+            visit?.CustomerId == p.Id ? visit.CheckInAtUtc : null,
+            items);
+    }
+}

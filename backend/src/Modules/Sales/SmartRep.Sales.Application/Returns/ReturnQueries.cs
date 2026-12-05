@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Messaging;
+using SmartRep.Application.Abstractions.Security;
 using SmartRep.Sales.Application.Abstractions;
 using SmartRep.Sales.Application.Shared;
 using SmartRep.Sales.Domain.Returns;
@@ -7,11 +8,11 @@ using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Sales.Application.Returns;
 
-public sealed record ReturnLineView(Guid ProductId, string Code, string Name, string Unit, decimal Quantity, ItemCondition Condition, decimal UnitPrice, decimal Amount, decimal CostAmount);
+public sealed record ReturnLineView(Guid ProductId, string Code, string Name, string Unit, decimal Quantity, ItemCondition Condition, decimal UnitPrice, decimal Amount, [property: CostData] decimal CostAmount);
 
 public sealed record ReturnRow(
     Guid Id, string? Number, ReturnStatus Status, Guid InvoiceId, string InvoiceNumber, Guid CustomerId, string CustomerName, string RepName, string Reason,
-    decimal Total, decimal CostAmount, decimal SoundAmount, decimal DamagedAmount, DateTime RequestedAtUtc, string? DecidedByName, DateTime? DecidedAtUtc,
+    decimal Total, [property: CostData] decimal CostAmount, decimal SoundAmount, decimal DamagedAmount, DateTime RequestedAtUtc, string? DecidedByName, DateTime? DecidedAtUtc,
     string? DecisionNote, decimal AppliedToInvoice, decimal CreditNoteAmount, bool CanDecide, IReadOnlyList<ReturnLineView> Lines);
 
 public sealed record GetReturnsQuery(ReturnStatus? Status, Guid? InvoiceId) : IQuery<IReadOnlyList<ReturnRow>>;

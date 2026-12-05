@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Messaging;
+using SmartRep.Application.Abstractions.Security;
 using SmartRep.Sales.Application.Abstractions;
 using SmartRep.Sales.Application.Shared;
 using SmartRep.Sales.Domain.Invoices;
@@ -11,9 +12,9 @@ namespace SmartRep.Sales.Application.Overview;
 
 public sealed record DayPoint(DateOnly Date, decimal Sales, decimal Collected, int Invoices);
 
-public sealed record RankRow(Guid Id, string Name, decimal Sales, decimal Margin, int Count, decimal Quantity);
+public sealed record RankRow(Guid Id, string Name, decimal Sales, [property: CostData] decimal Margin, int Count, decimal Quantity);
 
-public sealed record CategoryShare(string Category, decimal Sales, decimal Margin);
+public sealed record CategoryShare(string Category, decimal Sales, [property: CostData] decimal Margin);
 
 /// <summary>
 /// لوحة المبيعات (على طريقة لوحات Salesforce و SAP): المبيعات والهامش والتحصيل للفترة مقارنة بالفترة السابقة،
@@ -21,7 +22,7 @@ public sealed record CategoryShare(string Category, decimal Sales, decimal Margi
 /// </summary>
 public sealed record SalesOverview(
     DateOnly From, DateOnly To, decimal Sales, decimal PreviousSales, int Invoices, decimal AverageInvoice, decimal CashSales, decimal CreditSales,
-    decimal Collected, decimal Returns, decimal Margin, decimal MarginPercent, decimal Receivables, decimal Overdue, int OverdueCustomers,
+    decimal Collected, decimal Returns, [property: CostData] decimal Margin, [property: CostData] decimal MarginPercent, decimal Receivables, decimal Overdue, int OverdueCustomers,
     int PendingInvoices, int PendingReturns, IReadOnlyList<DayPoint> Daily, IReadOnlyList<RankRow> TopReps, IReadOnlyList<RankRow> TopProducts,
     IReadOnlyList<RankRow> TopCustomers, IReadOnlyList<CategoryShare> Categories);
 

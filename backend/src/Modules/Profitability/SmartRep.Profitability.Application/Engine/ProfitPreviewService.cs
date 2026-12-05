@@ -83,7 +83,7 @@ public sealed class ProfitPreviewService(IProfitabilityDbContext db, ParameterRe
         var summary = loss
             ? grossProfit <= 0
                 ? $"الطلبية تُباع دون تكلفتها: الخصم التجاري {N(trade)} يتجاوز هامش الأصناف"
-                : $"تكاليف القناة {N(costs.Sum(c => c.Amount))} تتجاوز مجمل الربح {N(grossProfit)}"
+                : $"تكاليف القناة {N(costs.Sum(c => c.Amount))} تتجاوز مجمل الربح"
             : $"صافي ربح متوقع {N(netProfit)} ({N(margin)}% من الصافي)";
         return new OrderProfitPreview(Math.Round(gross, 0), Math.Round(trade, 0), Math.Round(net, 0), Math.Round(cogs, 0), Math.Round(grossProfit, 0),
             netProfit, margin, costs, loss, summary);

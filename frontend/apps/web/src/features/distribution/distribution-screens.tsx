@@ -6,7 +6,7 @@ import {
   ReceiptText, Scale, ShieldAlert, ShoppingCart, TrendingDown, TrendingUp, Truck, Undo2, Wallet,
 } from "lucide-react";
 import { can, errorMessage, Permissions } from "@smartrep/shared";
-import { useAuth } from "../../lib/auth";
+import { canSeeProfit, useAuth } from "../../lib/auth";
 import { fmtDate, fmtDateTime, fmtNumber, toIso } from "../../lib/format";
 import { useWorkspace } from "../../workspace/workspace";
 import { MiniStat, DetailList } from "../../components/ui/detail";
@@ -64,7 +64,7 @@ export function DistributionDashboardScreen() {
   const period = usePeriod(30);
   const [creating, setCreating] = useState(false);
   const overview = useQuery({ queryKey: ["dist", "overview", period.from, period.to], queryFn: () => distributionApi.overview(period.from, period.to), placeholderData: (p) => p });
-  const canProfit = can(user, Permissions.profitability.read);
+  const canProfit = canSeeProfit(user);
   const profit = useQuery({
     queryKey: ["profit", "ranking", "Partner", { from: period.from, to: period.to }],
     queryFn: () => profitApi.ranking("Partner", { from: period.from, to: period.to }),
@@ -358,7 +358,7 @@ export function NewOrderModal({ open: isOpen, onClose, partnerId: initial }: { o
               <span>الضريبة<b className="block tabular-nums">{amount(totals.tax)}</b></span>
               <span className="font-bold">الإجمالي<b className="block text-base tabular-nums">{amount(total)}</b></span>
             </div>
-            {pv && <OrderProfitPanel p={pv.profit} fetching={preview.isFetching} />}
+            {pv?.profit && <OrderProfitPanel p={pv.profit} fetching={preview.isFetching} />}
             <Field label="ملاحظات"><TextInput value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="اختياري" /></Field>
           </>
         )}
@@ -433,7 +433,7 @@ export function PartnerOrderScreen({ params }: { params?: Record<string, string>
           {posted && manage && <Button icon={<Undo2 className="size-4" />} onClick={() => setModal("return")}>مرتجع</Button>}
           {posted && manage && <Button icon={<Truck className="size-4" />} onClick={() => setModal("shipment")}>شحنة</Button>}
           {d.status === "PendingApproval" && manage && <Button variant="danger" icon={<Ban className="size-4" />} loading={cancel.isPending} onClick={() => cancel.mutate()}>إلغاء</Button>}
-          {posted && can(user, Permissions.profitability.read) && (
+          {posted && canSeeProfit(user) && (
             <Button icon={<TrendingUp className="size-4" />} onClick={() => open({ key: `profit.operation:${d.id}`, screen: "profit.operation", title: `ربحية ${d.number}`, params: { id: d.id } })}>ربحيتها</Button>
           )}
           <Button icon={<FileText className="size-4" />} onClick={() => open({ key: `dist.account:${d.partnerId}`, screen: "dist.account", title: `حساب ${d.partnerName}`, params: { partnerId: d.partnerId } })}>كشف الحساب</Button>
@@ -443,10 +443,10 @@ export function PartnerOrderScreen({ params }: { params?: Record<string, string>
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-warning-soft p-4 text-sm">
           <ShieldAlert className="size-5 text-warning" />
           <p className="min-w-0 flex-1">
-            {d.expectedNetProfit !== null && d.expectedNetProfit < 0
+            {d.expectedNetProfit != null && d.expectedNetProfit < 0
               ? <><b className="text-danger">طلبية غير مربحة: صافي ربحها المتوقع {amount(d.expectedNetProfit)}</b> — أُوقفت قبل التوريد لقرار الإدارة (وقف التوريد أو تعديل الخصم والائتمان). </>
               : null}
-            {d.expectedNetProfit === null || d.expectedNetProfit >= 0 || d.exposure > 0
+            {d.expectedNetProfit == null || d.expectedNetProfit >= 0 || d.exposure > 0
               ? <>التعرض بعدها {amount(d.exposure)}. لا رقم ولا صرف حتى يُعتمد قرارها.</>
               : null}
           </p>
@@ -462,7 +462,7 @@ export function PartnerOrderScreen({ params }: { params?: Record<string, string>
         <MiniStat label="المسدد" value={amount(d.paid)} tone="success" />
         <MiniStat label="المرتجع" value={amount(d.returned)} />
         <MiniStat label="الرصيد" value={amount(d.balance)} sub={`يستحق ${fmtDate(d.dueDate)}`} tone={d.balance > 0 && new Date(d.dueDate) < new Date() ? "danger" : undefined} />
-        {d.expectedNetProfit !== null && <MiniStat label="صافي الربح المتوقع عند الإدخال" value={amount(d.expectedNetProfit)} tone={d.expectedNetProfit < 0 ? "danger" : "success"} />}
+        {d.expectedNetProfit != null && <MiniStat label="صافي الربح المتوقع عند الإدخال" value={amount(d.expectedNetProfit)} tone={d.expectedNetProfit < 0 ? "danger" : "success"} />}
       </div>
 
       <Card padded={false}>
@@ -971,7 +971,7 @@ export function PartnerAccountScreen({ params }: { params?: Record<string, strin
         subtitle={<span className="flex flex-wrap items-center gap-2"><Badge tone={kindInfo[a.kind].tone}>{kindInfo[a.kind].label}</Badge>{a.code} · خصم تجاري {fmtNumber(a.tradeDiscountPercent, 1)}% · أجل {a.termDays} يوماً</span>}
         actions={<>
           {can(user, Permissions.distribution.manage) && a.balance > 0 && <Button variant="primary" icon={<Wallet className="size-4" />} onClick={() => setPaying(true)}>سند قبض</Button>}
-          {can(user, Permissions.profitability.read) && <Button icon={<TrendingUp className="size-4" />} onClick={() => open({ key: `profit.operations:${a.partnerId}`, screen: "profit.operations", title: `ربحية ${a.name}`, params: { partnerId: a.partnerId } })}>ربحيته</Button>}
+          {canSeeProfit(user) && <Button icon={<TrendingUp className="size-4" />} onClick={() => open({ key: `profit.operations:${a.partnerId}`, screen: "profit.operations", title: `ربحية ${a.name}`, params: { partnerId: a.partnerId } })}>ربحيته</Button>}
         </>} />
 
       {a.warnings.length > 0 && (

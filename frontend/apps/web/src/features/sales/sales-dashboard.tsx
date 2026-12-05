@@ -5,6 +5,7 @@ import { Card, StatCard } from "../../components/ui/card";
 import { AreaChart, DonutChart } from "../../components/ui/charts";
 import { Skeleton, stagger } from "../../components/ui/motion";
 import { PageHeader } from "../../components/ui/page-header";
+import { useCanSeeCost } from "../../lib/auth";
 import { useWorkspace } from "../../workspace/workspace";
 import { fmtDate, toIso, fmtCompact } from "../../lib/format";
 import { money, sum, pct, qty, salesApi, type RankRow } from "./sales-api";
@@ -19,10 +20,12 @@ const presets = [
 
 /**
  * لوحة المبيعات (على طريقة Salesforce و SAP Analytics): الأداء مقارنة بالفترة السابقة، والمبيعات مقابل التحصيل يوماً بيوم،
- * ومزيج الدفع، وترتيب المناديب بالمبيعات والهامش، وأعلى الأصناف والعملاء، والذمم والمعلّق للاعتماد.
+ * ومزيج الدفع، وترتيب المناديب بالمبيعات والهامش، وأعلى الأصناف والعملاء، والذمم والمعلّق للاعتماد. الهامش لمن يملك
+ * catalog.cost.read وحده (F3.13): الخادم لا يرسله للمندوب، فتختفي بطاقته وعموده.
  */
 export function SalesDashboardScreen() {
   const { open } = useWorkspace();
+  const seeCost = useCanSeeCost();
   const [days, setDays] = useState(30);
   const to = toIso(new Date());
   const from = toIso(new Date(Date.now() - (days - 1) * 864e5));
@@ -48,7 +51,7 @@ export function SalesDashboardScreen() {
       ) : (
         <>
           <div className="hero-panel animate-in relative overflow-hidden rounded-2xl p-6 text-white shadow-card" style={{ background: "linear-gradient(135deg, var(--sr-header), var(--sr-header-2))" }}>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
+            <div className={`grid grid-cols-1 gap-6 ${seeCost ? "lg:grid-cols-[1.3fr_1fr_1fr_1fr]" : "lg:grid-cols-[1.3fr_1fr_1fr]"}`}>
               <div>
                 <p className="text-sm text-white/60">صافي المبيعات</p>
                 <p className="mt-1 text-4xl font-black tabular-nums">{sum(o.sales)} <span className="text-base font-semibold text-white/60">ر.ي</span></p>
@@ -58,7 +61,7 @@ export function SalesDashboardScreen() {
                   </p>
                 )}
               </div>
-              <HeroStat label="الهامش الإجمالي" value={sum(o.margin)} sub={`${pct(o.marginPercent)} من الصافي`} />
+              {seeCost && o.margin !== undefined && <HeroStat label="الهامش الإجمالي" value={sum(o.margin)} sub={`${pct(o.marginPercent ?? 0)} من الصافي`} />}
               <HeroStat label="المحصَّل" value={sum(o.collected)} sub={`${pct(o.sales ? (o.collected / o.sales) * 100 : 0)} من المبيعات`} />
               <HeroStat label="الفواتير" value={o.invoices.toLocaleString("en-US")} sub={`متوسط ${sum(o.averageInvoice)}`} />
             </div>
@@ -91,7 +94,7 @@ export function SalesDashboardScreen() {
               <ul className="space-y-2">
                 {o.categories.slice(0, 6).map((c) => (
                   <li key={c.category}>
-                    <div className="mb-0.5 flex justify-between text-xs"><span>{c.category}</span><span className="tabular-nums text-muted">{fmtCompact(c.sales)} · هامش {pct(c.sales ? (c.margin / c.sales) * 100 : 0)}</span></div>
+                    <div className="mb-0.5 flex justify-between text-xs"><span>{c.category}</span><span className="tabular-nums text-muted">{fmtCompact(c.sales)}{c.margin !== undefined && ` · هامش ${pct(c.sales ? (c.margin / c.sales) * 100 : 0)}`}</span></div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-surface-alt"><div className="h-full rounded-full bg-[var(--sr-section-sales)]" style={{ width: `${o.sales ? (c.sales / o.sales) * 100 : 0}%` }} /></div>
                   </li>
                 ))}
@@ -100,9 +103,9 @@ export function SalesDashboardScreen() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-            <RankCard title="ترتيب المناديب" subtitle="المبيعات وهامشها — المبيعات وحدها لا تكشف المندوب الخاسر" rows={o.topReps} icon={<ShoppingCart className="size-4" />} showMargin />
+            <RankCard title="ترتيب المناديب" subtitle={seeCost ? "المبيعات وهامشها — المبيعات وحدها لا تكشف المندوب الخاسر" : "بالمبيعات في الفترة"} rows={o.topReps} icon={<ShoppingCart className="size-4" />} showMargin={seeCost} />
             <RankCard title="أعلى الأصناف" subtitle="بالقيمة والكمية" rows={o.topProducts} icon={<CircleDollarSign className="size-4" />} showQty />
-            <RankCard title="أعلى العملاء" subtitle="بالمشتريات في الفترة" rows={o.topCustomers} icon={<ReceiptText className="size-4" />} showMargin />
+            <RankCard title="أعلى العملاء" subtitle="بالمشتريات في الفترة" rows={o.topCustomers} icon={<ReceiptText className="size-4" />} showMargin={seeCost} />
           </div>
         </>
       )}
@@ -128,7 +131,7 @@ function RankCard({ title, subtitle, rows, icon, showMargin, showQty }: { title:
       <p className="mb-4 text-xs text-muted">{subtitle}</p>
       <ol className="space-y-3">
         {rows.slice(0, 6).map((r, i) => {
-          const marginPct = r.sales ? (r.margin / r.sales) * 100 : 0;
+          const marginPct = r.sales ? ((r.margin ?? 0) / r.sales) * 100 : 0;
           return (
             <li key={r.id} style={stagger(i)} className="stagger">
               <div className="mb-1 flex items-center gap-2 text-sm">

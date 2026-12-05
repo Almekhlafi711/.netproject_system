@@ -1,16 +1,9 @@
-using SmartRep.Application.Abstractions.Security;
-
 namespace SmartRep.Catalog.Application.Products;
 
 /// <summary>
-/// التكلفة حساسة (S1): تظهر وما يُشتق منها (الهامش، «دون التكلفة») لمن يملك قراءة الربحية وحده، فلا يراها المندوب. صلاحية
-/// المخزون لا تكفي لأن المندوب يملكها ليرى رصيد سيارته.
+/// هامش الربح وما يُشتق منه. يُحسب للجميع، والخادم يحذفه من الاستجابة لمن لا يملك <c>catalog.cost.read</c> (F3.13،
+/// <c>CostDataAttribute</c>)، فلا يحتاج المعالج إلى فحص الصلاحية بنفسه.
 /// </summary>
-internal static class CostVisibility
-{
-    public static bool CanSeeCost(this ICurrentUser user) => user.HasPermission(Permissions.Profitability.Read);
-}
-
 internal static class Margin
 {
     /// <summary>هامش الربح من سعر البيع: (السعر − التكلفة) ÷ السعر.</summary>

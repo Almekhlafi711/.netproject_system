@@ -5,7 +5,7 @@ import {
   TrendingUp, Trophy, Wallet, type LucideIcon,
 } from "lucide-react";
 import { can, errorMessage, Permissions } from "@smartrep/shared";
-import { useAuth } from "../../lib/auth";
+import { useAuth, useCanSeeCost } from "../../lib/auth";
 import { fmtDate, fmtMonth, fmtNumber, fmtMoney } from "../../lib/format";
 import { buildCsv, buildXlsx, download, type CellKind, type Sheet } from "../../lib/xlsx";
 import { printElement } from "../../lib/print";
@@ -21,7 +21,7 @@ import {
 import { PeriodPicker, periodText, usePeriod } from "../profitability/profit-common";
 import { salesApi } from "../sales/sales-api";
 import { financeApi } from "../field/finance-api";
-import { inventoryApi } from "../inventory/inventory-api";
+import { inventoryApi, type BalanceRow } from "../inventory/inventory-api";
 import { distributionApi, kindInfo } from "../distribution/distribution-api";
 
 // ============================================================================
@@ -32,7 +32,8 @@ import { distributionApi, kindInfo } from "../distribution/distribution-api";
 
 type Value = string | number | null | undefined;
 interface ReportColumn<T> { header: string; kind: CellKind; value: (row: T) => Value }
-interface Context { from: string; to: string; dimension: Dimension; month?: string }
+/** seeCost: يملك catalog.cost.read (F3.13)؛ الخادم لا يرسل التكلفة لغيره، فلا تظهر أعمدتها في الشاشة ولا في الملف المصدَّر. */
+interface Context { from: string; to: string; dimension: Dimension; month?: string; seeCost: boolean }
 interface Loaded<T> { rows: T[]; summary?: { label: string; value: string }[]; months?: string[]; month?: string; period?: string }
 
 interface ReportDef<T = never> {
@@ -294,21 +295,25 @@ const reports: ReportDef[] = [
     },
   }),
   define<Awaited<ReturnType<typeof inventoryApi.balances>>[number]>({
-    id: "inventory.balances", group: "المخزون", title: "أرصدة المخزون وقيمتها", icon: Boxes, permission: P.inventory.read,
-    description: "رصيد كل صنف في كل مستودع وسيارة بتكلفته وقيمته الحالية.",
-    columns: () => [
+    id: "inventory.balances", group: "المخزون", title: "أرصدة المخزون", icon: Boxes, permission: P.inventory.read,
+    description: "رصيد كل صنف في كل مستودع وسيارة، وبتكلفته وقيمته الحالية لمن يملك التكلفة.",
+    columns: ({ seeCost }) => [
       { header: "الموقع", kind: "text", value: (r) => r.locationName },
       { header: "كود الصنف", kind: "text", value: (r) => r.productCode },
       { header: "الصنف", kind: "text", value: (r) => r.productName },
       { header: "الفئة", kind: "text", value: (r) => r.category },
       { header: "الوحدة", kind: "text", value: (r) => r.unit },
       { header: "الكمية", kind: "decimal", value: (r) => r.quantity },
-      { header: "تكلفة الوحدة", kind: "decimal", value: (r) => r.unitCost },
-      { header: "القيمة", kind: "money", value: (r) => r.value },
+      ...(seeCost ? [
+        { header: "تكلفة الوحدة", kind: "decimal", value: (r) => r.unitCost },
+        { header: "القيمة", kind: "money", value: (r) => r.value },
+      ] satisfies ReportColumn<BalanceRow>[] : []),
     ],
-    load: async () => {
+    load: async ({ seeCost }) => {
       const rows = await inventoryApi.balances();
-      return { rows, period: `حتى ${fmtDate(new Date())}`, summary: [{ label: "أسطر", value: String(rows.length) }, { label: "القيمة الإجمالية", value: fmtMoney(rows.reduce((s, r) => s + r.value, 0)) }] };
+      const summary = [{ label: "أسطر", value: String(rows.length) }];
+      if (seeCost) summary.push({ label: "القيمة الإجمالية", value: fmtMoney(rows.reduce((s, r) => s + (r.value ?? 0), 0)) });
+      return { rows, period: `حتى ${fmtDate(new Date())}`, summary };
     },
   }),
   define<Awaited<ReturnType<typeof distributionApi.overview>>["partners"][number]>({
@@ -347,7 +352,9 @@ function formatCell(kind: CellKind, v: Value): ReactNode {
 
 export function ReportsScreen({ params }: { params?: Record<string, string> }) {
   const { user } = useAuth();
-  const allowed = useMemo(() => reports.filter((r) => r.permission.split("|").some((p) => can(user, p))), [user]);
+  const seeCost = useCanSeeCost();
+  // تقارير الربحية من نقاط /profit المغلقة دون catalog.cost.read (F3.13)، فلا تظهر لمن لا يملكها ولو مُنح قراءة الربحية
+  const allowed = useMemo(() => reports.filter((r) => r.permission.split("|").some((p) => can(user, p)) && (!r.id.startsWith("profit.") || seeCost)), [user, seeCost]);
   const [activeId, setActiveId] = useState(params?.report && allowed.some((r) => r.id === params.report) ? params.report : allowed[0]?.id);
   const active = allowed.find((r) => r.id === activeId);
   const period = usePeriod(30);
@@ -355,7 +362,7 @@ export function ReportsScreen({ params }: { params?: Record<string, string> }) {
   const [month, setMonth] = useState<string | undefined>();
   const printRef = useRef<HTMLDivElement>(null);
 
-  const ctx: Context = { from: period.from, to: period.to, dimension, month };
+  const ctx: Context = { from: period.from, to: period.to, dimension, month, seeCost };
   const data = useQuery({
     queryKey: ["reports", active?.id, active?.period ? [period.from, period.to] : null, active?.dimension ? dimension : null, active?.monthly ? month ?? "" : null],
     queryFn: () => active!.load(ctx),

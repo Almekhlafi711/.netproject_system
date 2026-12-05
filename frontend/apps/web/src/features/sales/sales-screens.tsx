@@ -484,7 +484,7 @@ export function ReturnsScreen() {
                 ))}
               </ul>
               <div className="flex flex-wrap justify-between gap-2 text-xs text-muted">
-                <span>القيمة <b className="text-fg tabular-nums">{money(r.total)}</b> · التكلفة الأصلية {money(r.costAmount)}</span>
+                <span>القيمة <b className="text-fg tabular-nums">{money(r.total)}</b>{r.costAmount !== undefined && ` · التكلفة الأصلية ${money(r.costAmount)}`}</span>
                 {r.status === "Posted" && <span>خُصم من الفاتورة {money(r.appliedToInvoice)}{r.creditNoteAmount > 0 && <> · <b className="text-info">إشعار دائن {money(r.creditNoteAmount)}</b></>}</span>}
               </div>
               {r.decisionNote && <p className="text-xs text-muted">{r.decidedByName}: «{r.decisionNote}»</p>}
@@ -546,7 +546,7 @@ export function SalesApprovalsScreen() {
                   <p className="font-bold">{x.customerName} <span dir="ltr" className="whitespace-nowrap font-mono text-xs font-normal text-faint">{x.customerCode}</span></p>
                   <p className="text-xs text-muted">{x.repName} · {paymentInfo[x.paymentType].label} · {x.linesCount} صنف · {fmtRelative(x.createdAtUtc)}</p>
                 </div>
-                <div className="text-end"><p className="text-xl font-black tabular-nums">{money(x.total)}</p><p className="text-[11px] text-muted">هامش {money(x.margin)}</p></div>
+                <div className="text-end"><p className="text-xl font-black tabular-nums">{money(x.total)}</p>{x.margin !== undefined && <p className="text-[11px] text-muted">هامش {money(x.margin)}</p>}</div>
               </div>
               <div className="space-y-3 p-4 text-sm">
                 {reasons.credit && (

@@ -47,6 +47,10 @@ public sealed class SalesRulesTests
 
         created.IsFailure.ShouldBeTrue();
         created.Error.Code.ShouldBe("BR-05.BelowMinPrice");
+
+        // F3.13: رسالة الرفض تذكر الحد الأدنى وحده، لا تكلفة الصنف (7,000) التي لا يراها المندوب
+        created.Error.Message.ShouldContain("9,000");
+        created.Error.Message.ShouldNotContain("7,000");
     }
 
     [Fact]

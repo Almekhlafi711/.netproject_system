@@ -110,7 +110,8 @@ public static class ProfitComponents
 
     /// <summary>
     /// أسباب خسارة عملية بلغة المدير (BR-18): لماذا خسرت هذه الفاتورة؟ الهامش المجمل، والخصم،
-    /// وتكلفة خدمتها مقارنة بما حققته. تُحفظ مع الإنذار فتبقى كما كانت لحظة وقوعه.
+    /// وتكلفة خدمتها مقارنة بما حققته. تُحفظ مع الإنذار فتبقى كما كانت لحظة وقوعه. لا تذكر التكلفة ولا مجمل الربح
+    /// (الصافي ناقص التكلفة) رقماً (F3.13)، فلا يُستخرج منها ما لا يملكه قارئها.
     /// </summary>
     public static string LossReasons(ProfitStatement s)
     {
@@ -118,7 +119,7 @@ public static class ProfitComponents
         var reasons = new List<string>();
         if (s.GrossProfit <= 0)
         {
-            reasons.Add($"البيع دون التكلفة (مجمل الربح {N(s.GrossProfit)})");
+            reasons.Add("البيع دون التكلفة");
         }
         else if (s.GrossMargin < 12)
         {
@@ -144,7 +145,7 @@ public static class ProfitComponents
 
         if (s.CostToServe > Math.Max(0, s.GrossProfit))
         {
-            reasons.Add($"تكلفة الخدمة {N(s.CostToServe)} تتجاوز مجمل الربح {N(s.GrossProfit)}");
+            reasons.Add($"تكلفة الخدمة {N(s.CostToServe)} تتجاوز مجمل الربح");
         }
 
         return reasons.Count == 0 ? "صافي الربح سالب بعد تحميل التكاليف" : string.Join(" · ", reasons);

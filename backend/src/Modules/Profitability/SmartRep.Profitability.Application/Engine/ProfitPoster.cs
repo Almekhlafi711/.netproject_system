@@ -10,7 +10,6 @@ using SmartRep.Profitability.Application.Costs;
 using SmartRep.Profitability.Domain.Costs;
 using SmartRep.Profitability.Domain.Ledger;
 using SmartRep.SharedKernel.Contracts;
-using SmartRep.SharedKernel.Primitives;
 
 namespace SmartRep.Profitability.Application.Engine;
 
@@ -405,9 +404,9 @@ public sealed class ProfitAlertNotifier(IUserDirectory users, INotifier notifier
     public async Task NotifyAsync(ProfitAlert alert, CancellationToken cancellationToken)
     {
         var company = await users.GetCompanyUsersAsync(alert.CompanyId, cancellationToken);
-        // بالصلاحية لا باسم الدور: من مُنح «استقبال إنذارات الخسارة» ويغطي نطاقه الفاتورة (فرعها أو فريقها أو الشركة)
+        // بالصلاحية لا باسم الدور: من مُنح «استقبال إنذارات الخسارة» والتكلفة ويغطي نطاقه الفاتورة (فرعها أو فريقها أو الشركة)
         var recipients = company
-            .Where(u => u.Has(Permissions.Profitability.AlertsReceive) && u.Covers(alert.BranchId, alert.TeamId, alert.RepId ?? Guid.Empty))
+            .Where(u => u.ReceivesProfitAlerts() && u.Covers(alert.BranchId, alert.TeamId, alert.RepId ?? Guid.Empty))
             .Select(u => u.Id)
             .ToList();
         if (recipients.Count == 0)

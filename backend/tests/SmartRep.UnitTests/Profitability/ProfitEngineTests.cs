@@ -150,7 +150,22 @@ public sealed class ProfitEngineTests
         var reasons = ProfitComponents.LossReasons(s);
         reasons.ShouldContain("هامش مجمل 5.9%");
         reasons.ShouldContain("خصم 7.5%");
-        reasons.ShouldContain("تكلفة الخدمة 4,431 تتجاوز مجمل الربح 1,100");
+        reasons.ShouldContain("تكلفة الخدمة 4,431 تتجاوز مجمل الربح");
+
+        // F3.13: الإنذار لا يذكر التكلفة ولا مجمل الربح (الصافي ناقص التكلفة)، فلا تُستخرج منه التكلفة
+        reasons.ShouldNotContain("1,100");
+        reasons.ShouldNotContain("17,400");
+    }
+
+    [Fact]
+    public void LossReasons_ForASaleBelowCost_NameTheCauseWithoutTheCostFigure()
+    {
+        var s = ProfitStatement.From([(ProfitComponent.GrossSales, 10_000m), (ProfitComponent.Cogs, -10_600m)]);
+
+        var reasons = ProfitComponents.LossReasons(s);
+
+        reasons.ShouldStartWith("البيع دون التكلفة");
+        reasons.ShouldNotContain("600");
     }
 
     // ---------- قناة الموزعين والوكلاء (FR-26، الجدول 3-5) ----------

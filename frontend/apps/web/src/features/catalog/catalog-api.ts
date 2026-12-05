@@ -41,7 +41,7 @@ export const catalogApi = {
 export const money = fmtMoney;
 
 /** لون هامش الربح: أحمر دون 5%، برتقالي دون 10%، وأخضر لما فوقها. */
-export const marginTone = (margin: number | null) =>
-  margin === null ? "text-faint" : margin < 5 ? "text-danger" : margin < 10 ? "text-warning" : "text-success";
+export const marginTone = (margin: number | null | undefined) =>
+  margin == null ? "text-faint" : margin < 5 ? "text-danger" : margin < 10 ? "text-warning" : "text-success";
 
 export const todayIso = () => new Date().toISOString().slice(0, 10);

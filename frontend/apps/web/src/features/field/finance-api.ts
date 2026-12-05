@@ -44,9 +44,10 @@ export interface ExpenseRow {
 }
 export interface ExpenseList { items: ExpenseRow[]; approved: number; pending: number; autoApproveMax: number; byCategory: { category: ExpenseCategory; amount: number; count: number }[] }
 
+// F3.13: حقول التكلفة والهامش وقيمة المخزون («?:») لا يرسلها الخادم لمن لا يملك catalog.cost.read؛ الشاشات تخفيها بـ useCanSeeCost.
 export interface ClosingView {
   id: string; date: string; repId: string; repName: string; visits: number; plannedStops: number; distanceKm: number; invoices: number; salesTotal: number;
-  cashSales: number; creditSales: number; cashCollected: number; otherCollected: number; returnsTotal: number; margin: number; expensesTotal: number;
+  cashSales: number; creditSales: number; cashCollected: number; otherCollected: number; returnsTotal: number; margin?: number; expensesTotal: number;
   expectedCash: number; reimbursement: number; actualCash: number; cashVariance: number; tolerance: number; denominations: Record<string, number> | null;
   notes: string | null; status: ClosingStatus; submittedAtUtc: string; decidedByName: string | null; decisionNote: string | null;
 }

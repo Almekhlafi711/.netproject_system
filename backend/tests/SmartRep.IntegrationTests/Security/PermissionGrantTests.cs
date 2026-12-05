@@ -76,6 +76,25 @@ public sealed class PermissionGrantTests(SmartRepApiFactory factory)
     }
 
     [Fact]
+    public async Task ProfitabilityGrantedAlone_StaysClosed_UntilCostReadIsGrantedToo()
+    {
+        // F3.13: تقارير الربحية مبنية على التكلفة، فمن مُنح قراءتها وحدها لا يرى الهامش من بابها
+        var ct = TestContext.Current.CancellationToken;
+        var gm = await factory.CreateClientForAsync("gm");
+        var admin = await factory.CreateClientForAsync(SmartRepApiFactory.AdminUser);
+        var (employeeId, userName) = await CreateEmployeeAsync(admin, Roles.SalesRep, ct);
+
+        await GrantAsync(gm, employeeId, Permissions.Profitability.Read, "مراجعة ربحية منطقته لشهر واحد", null, ct);
+        var employee = factory.CreateClient();
+        (await LoginAsync(employee, userName, ct)).User.Permissions.ShouldContain(Permissions.Profitability.Read);
+        (await employee.GetAsync("/api/v1/profit/overview", ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        await GrantAsync(gm, employeeId, Permissions.Catalog.CostRead, "يحتاج التكلفة ليقرأ الربحية", null, ct);
+        await LoginAsync(employee, userName, ct);
+        (await employee.GetAsync("/api/v1/profit/overview", ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Grants_RespectTheFourConstraints_AndInputRules()
     {
         var ct = TestContext.Current.CancellationToken;

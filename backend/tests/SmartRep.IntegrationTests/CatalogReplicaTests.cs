@@ -87,28 +87,24 @@ public sealed class CatalogReplicaTests(SmartRepApiFactory factory)
         var rep = await factory.CreateClientForAsync("rep1");
         var manager = await factory.CreateClientForAsync("salesmgr");
 
-        // معيار القبول: قائمة المندوب بلا تكلفة ولا هامش (ولا ما يُشتق منهما)
+        // معيار القبول: قائمة المندوب بلا تكلفة ولا هامش (ولا ما يُشتق منهما). F3.13: الحقل لا يصل أصلاً، لا يصل فارغاً
         var products = await rep.GetFromJsonAsync<JsonElement>("/api/v1/catalog/products?pageSize=200", ct);
         var items = products.GetProperty("items").EnumerateArray().ToList();
         items.ShouldNotBeEmpty();
-        items.ShouldAllBe(p => p.GetProperty("standardCost").ValueKind == JsonValueKind.Null
-                               && p.GetProperty("marginPercent").ValueKind == JsonValueKind.Null);
+        items.ShouldAllBe(p => Absent(p, "standardCost", "marginPercent"));
         items.ShouldContain(p => p.GetProperty("defaultPrice").ValueKind == JsonValueKind.Number);
 
         var stats = await rep.GetFromJsonAsync<JsonElement>("/api/v1/catalog/products/stats", ct);
-        stats.GetProperty("averageMargin").ValueKind.ShouldBe(JsonValueKind.Null);
-        stats.GetProperty("lowMargin").ValueKind.ShouldBe(JsonValueKind.Null);
+        Absent(stats, "averageMargin", "lowMargin").ShouldBeTrue();
 
         var lists = await rep.GetFromJsonAsync<JsonElement>("/api/v1/catalog/price-lists", ct);
-        lists.EnumerateArray().ShouldAllBe(l => l.GetProperty("averageMargin").ValueKind == JsonValueKind.Null);
+        lists.EnumerateArray().ShouldAllBe(l => Absent(l, "averageMargin"));
         var wholesale = lists.EnumerateArray().Single(l => l.GetProperty("code").GetString() == "WHL").GetProperty("id").GetGuid();
         var detail = await rep.GetFromJsonAsync<JsonElement>($"/api/v1/catalog/price-lists/{wholesale}", ct);
-        detail.GetProperty("lines").EnumerateArray().ShouldAllBe(l => l.GetProperty("standardCost").ValueKind == JsonValueKind.Null
-                                                                      && l.GetProperty("marginPercent").ValueKind == JsonValueKind.Null
-                                                                      && l.GetProperty("belowCost").ValueKind == JsonValueKind.Null
+        detail.GetProperty("lines").EnumerateArray().ShouldAllBe(l => Absent(l, "standardCost", "marginPercent", "belowCost")
                                                                       && l.GetProperty("price").ValueKind == JsonValueKind.Number);
 
-        // ومن يملك الربحية يراها
+        // ومن يملك التكلفة يراها
         var managed = await manager.GetFromJsonAsync<JsonElement>("/api/v1/catalog/products?pageSize=200", ct);
         managed.GetProperty("items").EnumerateArray().ShouldAllBe(p => p.GetProperty("standardCost").ValueKind == JsonValueKind.Number);
     }
@@ -202,6 +198,8 @@ public sealed class CatalogReplicaTests(SmartRepApiFactory factory)
 
     private static async Task<List<ProductItem>> AllProductsAsync(HttpClient client, CancellationToken ct) =>
         (await client.GetFromJsonAsync<Page<ProductItem>>("/api/v1/catalog/products?pageSize=200", ct))!.Items;
+
+    private static bool Absent(JsonElement json, params string[] names) => names.All(n => !json.TryGetProperty(n, out _));
 
     private static async Task<PriceListDetail> DetailAsync(HttpClient client, Guid id, CancellationToken ct) =>
         (await client.GetFromJsonAsync<PriceListDetail>($"/api/v1/catalog/price-lists/{id}", ct))!;

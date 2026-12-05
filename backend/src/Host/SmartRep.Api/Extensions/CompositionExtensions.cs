@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization.Metadata;
 using SmartRep.Application.Abstractions;
 using SmartRep.Catalog.Infrastructure;
 using SmartRep.Customers.Infrastructure;
@@ -6,6 +7,7 @@ using SmartRep.Governance.Infrastructure;
 using SmartRep.Identity.Infrastructure;
 using SmartRep.Infrastructure.Common;
 using SmartRep.Infrastructure.Common.Modules;
+using SmartRep.Infrastructure.Common.Security;
 using SmartRep.Inventory.Infrastructure;
 using SmartRep.Notifications.Infrastructure;
 using SmartRep.Organization.Infrastructure;
@@ -54,9 +56,14 @@ public static class CompositionExtensions
         // بعد تسجيل كل المعالجات: نلفها بمغلِّفات التحقق والتسجيل
         builder.Services.DecorateApplicationHandlers();
 
-        // القيم النصية للأنواع المعدودة في JSON ("Urgent" بدل 2): أوضح للواجهات ولا تنكسر بإعادة ترتيب القيم
+        // القيم النصية للأنواع المعدودة في JSON ("Urgent" بدل 2): أوضح للواجهات ولا تنكسر بإعادة ترتيب القيم.
+        // وحقول التكلفة تُحذف من الاستجابة لمن لا يملك catalog.cost.read (F3.13)
         builder.Services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+        {
+            options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+            options.SerializerOptions.TypeInfoResolver = (options.SerializerOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
+                .WithAddedModifier(CostDataFilter.Apply);
+        });
 
         builder.Services
             .AddApiSecurity(builder.Configuration)

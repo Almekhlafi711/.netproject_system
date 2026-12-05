@@ -7,10 +7,10 @@ using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Catalog.Application.PriceLists;
 
-/// <summary>قائمة أسعار من الـ ERP بمصدرها وآخر مزامنة؛ متوسط هامشها لمن يرى التكلفة فقط.</summary>
+/// <summary>قائمة أسعار من الـ ERP بمصدرها وآخر مزامنة؛ متوسط هامشها لمن يملك <c>catalog.cost.read</c> وحده.</summary>
 public sealed record PriceListResponse(
     Guid Id, string Code, string Name, string Currency, DateOnly ValidFrom, DateOnly? ValidTo,
-    bool IsDefault, bool IsActive, bool IsCurrent, int LinesCount, decimal? AverageMargin, string? SourceSystem, DateTime? SyncedAtUtc);
+    bool IsDefault, bool IsActive, bool IsCurrent, int LinesCount, [property: CostData] decimal? AverageMargin, string? SourceSystem, DateTime? SyncedAtUtc);
 
 internal static class Today
 {
@@ -19,7 +19,7 @@ internal static class Today
 
 public sealed record GetPriceListsQuery : IQuery<IReadOnlyList<PriceListResponse>>;
 
-internal sealed class GetPriceListsHandler(ICatalogDbContext db, ICurrentUser currentUser, TimeProvider time)
+internal sealed class GetPriceListsHandler(ICatalogDbContext db, TimeProvider time)
     : IQueryHandler<GetPriceListsQuery, IReadOnlyList<PriceListResponse>>
 {
     public async Task<Result<IReadOnlyList<PriceListResponse>>> Handle(GetPriceListsQuery query, CancellationToken cancellationToken)
@@ -30,12 +30,11 @@ internal sealed class GetPriceListsHandler(ICatalogDbContext db, ICurrentUser cu
                            select new { l.PriceListId, l.Price, p.StandardCost })
             .ToListAsync(cancellationToken);
         var today = Today.Of(time);
-        var cost = currentUser.CanSeeCost();
 
         return lists.Select(list =>
         {
             var own = lines.Where(l => l.PriceListId == list.Id).ToList();
-            var margins = cost ? own.Select(l => Margin.Of(l.Price, l.StandardCost)!.Value).ToList() : [];
+            var margins = own.Select(l => Margin.Of(l.Price, l.StandardCost)!.Value).ToList();
             return new PriceListResponse(
                 list.Id, list.Code, list.Name, list.Currency, list.ValidFrom, list.ValidTo, list.IsDefault, list.IsActive,
                 list.IsValidOn(today), own.Count, margins.Count > 0 ? Math.Round(margins.Average(), 1) : null, list.SourceSystem, list.SyncedAtUtc);

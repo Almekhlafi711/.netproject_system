@@ -4,7 +4,7 @@ import {
   AlertOctagon, ArrowLeft, Footprints, Gauge, NotebookPen, ReceiptText, ScanSearch, Store, TrendingUp, Trophy, UserRound, Users,
 } from "lucide-react";
 import { can, Permissions } from "@smartrep/shared";
-import { useAuth } from "../../lib/auth";
+import { canSeeProfit, useAuth } from "../../lib/auth";
 import { fmtDate, fmtMonth } from "../../lib/format";
 import { useWorkspace } from "../../workspace/workspace";
 import { Button } from "../../components/ui/button";
@@ -30,7 +30,7 @@ export function TeamPerformanceScreen() {
   const { user } = useAuth();
   const period = usePeriod(30);
   const f = { from: period.from, to: period.to };
-  const canProfit = can(user, Permissions.profitability.read);
+  const canProfit = canSeeProfit(user);
   const canNotes = can(user, Permissions.notifications.notesRead);
   const ranking = useQuery({ queryKey: ["profit", "ranking", "Rep", f], queryFn: () => profitApi.ranking("Rep", f), enabled: canProfit, placeholderData: (p) => p });
   const integrity = useQuery({ queryKey: ["profit", "integrity", "default"], queryFn: () => profitApi.integrity(), enabled: canProfit });

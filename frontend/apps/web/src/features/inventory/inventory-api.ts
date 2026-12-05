@@ -39,32 +39,33 @@ export const countInfo: Record<CountStatus, { label: string; tone: "amber" | "gr
 
 export const kindLabels: Record<string, string> = { Loading: "تحميل سيارة", Transfer: "تحويل", Return: "إرجاع للمستودع" };
 
-export interface LocationSummary { id: string; code: string; name: string; kind: LocationKind; repId: string | null; repName: string | null; plateNumber: string | null; isActive: boolean; skus: number; units: number; value: number }
+// F3.13: حقول التكلفة والهامش وقيمة المخزون («?:») لا يرسلها الخادم لمن لا يملك catalog.cost.read؛ الشاشات تخفيها بـ useCanSeeCost.
+export interface LocationSummary { id: string; code: string; name: string; kind: LocationKind; repId: string | null; repName: string | null; plateNumber: string | null; isActive: boolean; skus: number; units: number; value?: number }
 
-export interface BalanceRow { locationId: string; locationName: string; locationKind: LocationKind; productId: string; productCode: string; productName: string; category: string; unit: string; quantity: number; unitCost: number; value: number; updatedAtUtc: string }
+export interface BalanceRow { locationId: string; locationName: string; locationKind: LocationKind; productId: string; productCode: string; productName: string; category: string; unit: string; quantity: number; unitCost?: number; value?: number; updatedAtUtc: string }
 
-export interface MovementRow { id: string; occurredAtUtc: string; locationId: string; locationName: string; productCode: string; productName: string; type: MovementType; quantity: number; balanceAfter: number; unitCost: number; documentKind: string; documentId: string; documentNumber: string; byName: string }
+export interface MovementRow { id: string; occurredAtUtc: string; locationId: string; locationName: string; productCode: string; productName: string; type: MovementType; quantity: number; balanceAfter: number; unitCost?: number; documentKind: string; documentId: string; documentNumber: string; byName: string }
 
-export interface DocLine { productId: string; productCode: string; productName: string; quantity: number; received: number | null; unitCost: number; systemQuantity: number | null; difference: number | null }
+export interface DocLine { productId: string; productCode: string; productName: string; quantity: number; received: number | null; unitCost?: number; systemQuantity: number | null; difference: number | null }
 
 export interface Transfer {
   id: string; number: string; kind: "Loading" | "Transfer" | "Return"; status: TransferStatus; fromLocationId: string; fromName: string; toLocationId: string; toName: string;
   dispatchedByName: string; dispatchedAtUtc: string; receivedByName: string | null; receivedAtUtc: string | null; receiveNote: string | null; settledByName: string | null;
-  value: number; variance: number; notes: string | null; canReceive: boolean; canSettle: boolean; lines: DocLine[];
+  value?: number; variance: number; notes: string | null; canReceive: boolean; canSettle: boolean; lines: DocLine[];
 }
 
 export interface StockRequest {
   id: string; number: string; status: RequestStatus; repId: string; repName: string; vanName: string; warehouseId: string; warehouseName: string; neededFor: string;
-  createdAtUtc: string; notes: string | null; rejectReason: string | null; handledByName: string | null; handledAtUtc: string | null; transferId: string | null; value: number; lines: DocLine[];
+  createdAtUtc: string; notes: string | null; rejectReason: string | null; handledByName: string | null; handledAtUtc: string | null; transferId: string | null; value?: number; lines: DocLine[];
 }
 
 export interface StockCount {
   id: string; number: string; status: CountStatus; locationId: string; locationName: string; countedByName: string; countedAtUtc: string; reviewedByName: string | null;
-  reviewedAtUtc: string | null; reviewNote: string | null; notes: string | null; differences: number; varianceValue: number; canReview: boolean; lines: DocLine[];
+  reviewedAtUtc: string | null; reviewNote: string | null; notes: string | null; differences: number; varianceValue?: number; canReview: boolean; lines: DocLine[];
 }
 
 export interface Overview {
-  totalValue: number; warehouseValue: number; vanValue: number; inTransit: number; inTransitValue: number; pendingRequests: number; pendingCounts: number;
+  totalValue?: number; warehouseValue?: number; vanValue?: number; inTransit: number; inTransitValue?: number; pendingRequests: number; pendingCounts: number;
   pendingVariances: number; movementsToday: number; locations: LocationSummary[]; lowStock: { locationId: string; locationName: string; productName: string; quantity: number }[];
 }
 

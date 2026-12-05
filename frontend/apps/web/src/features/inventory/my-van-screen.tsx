@@ -6,6 +6,7 @@ import { Card, EmptyState } from "../../components/ui/card";
 import { Badge } from "../../components/ui/fields";
 import { PageHeader } from "../../components/ui/page-header";
 import { CountUp, Skeleton, stagger } from "../../components/ui/motion";
+import { useCanSeeCost } from "../../lib/auth";
 import { useWorkspace } from "../../workspace/workspace";
 import { formatDateTime } from "../archive/archive-api";
 import { money } from "../catalog/catalog-api";
@@ -13,10 +14,12 @@ import { inventoryApi, kindLabels, qty, transferInfo } from "./inventory-api";
 
 /**
  * «سيارتي»: مخزون المندوب المتحرك كما في تطبيقات Van Sales العالمية (SAP DSD، Salesforce Consumer Goods):
- * قيمة الحمولة، وبطاقة لكل صنف مع مؤشر الكمية، والتحويلات الواردة التي تنتظر تأكيد استلامه.
+ * قيمة الحمولة، وبطاقة لكل صنف مع مؤشر الكمية، والتحويلات الواردة التي تنتظر تأكيد استلامه. القيمة بالتكلفة لمن يملك
+ * catalog.cost.read وحده (F3.13)، فالمندوب يرى حمولته بالكميات: الخادم لا يرسل له التكلفة ولا القيمة.
  */
 export function MyVanScreen() {
   const { open } = useWorkspace();
+  const seeCost = useCanSeeCost();
   const [search, setSearch] = useState("");
   const van = useQuery({ queryKey: ["inventory", "my-van"], queryFn: inventoryApi.myVan, refetchInterval: 30_000 });
   const data = van.data;
@@ -29,14 +32,16 @@ export function MyVanScreen() {
   const maxQty = Math.max(1, ...(data?.stock ?? []).map((b) => b.quantity));
   const categories = useMemo(() => {
     const m = new Map<string, number>();
-    for (const b of data?.stock ?? []) m.set(b.category, (m.get(b.category) ?? 0) + b.value);
+    for (const b of data?.stock ?? []) m.set(b.category, (m.get(b.category) ?? 0) + (seeCost ? b.value ?? 0 : b.quantity));
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [data]);
+  }, [data, seeCost]);
 
   if (van.isPending) return <div className="space-y-4"><Skeleton className="h-40 !rounded-2xl" /><Skeleton className="h-64 !rounded-xl" /></div>;
   if (!data?.van) return <Card><EmptyState icon={<Truck className="size-6" />} title="لا سيارة مسندة إليك" description="اطلب من أمين المستودع ربط سيارة توزيع باسمك." /></Card>;
 
   const v = data.van;
+  const load = seeCost ? v.value ?? 0 : v.units;
+  const amount = (n: number) => (seeCost ? money(n) : qty(n));
   const palette = ["#4f46e5", "#0891b2", "#16a34a", "#ea580c", "#db2777", "#64748b"];
 
   return (
@@ -49,8 +54,8 @@ export function MyVanScreen() {
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm opacity-80">{v.name} {v.plateNumber && <span dir="ltr" className="whitespace-nowrap ms-2 rounded bg-white/15 px-1.5 py-0.5 font-mono text-xs">{v.plateNumber}</span>}</p>
-            <p className="mt-1 text-3xl font-bold tabular-nums"><CountUp value={Math.round(v.value)} /> <span className="text-base font-normal opacity-80">ر.ي</span></p>
-            <p className="mt-1 text-sm opacity-80">{v.skus} صنف · {qty(v.units)} وحدة</p>
+            <p className="mt-1 text-3xl font-bold tabular-nums"><CountUp value={Math.round(load)} /> <span className="text-base font-normal opacity-80">{seeCost ? "ر.ي" : "وحدة"}</span></p>
+            <p className="mt-1 text-sm opacity-80">{v.skus} صنف{seeCost && ` · ${qty(v.units)} وحدة`}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" className="!bg-white/15 !text-white !ring-white/25 hover:!bg-white/25" icon={<PackageOpen className="size-4" />} onClick={() => go("inventory.requests", "طلبات المخزون")}>طلب تعبئة</Button>
@@ -60,10 +65,10 @@ export function MyVanScreen() {
         {categories.length > 0 && (
           <div className="relative mt-4">
             <div className="flex h-2 overflow-hidden rounded-full bg-white/15">
-              {categories.map(([c, val], i) => <div key={c} title={c} style={{ width: `${(val / Math.max(1, v.value)) * 100}%`, background: palette[i % palette.length] }} className="border-e border-white/30 last:border-0" />)}
+              {categories.map(([c, val], i) => <div key={c} title={c} style={{ width: `${(val / Math.max(1, load)) * 100}%`, background: palette[i % palette.length] }} className="border-e border-white/30 last:border-0" />)}
             </div>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs opacity-90">
-              {categories.map(([c, val], i) => <span key={c} className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: palette[i % palette.length] }} />{c} · {money(val)}</span>)}
+              {categories.map(([c, val], i) => <span key={c} className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: palette[i % palette.length] }} />{c} · {amount(val)}</span>)}
             </div>
           </div>
         )}
@@ -84,7 +89,7 @@ export function MyVanScreen() {
               <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{kindLabels[t.kind]} <span dir="ltr" className="whitespace-nowrap font-mono text-xs text-faint">{t.number}</span></p>
-                  <p className="flex items-center gap-1 text-xs text-muted">{t.fromName} <ArrowLeft className="size-3" /> {t.toName} · {t.lines.length} صنف · {money(t.value)} · {formatDateTime(t.dispatchedAtUtc)}</p>
+                  <p className="flex items-center gap-1 text-xs text-muted">{t.fromName} <ArrowLeft className="size-3" /> {t.toName} · {t.lines.length} صنف{seeCost && ` · ${money(t.value)}`} · {formatDateTime(t.dispatchedAtUtc)}</p>
                 </div>
                 <Badge tone={transferInfo[t.status].tone} dot>{transferInfo[t.status].label}</Badge>
                 <Button size="sm" variant="primary" icon={<PackageCheck className="size-3.5" />} onClick={() => go("inventory.transfers", "التحويلات والاستلام")}>استلام</Button>
@@ -118,7 +123,7 @@ export function MyVanScreen() {
               </div>
               <div className="mt-3 flex items-end justify-between">
                 <p className={`text-2xl font-bold tabular-nums ${low ? "text-danger" : ""}`}>{qty(b.quantity)} <span className="text-xs font-normal text-muted">{b.unit}</span></p>
-                <p className="text-xs text-muted tabular-nums">{money(b.value)} ر.ي</p>
+                {seeCost && <p className="text-xs text-muted tabular-nums">{money(b.value)} ر.ي</p>}
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-alt">
                 <div className="h-full rounded-full transition-all" style={{ width: `${(b.quantity / maxQty) * 100}%`, background: low ? "var(--sr-danger)" : "var(--sr-section-inventory)" }} />

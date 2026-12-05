@@ -22,6 +22,7 @@
 | **catalog** | | | | | | | | | |
 | `catalog.products.read` | عرض المنتجات والأسعار | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |
 | `catalog.prices.manage` | ضبط الحدود الدنيا للأسعار وقواعد الخصم |  |  | ✓ |  |  |  |  |  |
+| `catalog.cost.read` | رؤية التكلفة والهامش وقيمة المخزون بالتكلفة |  | ✓ | ✓ | ✓ |  | ✓ |  |  |
 | **customers** | | | | | | | | | |
 | `customers.customers.read` | عرض العملاء | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |
 | `customers.customers.manage` | الحقول المحلية للعملاء وإيقاف الآجل الميداني |  |  | ✓ |  |  |  |  |  |
@@ -83,7 +84,7 @@
 | `integration.connectors.manage` | إدارة موصّلات التكامل |  |  |  |  |  |  |  | ✓ |
 | `integration.clients.manage` | إدارة عملاء الـ API الخارجيين |  |  |  |  |  |  |  | ✓ |
 | `integration.sync.read` | متابعة المزامنة مع أنظمة الشركة وطابور الإرسال |  |  |  |  |  |  |  | ✓ |
-| **المجموع** | | 17 | 23 | 34 | 15 | 9 | 25 | 7 | 5 |
+| **المجموع** | | 17 | 24 | 35 | 16 | 9 | 26 | 7 | 5 |
 
 ## 2. فصل المهام
 
@@ -347,22 +348,22 @@
 
 | الطريقة | المسار | الصلاحية المطلوبة | الأدوار التي تملكها أساسياً |
 |---|---|---|---|
-| GET | `/api/v1/profit/alerts` | `profitability.alerts.receive` | مدير المبيعات، المدير المالي، المدير العام |
-| POST | `/api/v1/profit/alerts/{id:guid}/ack` | `profitability.alerts.receive` | مدير المبيعات، المدير المالي، المدير العام |
-| GET | `/api/v1/profit/channel-comparison` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| GET | `/api/v1/profit/forecast` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| POST | `/api/v1/profit/forecast/run` | `profitability.alerts.receive` | مدير المبيعات، المدير المالي، المدير العام |
-| GET | `/api/v1/profit/operations` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| GET | `/api/v1/profit/operations/{sourceId:guid}` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| GET | `/api/v1/profit/overview` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| GET | `/api/v1/profit/parameters` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| POST | `/api/v1/profit/parameters/{key}` | `profitability.costparams.manage` | المدير المالي |
-| GET | `/api/v1/profit/partner-mix` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| GET | `/api/v1/profit/ranking` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| GET | `/api/v1/profit/recommendations` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
-| POST | `/api/v1/profit/recommendations/{id:guid}/accept` | `profitability.recommendations.decide` | مدير المبيعات، المدير العام |
-| POST | `/api/v1/profit/recommendations/{id:guid}/dismiss` | `profitability.recommendations.decide` | مدير المبيعات، المدير العام |
-| GET | `/api/v1/profit/target-integrity` | `profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/alerts` | `catalog.cost.read`<br/>`profitability.alerts.receive` | مدير المبيعات، المدير المالي، المدير العام |
+| POST | `/api/v1/profit/alerts/{id:guid}/ack` | `catalog.cost.read`<br/>`profitability.alerts.receive` | مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/channel-comparison` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/forecast` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| POST | `/api/v1/profit/forecast/run` | `catalog.cost.read`<br/>`profitability.alerts.receive` | مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/operations` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/operations/{sourceId:guid}` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/overview` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/parameters` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| POST | `/api/v1/profit/parameters/{key}` | `catalog.cost.read`<br/>`profitability.costparams.manage` | المدير المالي |
+| GET | `/api/v1/profit/partner-mix` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/ranking` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| GET | `/api/v1/profit/recommendations` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
+| POST | `/api/v1/profit/recommendations/{id:guid}/accept` | `catalog.cost.read`<br/>`profitability.recommendations.decide` | مدير المبيعات، المدير العام |
+| POST | `/api/v1/profit/recommendations/{id:guid}/dismiss` | `catalog.cost.read`<br/>`profitability.recommendations.decide` | مدير المبيعات، المدير العام |
+| GET | `/api/v1/profit/target-integrity` | `catalog.cost.read`<br/>`profitability.reports.read` | المشرف الميداني، مدير المبيعات، المدير المالي، المدير العام |
 
 ### `sales`
 

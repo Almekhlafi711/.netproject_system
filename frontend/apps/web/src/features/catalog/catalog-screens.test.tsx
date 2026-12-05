@@ -8,7 +8,10 @@ import { PriceListsScreen } from "./price-lists-screen";
 import { catalogApi, type PriceLine, type PriceList } from "./catalog-api";
 
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }));
-vi.mock("../../lib/auth", () => ({ useAuth: () => ({ user: { id: "m", permissions: auth.permissions } }) }));
+vi.mock("../../lib/auth", () => ({
+  useAuth: () => ({ user: { id: "m", permissions: auth.permissions } }),
+  useCanSeeCost: () => auth.permissions.includes("catalog.cost.read"),
+}));
 
 const wrap = (ui: ReactNode) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -57,7 +60,7 @@ describe("قوائم الأسعار على العقد النهائي", () => {
   });
 
   it("تعرض القائمة بمصدرها وسعر البيع للقراءة، ولا إنشاء ولا افتراضية ولا إضافة أصناف", async () => {
-    auth.permissions = ["catalog.products.read", "catalog.prices.manage"];
+    auth.permissions = ["catalog.products.read", "catalog.prices.manage", "catalog.cost.read"];
     withList([line({})]);
 
     wrap(<PriceListsScreen />);
@@ -70,7 +73,7 @@ describe("قوائم الأسعار على العقد النهائي", () => {
   });
 
   it("حد فوق السعر يُرفض قبل الإرسال، وحد دون التكلفة يُعلَّم، ويُرسل السطر المعدّل وحده", async () => {
-    auth.permissions = ["catalog.products.read", "catalog.prices.manage"];
+    auth.permissions = ["catalog.products.read", "catalog.prices.manage", "catalog.cost.read"];
     withList([line({}), line({ productId: "p2", productCode: "P-002", productName: "سكر 1 كجم", standardCost: 400, price: 500, minPrice: 450 })]);
     const fetchMock = stubFetch();
 
@@ -92,7 +95,7 @@ describe("قوائم الأسعار على العقد النهائي", () => {
   });
 
   it("الضبط الجماعي يجعل الحد نسبة من سعر البيع لكل الأصناف", async () => {
-    auth.permissions = ["catalog.products.read", "catalog.prices.manage"];
+    auth.permissions = ["catalog.products.read", "catalog.prices.manage", "catalog.cost.read"];
     withList([line({}), line({ productId: "p2", productCode: "P-002", productName: "سكر 1 كجم", standardCost: 400, price: 500, minPrice: 450 })]);
     const fetchMock = stubFetch();
 
@@ -108,7 +111,12 @@ describe("قوائم الأسعار على العقد النهائي", () => {
 
   it("من لا يرى التكلفة لا يرى عمودها ولا الهامش، ومن لا يدير الأسعار يقرأ الحد دون تحريره", async () => {
     auth.permissions = ["catalog.products.read"];
-    withList([line({ standardCost: null, marginPercent: null, belowCost: null })]);
+    // F3.13: الخادم لا يرسل حقول التكلفة لمن لا يملك catalog.cost.read، فلا تصل فارغة بل غائبة
+    const hidden = line({});
+    delete hidden.standardCost;
+    delete hidden.marginPercent;
+    delete hidden.belowCost;
+    withList([hidden]);
 
     wrap(<PriceListsScreen />);
 

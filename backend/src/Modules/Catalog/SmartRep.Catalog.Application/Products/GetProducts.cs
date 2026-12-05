@@ -9,8 +9,8 @@ using SmartRep.SharedKernel.Results;
 namespace SmartRep.Catalog.Application.Products;
 
 /// <summary>
-/// صنف في القائمة (FR-04) مع سعر القائمة الافتراضية، ومصدره وآخر مزامنة. التكلفة والهامش لمن يرى التكلفة فقط
-/// (<see cref="CostVisibility"/>)، فيرى مدير المبيعات فوراً الأصناف ذات الهامش الضعيف ولا يراها المندوب.
+/// صنف في القائمة (FR-04) مع سعر القائمة الافتراضية، ومصدره وآخر مزامنة. التكلفة والهامش لمن يملك <c>catalog.cost.read</c>
+/// وحده (F3.13)، فيرى مدير المبيعات فوراً الأصناف ذات الهامش الضعيف ولا يراها المندوب ولا أمين المستودع.
 /// </summary>
 public sealed record ProductResponse(
     Guid Id,
@@ -22,17 +22,17 @@ public sealed record ProductResponse(
     string? Brand,
     string Unit,
     int PackSize,
-    decimal? StandardCost,
+    [property: CostData] decimal StandardCost,
     decimal TaxRate,
     bool IsActive,
     decimal? DefaultPrice,
-    decimal? MarginPercent,
+    [property: CostData] decimal? MarginPercent,
     string? SourceSystem,
     DateTime? SyncedAtUtc);
 
 public sealed record GetProductsQuery(PageRequest Page, string? Category, bool? Active) : IQuery<PagedResult<ProductResponse>>;
 
-internal sealed class GetProductsHandler(ICatalogDbContext db, ICurrentUser currentUser) : IQueryHandler<GetProductsQuery, PagedResult<ProductResponse>>
+internal sealed class GetProductsHandler(ICatalogDbContext db) : IQueryHandler<GetProductsQuery, PagedResult<ProductResponse>>
 {
     public async Task<Result<PagedResult<ProductResponse>>> Handle(GetProductsQuery query, CancellationToken cancellationToken)
     {
@@ -66,10 +66,9 @@ internal sealed class GetProductsHandler(ICatalogDbContext db, ICurrentUser curr
             .Take(query.Page.SafePageSize)
             .ToListAsync(cancellationToken);
 
-        var cost = currentUser.CanSeeCost();
         var result = items.Select(r => new ProductResponse(
             r.p.Id, r.p.Code, r.p.Name, r.p.Barcode, r.p.CategoryCode, r.p.Category, r.p.Brand, r.p.Unit, r.p.PackSize,
-            cost ? r.p.StandardCost : null, r.p.TaxRate, r.p.IsActive, r.Price, cost ? Margin.Of(r.Price, r.p.StandardCost) : null,
+            r.p.StandardCost, r.p.TaxRate, r.p.IsActive, r.Price, Margin.Of(r.Price, r.p.StandardCost),
             r.p.SourceSystem, r.p.SyncedAtUtc)).ToList();
 
         return new PagedResult<ProductResponse>(result, query.Page.SafePage, query.Page.SafePageSize, total);

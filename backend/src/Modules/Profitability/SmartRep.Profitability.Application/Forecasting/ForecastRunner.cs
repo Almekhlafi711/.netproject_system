@@ -8,6 +8,7 @@ using SmartRep.Application.Abstractions.Policies;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Profitability.Application.Abstractions;
 using SmartRep.Profitability.Application.Costs;
+using SmartRep.Profitability.Application.Engine;
 using SmartRep.Profitability.Domain.Analysis;
 using SmartRep.Profitability.Domain.Costs;
 using SmartRep.Profitability.Domain.Forecasting;
@@ -183,7 +184,7 @@ public sealed class ForecastRunner(
         foreach (var f in fresh)
         {
             var recipients = company
-                .Where(u => u.Has(Permissions.Profitability.AlertsReceive) && u.Covers(f.BranchId, f.TeamId, f.CenterKind == Channels.Direct ? f.CenterId : Guid.Empty))
+                .Where(u => u.ReceivesProfitAlerts() && u.Covers(f.BranchId, f.TeamId, f.CenterKind == Channels.Direct ? f.CenterId : Guid.Empty))
                 .Select(u => u.Id)
                 .ToList();
             if (recipients.Count == 0)

@@ -30,7 +30,8 @@ public static class ProfitabilityEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
     {
-        var profit = api.MapGroup("profit").WithTags("Profitability");
+        // F3.13: الربحية كلها مبنية على التكلفة، فلا تُفتح لمن لا يملك catalog.cost.read ولو مُنح صلاحيتها وحدها
+        var profit = api.MapGroup("profit").WithTags("Profitability").RequirePermission(Permissions.Catalog.CostRead);
 
         profit.MapGet("overview", async ([AsParameters] ProfitFilterRequest f, IQueryHandler<GetProfitOverviewQuery, ProfitOverview> h, CancellationToken ct) =>
                 (await h.Handle(new GetProfitOverviewQuery(f.ToFilter()), ct)).ToOk())

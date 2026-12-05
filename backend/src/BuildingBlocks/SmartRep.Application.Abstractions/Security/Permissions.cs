@@ -40,6 +40,9 @@ public static class Permissions
     {
         public const string Read = "catalog.products.read";
         public const string PricesManage = "catalog.prices.manage";
+
+        /// <summary>التكلفة والهامش وقيمة المخزون بالتكلفة (F3.13). صلاحية المخزون لا تكفي: المندوب يملكها ليرى رصيد سيارته.</summary>
+        public const string CostRead = "catalog.cost.read";
     }
 
     public static class Customers
@@ -162,6 +165,7 @@ public static class Permissions
 
         new(Catalog.Read, "catalog", "عرض المنتجات والأسعار"),
         new(Catalog.PricesManage, "catalog", "ضبط الحدود الدنيا للأسعار وقواعد الخصم"),
+        new(Catalog.CostRead, "catalog", "رؤية التكلفة والهامش وقيمة المخزون بالتكلفة"),
 
         new(Customers.Read, "customers", "عرض العملاء"),
         new(Customers.Manage, "customers", "الحقول المحلية للعملاء وإيقاف الآجل الميداني"),
@@ -243,7 +247,7 @@ public static class Permissions
             ],
             [Roles.FieldSupervisor] =
             [
-                Organization.Read, Catalog.Read, Customers.Read, Customers.Assign, Customers.ProspectReview,
+                Organization.Read, Catalog.Read, Catalog.CostRead, Customers.Read, Customers.Assign, Customers.ProspectReview,
                 Planning.Read, Planning.Manage, Planning.TargetsManage,
                 Field.TrackingRead, Field.ClosingApprove, Field.CustodyRequest, Inventory.Read, Inventory.AdjustmentApprove,
                 Sales.Read, Sales.ReceivablesRead, Governance.ApprovalsDecide, Profitability.Read,
@@ -251,7 +255,7 @@ public static class Permissions
             ],
             [Roles.SalesManager] =
             [
-                Organization.Read, Organization.Manage, Catalog.Read, Catalog.PricesManage,
+                Organization.Read, Organization.Manage, Catalog.Read, Catalog.CostRead, Catalog.PricesManage,
                 Customers.Read, Customers.Manage, Customers.Assign, Customers.ProspectReview, Customers.PartnersManage,
                 Planning.Read, Planning.Manage, Planning.Approve, Planning.TargetsManage,
                 Field.TrackingRead, Field.CustodyManage, Field.ClosingApprove, Inventory.Read, Sales.Read, Sales.ReceivablesRead, Sales.CreditNoteIssue,
@@ -261,7 +265,7 @@ public static class Permissions
             ],
             [Roles.FinanceManager] =
             [
-                Organization.Read, Catalog.Read, Customers.Read, Sales.Read, Sales.ReceivablesRead, Field.CustodyManage, Field.ClosingApprove,
+                Organization.Read, Catalog.Read, Catalog.CostRead, Customers.Read, Sales.Read, Sales.ReceivablesRead, Field.CustodyManage, Field.ClosingApprove,
                 Governance.ApprovalsDecide, Profitability.Read, Profitability.CostParametersManage, Distribution.Read,
                 Profitability.AlertsReceive,
                 Notifications.Messages, Archive.Read, Archive.Manage,
@@ -273,7 +277,7 @@ public static class Permissions
             ],
             [Roles.GeneralManager] =
             [
-                Organization.Read, Catalog.Read, Customers.Read, Planning.Read, Planning.Approve,
+                Organization.Read, Catalog.Read, Catalog.CostRead, Customers.Read, Planning.Read, Planning.Approve,
                 Field.TrackingRead, Field.ClosingApprove, Inventory.Read, Sales.Read, Sales.ReceivablesRead,
                 Governance.ApprovalsDecide, Governance.PoliciesBusiness, Profitability.Read, Profitability.AlertsReceive,
                 Profitability.RecommendationsDecide, Organization.TeamsAssign, Distribution.Read,

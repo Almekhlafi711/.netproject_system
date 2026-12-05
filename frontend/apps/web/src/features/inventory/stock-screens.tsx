@@ -3,7 +3,7 @@ import { useAction } from "../../lib/use-action";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Boxes, ClipboardCheck, Grid3x3, History, PackageOpen, Plus, Truck, Warehouse } from "lucide-react";
 import { can, errorMessage, Permissions } from "@smartrep/shared";
-import { useAuth } from "../../lib/auth";
+import { useAuth, useCanSeeCost } from "../../lib/auth";
 import { FormModal } from "../../components/ui/form-modal";
 import { Button } from "../../components/ui/button";
 import { Card, StatCard } from "../../components/ui/card";
@@ -19,7 +19,8 @@ import { inventoryApi, movementInfo, qty, type LocationSummary, type MovementRow
 
 /**
  * لوحة المخزون: قيمة المخزون موزعة بين المستودع والسيارات، وما في الطريق، والمعلّق للاعتماد،
- * وبطاقة لكل موقع، والأصناف الحرجة — كما في لوحات أنظمة إدارة المخزون العالمية.
+ * وبطاقة لكل موقع، والأصناف الحرجة — كما في لوحات أنظمة إدارة المخزون العالمية. القيمة بالتكلفة لمن يملك
+ * catalog.cost.read وحده (F3.13)؛ أمين المستودع يرى المخزون نفسه بالوحدات.
  */
 export function InventoryOverviewScreen() {
   const { user } = useAuth();
@@ -28,8 +29,15 @@ export function InventoryOverviewScreen() {
   const overview = useQuery({ queryKey: ["inventory", "overview"], queryFn: inventoryApi.overview, refetchInterval: 60_000 });
   const o = overview.data;
   const go = (screen: string, title: string) => open({ key: screen, screen, title });
-  const maxValue = Math.max(1, ...(o?.locations ?? []).map((l) => l.value));
-  const warehousePct = o?.totalValue ? Math.round((o.warehouseValue / o.totalValue) * 100) : 0;
+  const seeCost = useCanSeeCost();
+  const measure = (l: LocationSummary) => (seeCost ? l.value ?? 0 : l.units);
+  const show = (n: number | undefined) => (seeCost ? money(n) : qty(n ?? 0));
+  const locations = o?.locations ?? [];
+  const maxValue = Math.max(1, ...locations.map(measure));
+  const inWarehouses = seeCost ? o?.warehouseValue ?? 0 : locations.filter((l) => l.kind === "Warehouse").reduce((n, l) => n + l.units, 0);
+  const inVans = seeCost ? o?.vanValue ?? 0 : locations.filter((l) => l.kind === "Van").reduce((n, l) => n + l.units, 0);
+  const total = seeCost ? o?.totalValue ?? 0 : inWarehouses + inVans;
+  const warehousePct = total ? Math.round((inWarehouses / total) * 100) : 0;
 
   if (overview.isPending) return <div className="space-y-4"><Skeleton className="h-36 !rounded-2xl" /><Skeleton className="h-72 !rounded-xl" /></div>;
 
@@ -42,8 +50,8 @@ export function InventoryOverviewScreen() {
       <div className="hero-panel animate-in rounded-2xl bg-gradient-to-l from-header to-header-2 p-6 text-white shadow-pop">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="text-sm text-white/60">قيمة المخزون بالتكلفة</p>
-            <p className="mt-1 text-4xl font-black tabular-nums"><CountUp value={Math.round(o?.totalValue ?? 0)} /> <span className="text-base font-semibold text-white/60">ر.ي</span></p>
+            <p className="text-sm text-white/60">{seeCost ? "قيمة المخزون بالتكلفة" : "الوحدات في المخزون"}</p>
+            <p className="mt-1 text-4xl font-black tabular-nums"><CountUp value={Math.round(total)} /> <span className="text-base font-semibold text-white/60">{seeCost ? "ر.ي" : "وحدة"}</span></p>
           </div>
           <div className="min-w-72 flex-1 space-y-2">
             <div className="flex h-3 overflow-hidden rounded-full bg-white/10">
@@ -51,15 +59,15 @@ export function InventoryOverviewScreen() {
               <span className="bg-[var(--sr-section-field)] transition-[width] duration-1000" style={{ width: `${100 - warehousePct}%` }} />
             </div>
             <div className="flex justify-between text-xs text-white/70">
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />المستودعات {money(o?.warehouseValue)} ({warehousePct}%)</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--sr-section-field)]" />السيارات {money(o?.vanValue)} ({100 - warehousePct}%)</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />المستودعات {show(inWarehouses)} ({warehousePct}%)</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--sr-section-field)]" />السيارات {show(inVans)} ({100 - warehousePct}%)</span>
             </div>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard className="stagger" style={stagger(0)} label="في الطريق" value={o?.inTransit ?? 0} hint={`بقيمة ${money(o?.inTransitValue)} — خرجت ولم تُستلم`} icon={<Truck className="size-5" />} tone="warning" onClick={() => go("inventory.transfers", "التحويلات")} />
+        <StatCard className="stagger" style={stagger(0)} label="في الطريق" value={o?.inTransit ?? 0} hint={seeCost ? `بقيمة ${money(o?.inTransitValue)} — خرجت ولم تُستلم` : "خرجت ولم تُستلم"} icon={<Truck className="size-5" />} tone="warning" onClick={() => go("inventory.transfers", "التحويلات")} />
         <StatCard className="stagger" style={stagger(1)} label="طلبات بانتظار التحميل" value={o?.pendingRequests ?? 0} icon={<PackageOpen className="size-5" />} tone="info" onClick={() => go("inventory.requests", "طلبات المخزون")} />
         <StatCard className="stagger" style={stagger(2)} label="جرد وفروق بانتظار الاعتماد" value={(o?.pendingCounts ?? 0) + (o?.pendingVariances ?? 0)} icon={<ClipboardCheck className="size-5" />} tone="danger" onClick={() => go("inventory.counts", "الجرد")} />
         <StatCard className="stagger" style={stagger(3)} label="حركات اليوم" value={o?.movementsToday ?? 0} icon={<History className="size-5" />} onClick={() => go("inventory.movements", "دفتر الحركات")} />
@@ -69,7 +77,7 @@ export function InventoryOverviewScreen() {
         <Card className="xl:col-span-2" padded={false}>
           <p className="border-b border-line px-5 py-3 font-bold">المواقع المخزنية</p>
           <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-            {o?.locations.map((l, i) => <LocationCard key={l.id} l={l} max={maxValue} index={i} />)}
+            {locations.map((l, i) => <LocationCard key={l.id} l={l} measure={measure(l)} max={maxValue} index={i} seeCost={seeCost} />)}
           </div>
         </Card>
         <Card padded={false}>
@@ -91,7 +99,7 @@ export function InventoryOverviewScreen() {
   );
 }
 
-function LocationCard({ l, max, index }: { l: LocationSummary; max: number; index: number }) {
+function LocationCard({ l, measure, max, index, seeCost }: { l: LocationSummary; measure: number; max: number; index: number; seeCost: boolean }) {
   const van = l.kind === "Van";
   return (
     <div style={stagger(index)} className="stagger lift rounded-xl p-4 ring-1 ring-line">
@@ -105,11 +113,14 @@ function LocationCard({ l, max, index }: { l: LocationSummary; max: number; inde
         </div>
       </div>
       <div className="mt-3 flex items-end justify-between">
-        <div><p className="text-[11px] text-muted">القيمة</p><p className="text-lg font-bold tabular-nums">{money(l.value)}</p></div>
-        <div className="text-end text-xs text-muted"><p>{l.skus} صنف</p><p>{qty(l.units)} وحدة</p></div>
+        <div>
+          <p className="text-[11px] text-muted">{seeCost ? "القيمة" : "الوحدات"}</p>
+          <p className="text-lg font-bold tabular-nums">{seeCost ? money(l.value) : qty(l.units)}</p>
+        </div>
+        <div className="text-end text-xs text-muted"><p>{l.skus} صنف</p>{seeCost && <p>{qty(l.units)} وحدة</p>}</div>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-alt">
-        <span className={`block h-full rounded-full transition-[width] duration-700 ${van ? "bg-[var(--sr-section-field)]" : "bg-accent"}`} style={{ width: `${(l.value / max) * 100}%` }} />
+        <span className={`block h-full rounded-full transition-[width] duration-700 ${van ? "bg-[var(--sr-section-field)]" : "bg-accent"}`} style={{ width: `${(measure / max) * 100}%` }} />
       </div>
     </div>
   );
@@ -143,10 +154,11 @@ function LocationModal({ open, onClose }: { open: boolean; onClose: () => void }
 
 /**
  * مصفوفة الأرصدة: الأصناف صفوفاً والمواقع أعمدة (كما في تقارير ERP)، والخلية ملونة بكثافة الكمية.
- * التبديل بين الكمية والقيمة، ومجاميع لكل صف وعمود.
+ * التبديل بين الكمية والقيمة (لمن يملك catalog.cost.read وحده، F3.13)، ومجاميع لكل صف وعمود.
  */
 export function StockMatrixScreen() {
   const balances = useQuery({ queryKey: ["inventory", "balances"], queryFn: () => inventoryApi.balances() });
+  const seeCost = useCanSeeCost();
   const [measure, setMeasure] = useState<"quantity" | "value">("quantity");
   const [search, setSearch] = useState("");
 
@@ -157,7 +169,7 @@ export function StockMatrixScreen() {
     const byProduct = new Map<string, { id: string; name: string; code: string; category: string; cells: Record<string, number> }>();
     for (const b of data) {
       const row = byProduct.get(b.productId) ?? { id: b.productId, name: b.productName, code: b.productCode, category: b.category, cells: {} };
-      row.cells[b.locationId] = measure === "quantity" ? b.quantity : b.value;
+      row.cells[b.locationId] = measure === "quantity" ? b.quantity : b.value ?? 0;
       byProduct.set(b.productId, row);
     }
     const term = search.trim();
@@ -174,12 +186,14 @@ export function StockMatrixScreen() {
     <section className="space-y-5">
       <PageHeader title="مصفوفة الأرصدة" breadcrumb={["المخزون", "الأرصدة"]} icon={<Grid3x3 className="size-5" />} subtitle="كل صنف في كل موقع — الخلية الأغمق كمية أكبر" />
       <div className="flex flex-wrap items-center gap-3">
-        <div role="radiogroup" className="flex rounded-lg bg-surface p-1 ring-1 ring-line">
-          {([["quantity", "الكمية"], ["value", "القيمة"]] as const).map(([k, label]) => (
-            <button key={k} role="radio" aria-checked={measure === k} onClick={() => setMeasure(k)}
-              className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${measure === k ? "bg-primary text-primary-fg" : "text-muted"}`}>{label}</button>
-          ))}
-        </div>
+        {seeCost && (
+          <div role="radiogroup" className="flex rounded-lg bg-surface p-1 ring-1 ring-line">
+            {([["quantity", "الكمية"], ["value", "القيمة"]] as const).map(([k, label]) => (
+              <button key={k} role="radio" aria-checked={measure === k} onClick={() => setMeasure(k)}
+                className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${measure === k ? "bg-primary text-primary-fg" : "text-muted"}`}>{label}</button>
+            ))}
+          </div>
+        )}
         <div className="w-72"><SearchInput value={search} onChange={setSearch} placeholder="تصفية الأصناف" /></div>
       </div>
       {balances.isPending ? <Skeleton className="h-96 !rounded-xl" /> : (

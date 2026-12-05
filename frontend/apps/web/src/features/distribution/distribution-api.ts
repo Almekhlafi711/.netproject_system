@@ -29,13 +29,14 @@ export interface OrderLineView {
 
 export interface DocLink { id: string; number: string; date: string; amount: number; kind: string; detail: string | null }
 
+// F3.13: حقول التكلفة والهامش وقيمة المخزون («?:») لا يرسلها الخادم لمن لا يملك catalog.cost.read؛ الشاشات تخفيها بـ useCanSeeCost.
 export interface OrderDetail {
   id: string; number: string | null; partnerId: string; partnerCode: string; partnerName: string; partnerKind: PartnerKind; orderDate: string; dueDate: string;
   termDays: number; tradeDiscountPercent: number; status: OrderStatus; gross: number; tradeDiscount: number; net: number; tax: number; total: number;
   paid: number; returned: number; balance: number; exposure: number; recordedByName: string; decidedByName: string | null; decisionNote: string | null;
   notes: string | null; postedAtUtc: string | null; lines: OrderLineView[]; receipts: DocLink[]; returns: DocLink[]; shipments: DocLink[];
   /** صافي الربح المتوقع لحظة الإدخال (سالب = أُوقفت لأنها خاسرة). */
-  expectedNetProfit: number | null;
+  expectedNetProfit?: number | null;
 }
 
 export interface ReceiptRow { id: string; number: string; partnerId: string; partnerName: string; date: string; amount: number; method: string; reference: string | null; orders: string; recordedByName: string }
@@ -66,7 +67,7 @@ export interface OrderProfitPreview {
   costs: PreviewItem[]; loss: boolean; summary: string;
 }
 export interface OrderPreview {
-  profit: OrderProfitPreview; total: number; openBalance: number; exposure: number; creditLimit: number; creditHold: boolean; needsApproval: boolean; reasons: string[];
+  profit?: OrderProfitPreview; total: number; openBalance: number; exposure: number; creditLimit: number; creditHold: boolean; needsApproval: boolean; reasons: string[];
 }
 
 interface Page<T> { items: T[]; totalCount: number; page: number; pageSize: number }

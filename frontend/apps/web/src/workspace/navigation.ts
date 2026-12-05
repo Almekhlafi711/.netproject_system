@@ -97,6 +97,8 @@ export const navigation: NavNode[] = [
     title: "الربحية",
     icon: TrendingUp,
     color: "var(--sr-section-profit)",
+    // الربحية كلها مبنية على التكلفة: الخادم يغلق نقاطها دون catalog.cost.read (F3.13)، فلا تظهر المجموعة دونها
+    permission: Permissions.catalog.costRead,
     children: [
       { id: "profit.dashboard", title: "لوحة الربحية", icon: TrendingUp, permission: Permissions.profitability.read, screen: "profit.dashboard" },
       { id: "profit.centers", title: "مراكز الربحية", icon: Trophy, permission: Permissions.profitability.read, screen: "profit.centers" },

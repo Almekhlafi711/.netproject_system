@@ -41,6 +41,8 @@ export const Permissions = {
   catalog: {
     read: "catalog.products.read",
     pricesManage: "catalog.prices.manage",
+    /** التكلفة والهامش وقيمة المخزون (F3.13): الخادم يحذف حقولها لمن لا يملكها، والواجهة تخفي أعمدتها. */
+    costRead: "catalog.cost.read",
   },
   inventory: {
     read: "inventory.stock.read",

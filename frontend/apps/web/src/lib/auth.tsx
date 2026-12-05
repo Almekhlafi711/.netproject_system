@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { AuthResponse, UserProfile } from "@smartrep/shared";
+import { can, Permissions, type AuthResponse, type UserProfile } from "@smartrep/shared";
 import { api, getDeviceId, onSessionChange, setSession } from "./api";
 import { probeServer, useOffline } from "./connection";
 
@@ -73,4 +73,17 @@ export function useAuth(): AuthState {
   const context = useContext(AuthContext);
   if (!context) throw new Error("useAuth must be used inside <AuthProvider>");
   return context;
+}
+
+/**
+ * هل يرى المستخدم التكلفة والهامش وقيمة المخزون (F3.13)؟ الخادم يحذف حقولها لمن لا يملك catalog.cost.read، فالواجهة تخفي
+ * أعمدتها وبطاقاتها كلها بدل عرض «—» في مكانها.
+ */
+export function useCanSeeCost(): boolean {
+  return can(useAuth().user, Permissions.catalog.costRead);
+}
+
+/** الربحية مبنية على التكلفة: الخادم يغلق نقاط /profit دون catalog.cost.read (F3.13)، فلا تكفي قراءة الربحية وحدها. */
+export function canSeeProfit(user: UserProfile | null | undefined): boolean {
+  return can(user, Permissions.profitability.read) && can(user, Permissions.catalog.costRead);
 }

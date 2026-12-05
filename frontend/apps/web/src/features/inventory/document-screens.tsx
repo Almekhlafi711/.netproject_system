@@ -75,7 +75,7 @@ export function RequestsScreen() {
             </div>
             <DocLinesTable lines={r.lines} mode="request" />
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-              <span>{formatDateTime(r.createdAtUtc)} · قيمة {money(r.value)}</span>
+              <span>{formatDateTime(r.createdAtUtc)}{r.value !== undefined && ` · قيمة ${money(r.value)}`}</span>
               {r.handledByName && <span>{r.status === "Rejected" ? "رفضه" : "حمّله"} {r.handledByName}</span>}
             </div>
             {r.rejectReason && <p className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">«{r.rejectReason}»</p>}
@@ -183,7 +183,7 @@ export function TransfersScreen() {
             <DocLinesTable lines={t.lines} mode="transfer" />
             <div className="flex flex-wrap justify-between gap-2 text-xs text-muted">
               <span>أرسله {t.dispatchedByName} · {formatDateTime(t.dispatchedAtUtc)}</span>
-              <span>قيمة {money(t.value)}{t.variance > 0 && <b className="ms-1 text-danger">· نقص {qty(t.variance)}</b>}</span>
+              <span>{t.value !== undefined && `قيمة ${money(t.value)}`}{t.variance > 0 && <b className="ms-1 text-danger">· نقص {qty(t.variance)}</b>}</span>
             </div>
             {t.receiveNote && <p className="rounded-lg bg-surface-alt px-3 py-2 text-xs">ملاحظة الاستلام: «{t.receiveNote}» — {t.receivedByName}</p>}
             {t.canReceive && <Button size="sm" variant="primary" icon={<PackageCheck className="size-3.5" />} onClick={() => setReceiving(t)}>تأكيد الاستلام</Button>}
@@ -297,8 +297,8 @@ export function CountsScreen() {
             </div>
             <DocLinesTable lines={c.lines} mode="count" />
             {(c.differences > 0 || c.status !== "Submitted") && (
-              <p className={`rounded-lg px-3 py-2 text-xs font-semibold ${c.varianceValue < 0 ? "bg-danger-soft text-danger" : "bg-success-soft text-success"}`}>
-                {c.differences} فرق · قيمة الفرق {money(c.varianceValue)} ر.ي
+              <p className={`rounded-lg px-3 py-2 text-xs font-semibold ${(c.varianceValue ?? 0) < 0 ? "bg-danger-soft text-danger" : "bg-success-soft text-success"}`}>
+                {c.differences} فرق{c.varianceValue !== undefined && ` · قيمة الفرق ${money(c.varianceValue)} ر.ي`}
               </p>
             )}
             {c.reviewNote && <p className="text-xs text-muted">{c.reviewedByName}: «{c.reviewNote}»</p>}

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Messaging;
+using SmartRep.Application.Abstractions.Security;
 using SmartRep.Distribution.Application.Abstractions;
 using SmartRep.Distribution.Domain;
 using SmartRep.SharedKernel.Results;
@@ -17,7 +18,7 @@ public sealed record OrderDetail(
     decimal TradeDiscountPercent, string Status, decimal Gross, decimal TradeDiscount, decimal Net, decimal Tax, decimal Total, decimal Paid, decimal Returned,
     decimal Balance, decimal Exposure, string RecordedByName, string? DecidedByName, string? DecisionNote, string? Notes, DateTime? PostedAtUtc,
     IReadOnlyList<OrderLineView> Lines, IReadOnlyList<DocLink> Receipts, IReadOnlyList<DocLink> Returns, IReadOnlyList<DocLink> Shipments,
-    decimal? ExpectedNetProfit = null);
+    [property: CostData] decimal? ExpectedNetProfit = null);
 
 public sealed record GetPartnerOrderQuery(Guid Id) : IQuery<OrderDetail>;
 
