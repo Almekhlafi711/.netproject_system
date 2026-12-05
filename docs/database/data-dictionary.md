@@ -1,11 +1,11 @@
 # قاموس البيانات
 
-> مولَّد آلياً من قاعدة البيانات بالسكربت `scripts/database/generate-data-dictionary.ps1` بتاريخ 2026-12-04. لا يُعدَّل يدوياً:
+> مولَّد آلياً من قاعدة البيانات بالسكربت `scripts/database/generate-data-dictionary.ps1` بتاريخ 2026-12-05. لا يُعدَّل يدوياً:
 > الأوصاف تُكتب تعليقات `///` في الكود، وتنقلها مزامنة التوثيق إلى القاعدة بعد كل Migration، ثم يُعاد توليد هذا الملف.
 
 | الوحدات (schemas) | الجداول | الأعمدة | قيود CHECK | الفهارس | العلاقات |
 |---|---|---|---|---|---|
-| 13 | 115 | 1673 | 121 | 187 | 39 |
+| 13 | 115 | 1675 | 121 | 188 | 39 |
 
 ## الفهرس
 
@@ -391,7 +391,7 @@ erDiagram
 
 ### `identity.UserRoles`
 
-ربط المستخدم بالدور. نرث النوع القياسي لنضيف حقول التدقيق، فيظهر في سجل التدقيق كل منح أو سحب لدور (عملية حساسة). — عدد السطور الحالي: 2
+ربط المستخدم بالدور. نرث النوع القياسي لنضيف حقول التدقيق، فيظهر في سجل التدقيق كل منح أو سحب لدور (عملية حساسة). ويتبع المستخدم والدور معاً، فجذره في السجل المستخدم: يُسأل عنه مع أدوار المستخدم، وتُسأل صلاحيات الدور في سجل الدور. — عدد السطور الحالي: 2
 
 | العمود | النوع | فارغ؟ | مفتاح | الوصف |
 |---|---|---|---|---|
@@ -665,7 +665,7 @@ erDiagram
 | `TimestampUtc` | datetime2(7) | لا |  | وقت التغيير (UTC). |
 | `UserId` | uniqueidentifier | نعم |  | المستخدم المرتبط بالسجل. |
 | `UserName` | nvarchar(256) | نعم |  | اسم الدخول للمستخدم. |
-| `Action` | nvarchar(20) | لا |  | Insert / Update / Delete / SoftDelete. |
+| `Action` | nvarchar(20) | لا |  | Insert / Update / Delete / SoftDelete / BulkDelete (AuditActions). |
 | `Module` | nvarchar(50) | لا |  | الوحدة صاحبة السجل (schema)، مثل org أو sales. |
 | `EntityType` | nvarchar(200) | لا |  | نوع الكيان الذي تغيّر. |
 | `EntityId` | nvarchar(100) | لا |  | معرّف السجل الذي تغيّر. |
@@ -676,8 +676,11 @@ erDiagram
 | `IpAddress` | nvarchar(64) | نعم |  | عنوان IP للطلب الذي أحدث التغيير. |
 | `ledger_start_transaction_id` (مخفي) | bigint | لا |  | معاملة SQL Server التي أضافت الصف (عمود Ledger مخفي)، يُستخدم للتحقق من عدم العبث. |
 | `ledger_start_sequence_number` (مخفي) | bigint | لا |  | ترتيب العملية داخل معاملة الإضافة (عمود Ledger مخفي). |
+| `RootEntityId` | nvarchar(100) | نعم |  | معرّف الجذر. |
+| `RootEntityType` | nvarchar(200) | نعم |  | نوع الجذر الذي يتبعه السجل (القائمة لسطر سعرها، والدور لصلاحيته)، أو نوعه نفسه إن كان جذراً. به يُسأل السجل «ما الذي تغيّر في هذه القائمة» بأسطرها. فارغ في السطور السابقة لـ F3.12 وفي العمليات الجماعية. |
 
 - فهرس `IX_AuditLogs_EntityType_EntityId` على (EntityType, EntityId)
+- فهرس `IX_AuditLogs_RootEntityType_RootEntityId` على (RootEntityType, RootEntityId)
 - فهرس `IX_AuditLogs_TimestampUtc` على (TimestampUtc)
 
 ### `gov.DocumentSequences`

@@ -34,6 +34,7 @@ public enum BroadcastAudience
 /// جذر تجميع يضم المشاركين والرسائل: لا تُضاف رسالة إلا عبره، فيُضمن أن المرسل مشارك فعلاً.
 /// الرسائل لا تُعدَّل ولا تُحذف بعد إرسالها (سجل اتصال مؤسسي يمكن الرجوع إليه).
 /// </summary>
+[NotAudited("مراسلات بين المستخدمين، لا سجل تجاري")]
 public sealed class Conversation : AggregateRoot
 {
     public const int MaxBodyLength = 4000;
@@ -136,66 +137,6 @@ public sealed class Conversation : AggregateRoot
 
     public void MarkRead(Guid userId, DateTime nowUtc) =>
         _participants.FirstOrDefault(p => p.UserId == userId)?.MarkRead(nowUtc);
-}
-
-/// <summary>مشارك في محادثة. آخر وقت قراءة يحدد عدد الرسائل غير المقروءة.</summary>
-public sealed class ConversationParticipant
-{
-    internal ConversationParticipant(Guid conversationId, Guid userId, DateTime nowUtc)
-    {
-        ConversationId = conversationId;
-        UserId = userId;
-        JoinedAtUtc = nowUtc;
-    }
-
-    private ConversationParticipant()
-    {
-    }
-
-    public Guid ConversationId { get; private set; }
-
-    public Guid UserId { get; private set; }
-
-    /// <summary>وقت الانضمام للمحادثة (UTC).</summary>
-    public DateTime JoinedAtUtc { get; private set; }
-
-    /// <summary>آخر قراءة (UTC)؛ الرسائل بعده غير مقروءة.</summary>
-    public DateTime? LastReadAtUtc { get; private set; }
-
-    internal void MarkRead(DateTime nowUtc) => LastReadAtUtc = nowUtc;
-}
-
-/// <summary>رسالة واحدة. غير قابلة للتعديل بعد الإرسال.</summary>
-public sealed class Message
-{
-    internal Message(Guid id, Guid conversationId, Guid senderId, string body, MessagePriority priority, DateTime sentAtUtc)
-    {
-        Id = id;
-        ConversationId = conversationId;
-        SenderId = senderId;
-        Body = body;
-        Priority = priority;
-        SentAtUtc = sentAtUtc;
-    }
-
-    private Message()
-    {
-    }
-
-    public Guid Id { get; private set; }
-
-    public Guid ConversationId { get; private set; }
-
-    /// <summary>المستخدم المرسل.</summary>
-    public Guid SenderId { get; private set; }
-
-    public string Body { get; private set; } = null!;
-
-    /// <summary>أولوية الرسالة.</summary>
-    public MessagePriority Priority { get; private set; }
-
-    /// <summary>وقت الإرسال (UTC).</summary>
-    public DateTime SentAtUtc { get; private set; }
 }
 
 /// <summary>رسالة جديدة أُرسلت: ستستخدمه خدمة SignalR لدفع الرسالة لحظياً للمستلمين (دورة S3).</summary>

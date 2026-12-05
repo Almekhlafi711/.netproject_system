@@ -294,7 +294,11 @@ F3.9 سياسة مسؤولية الدين، F3.10 اختبارات التسعي�
 | `MessagingCommands.cs:135`: وقت آخر قراءة للمشارك | `ConversationParticipant` | ❌ | مسموح (غير مدقق بسببه) |
 | `IdempotencyStore.cs:53`: حذف المنتهي | `IdempotentRequest` | ❌ | مسموح |
 | `SalesSeeder.cs:233`: `MERGE` في تسلسلات المستندات | `DocumentSequence` | ❌ | مسموح (بيانات العرض) |
-| أرقام العملاء والمستندات: `SqlQuery` على تسلسلات القاعدة (4 مواضع) | — | — | قراءة رقم من تسلسل، لا تعديل صف |
+| أرقام العملاء والمستندات: `SqlQuery` بـ `MERGE` يزيد عدّاد الترقيم ويعيد الرقم (4 مواضع) | `DocumentSequence` | ❌ | مسموح: العدّاد غير مدقق، وكل رقم على مستنده المدقق |
+
+**نُفّذ في F3.12 (2026-12-05):** الأحكام المقترحة أعلاه كما هي، و`AppUserRole` (يتبع المستخدم والدور معاً) جذره المستخدم.
+والحكم لكل كيان ولكل تعديل مباشر صار في وثيقة مولَّدة يحرسها اختبار: [`docs/security/audit-coverage.md`](../security/audit-coverage.md)
+(67 مدققاً، و21 غير مدقق بسببه). التفاصيل والأدلة في [سجل التنفيذ](../plan/sprints/sprint-03.md).
 
 **التعديلات الـ21 من التشغيل الحي (الخطوة 7): فجوة لا تُعاد.** جدول `catalog.PriceListLines` ليس زمنياً
 (`NON_TEMPORAL_TABLE`) ولا Ledger، وأعمدته `Id` و`PriceListId` و`ProductId` و`Price` و`MinPrice` بلا `ModifiedBy` ولا

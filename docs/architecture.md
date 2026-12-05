@@ -101,7 +101,7 @@ POST /api/v1/org/territories
 - **المال:** `decimal(18,4)` مع سياسة تقريب واحدة (`Money.Round`، NFR-10).
 - **الحذف:** منطقي للبيانات المرجعية. المستندات المرحّلة لا تُحذف ولا تُعدَّل، بل تُعكس بمستند (NFR-08).
 - **الترقيم الرسمي:** `gov.DocumentSequences` بقفل `UPDLOCK/HOLDLOCK` داخل معاملة المستند (FR-09).
-- **سجل التدقيق:** `gov.AuditLogs` تملكه وحدة الحوكمة، وتكتب فيه كل الوحدات في نفس معاملتها.
+- **سجل التدقيق:** `gov.AuditLogs` تملكه وحدة الحوكمة، وتكتب فيه كل الوحدات في نفس معاملتها. كل كيان في Domain مدقق ما لم يحمل `[NotAudited("السبب")]`، والتابع يُكتب بجذره (`RootEntityType`/`RootEntityId`)، وما تكتبه المزامنة باسم `system:erp-sync`؛ والتعديل المباشر (`ExecuteUpdate`/SQL) لا يمس المدقق إلا بسطر صريح في معاملته (`IAuditTrail.Bulk`). الحكم لكل كيان في [`security/audit-coverage.md`](security/audit-coverage.md) المولَّدة، يحرسها `AuditCoverageTests` (F3.12).
 - **Outbox:** جدول `OutboxMessages` في schema كل وحدة.
 - **Hangfire:** في schema `hangfire`.
 

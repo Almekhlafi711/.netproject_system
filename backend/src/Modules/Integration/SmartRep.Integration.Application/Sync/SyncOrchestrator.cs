@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SmartRep.Application.Abstractions.Auditing;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Integration;
 using SmartRep.Integration.Application.Abstractions;
@@ -131,6 +132,9 @@ public sealed partial class SyncOrchestrator(
             do
             {
                 await using var scope = scopes.CreateAsyncScope();
+
+                // ما يكتبه الـ ERP يُنسب إلى المزامنة لا إلى من شغّلها (F3.12): في سجل التدقيق وفي «عدّله»
+                scope.ServiceProvider.GetRequiredService<AuditActor>().ActAs(AuditActor.ErpSync);
                 var context = new ReplicaContext(companyId, feed.SourceSystem, time.GetUtcNow().UtcDateTime);
                 var page = await feed.RunPageAsync(scope.ServiceProvider, client, new ChangeQuery(since, cursor, feed.PageSize), context, cancellationToken);
 

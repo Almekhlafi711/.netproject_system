@@ -76,120 +76,6 @@ public enum ProfitSource
     CreditNote = 9,
 }
 
-/// <summary>
-/// قيد ربحية (FR-24): مكوّن واحد من عملية واحدة، بقيمة موقّعة (الإيراد موجب والتكلفة سالبة)،
-/// مرتبط بالعملية التي سببته وبنسخ المعاملات التي احتُسب بها وأساس احتسابه (BR-16).
-/// سجل إضافة فقط: التصحيح قيد جديد معاكس، فيبقى أثر كل قرار قابلاً للتتبع.
-/// </summary>
-public sealed class ProfitEntry : Entity
-{
-    private ProfitEntry(Guid id)
-        : base(id)
-    {
-    }
-
-    private ProfitEntry()
-    {
-    }
-
-    public Guid CompanyId { get; private set; }
-
-    public Guid BranchId { get; private set; }
-
-    public Guid? TeamId { get; private set; }
-
-    /// <summary>المندوب صاحب العملية (فارغ لعمليات قناة الشركاء).</summary>
-    public Guid? RepId { get; private set; }
-
-    public string? RepName { get; private set; }
-
-    public Guid? CustomerId { get; private set; }
-
-    public string? CustomerName { get; private set; }
-
-    public Guid? TerritoryId { get; private set; }
-
-    /// <summary><see cref="Channels"/>: مباشر أو موزع أو وكيل.</summary>
-    public string Channel { get; private set; } = Channels.Direct;
-
-    /// <summary>الموزع أو الوكيل صاحب العملية (مركز ربحيته، FR-26).</summary>
-    public Guid? PartnerId { get; private set; }
-
-    public string? PartnerName { get; private set; }
-
-    public Guid? ProductId { get; private set; }
-
-    public string? ProductName { get; private set; }
-
-    public string? Category { get; private set; }
-
-    public DateOnly Date { get; private set; }
-
-    /// <summary>نوع المستند مصدر القيد.</summary>
-    public ProfitSource Source { get; private set; }
-
-    public Guid SourceId { get; private set; }
-
-    /// <summary>رقم المستند المصدر (نسخة للعرض).</summary>
-    public string SourceNumber { get; private set; } = null!;
-
-    public Guid? VisitId { get; private set; }
-
-    public Guid? TripId { get; private set; }
-
-    /// <summary>مكوّن الربح الذي يمثله القيد (مبيعات، بضاعة، وقود...).</summary>
-    public ProfitComponent Component { get; private set; }
-
-    public decimal Amount { get; private set; }
-
-    public decimal Quantity { get; private set; }
-
-    /// <summary>كيف احتُسب القيد بالأرقام (مثل: 12 كم × 12 لتر/100 كم × 1,200).</summary>
-    public string? Basis { get; private set; }
-
-    /// <summary>معرّفات نسخ المعاملات المستخدمة (BR-16).</summary>
-    public string? ParameterRefs { get; private set; }
-
-    /// <summary>
-    /// قيمة تقديرية لا فعلية: تقدير الحصة الميدانية لحظة البيع (يُعكس عند إقفال الرحلة)، أو وقود ووقت يوم
-    /// بلا بيانات تتبع. التقارير تُظهر نسبة التقديري صراحة، فلا يُقدَّم رقم مقدّر على أنه فعلي.
-    /// </summary>
-    public bool IsEstimate { get; private set; }
-
-    public DateTime CreatedAtUtc { get; private set; }
-
-    public static ProfitEntry Create(OperationRef op, EntryDraft d, DateTime nowUtc) => new(SequentialGuid.New())
-    {
-        CompanyId = op.CompanyId,
-        BranchId = op.BranchId,
-        TeamId = op.TeamId,
-        RepId = op.RepId,
-        RepName = op.RepName,
-        CustomerId = op.CustomerId,
-        CustomerName = op.CustomerName,
-        TerritoryId = op.TerritoryId,
-        Channel = op.Channel,
-        PartnerId = op.PartnerId,
-        PartnerName = op.PartnerName,
-        ProductId = d.ProductId,
-        ProductName = d.ProductName,
-        Category = d.Category,
-        Date = op.Date,
-        Source = op.Source,
-        SourceId = op.SourceId,
-        SourceNumber = op.SourceNumber,
-        VisitId = op.VisitId,
-        TripId = op.TripId,
-        Component = d.Component,
-        Amount = Money.Round(d.Amount, Money.DisplayScale),
-        Quantity = d.Quantity,
-        Basis = d.Basis,
-        ParameterRefs = d.ParameterRefs,
-        IsEstimate = d.IsEstimate,
-        CreatedAtUtc = nowUtc,
-    };
-}
-
 /// <summary>هوية العملية التي تُنشأ لها القيود (أبعاد التجميع: المندوب والفريق والفرع والعميل والمنطقة).</summary>
 public sealed record OperationRef(
     Guid CompanyId, Guid BranchId, Guid? TeamId, Guid? RepId, string? RepName, Guid? CustomerId, string? CustomerName, Guid? TerritoryId,
@@ -286,31 +172,6 @@ public sealed class ProfitAlert : Entity
     }
 }
 
-/// <summary>
-/// علامة «عولجت العملية» (فاتورة أو مرتجع أو رحلة): تجعل معالجة الحدث متساوية الأثر،
-/// فإعادة تشغيل الـ Outbox أو الاحتساب الأولي للتاريخ لا تكرر القيود.
-/// </summary>
-public sealed class ProfitPosting : Entity
-{
-    private ProfitPosting(Guid id)
-        : base(id)
-    {
-    }
-
-    private ProfitPosting()
-    {
-    }
-
-    public string Kind { get; private set; } = null!;
-
-    public Guid SourceId { get; private set; }
-
-    public DateTime PostedAtUtc { get; private set; }
-
-    public static ProfitPosting Of(string kind, Guid sourceId, DateTime nowUtc) =>
-        new(SequentialGuid.New()) { Kind = kind, SourceId = sourceId, PostedAtUtc = nowUtc };
-}
-
 public static class PostingKinds
 {
     public const string Invoice = "invoice";
@@ -334,46 +195,5 @@ public static class PostingKinds
 
         bytes[15] ^= 0x5A; // يميّزه عن معرّف المندوب نفسه
         return new Guid(bytes);
-    }
-}
-
-/// <summary>
-/// حالة تحميل تكلفة التأخر لمستند آجل: حتى أي يوم حُمّلت، وكم مجموعها. التحميل الليلي يبدأ من هنا (فلا يتكرر يوم)،
-/// والتحصيل يستثني الأيام المحمّلة سلفاً من تصحيحه.
-/// </summary>
-public sealed class CreditAccrual : Entity
-{
-    private CreditAccrual(Guid id)
-        : base(id)
-    {
-    }
-
-    private CreditAccrual()
-    {
-    }
-
-    public Guid CompanyId { get; private set; }
-
-    /// <summary>الفاتورة أو الطلبية المتأخرة التي تُستحق عليها تكلفة التمويل.</summary>
-    public Guid DocumentId { get; private set; }
-
-    public DateOnly DueDate { get; private set; }
-
-    /// <summary>آخر يوم احتُسبت تكلفته؛ الاستحقاق الليلي يكمل منه.</summary>
-    public DateOnly AccruedThrough { get; private set; }
-
-    /// <summary>إجمالي تكلفة الائتمان المستحقة حتى الآن.</summary>
-    public decimal Accrued { get; private set; }
-
-    /// <summary>أيام التأخر بعد الاستحقاق التي حُمّلت حتى الآن.</summary>
-    public int AccruedLateDays => Math.Max(0, AccruedThrough.DayNumber - DueDate.DayNumber);
-
-    public static CreditAccrual Start(Guid companyId, Guid documentId, DateOnly dueDate) =>
-        new(SequentialGuid.New()) { CompanyId = companyId, DocumentId = documentId, DueDate = dueDate, AccruedThrough = dueDate };
-
-    public void Advance(DateOnly through, decimal amount)
-    {
-        AccruedThrough = through;
-        Accrued += amount;
     }
 }

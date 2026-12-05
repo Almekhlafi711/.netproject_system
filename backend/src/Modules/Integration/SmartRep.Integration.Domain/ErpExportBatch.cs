@@ -18,6 +18,7 @@ public enum ExportStatus
 /// دفعة تصدير يوم عمل لفرع إلى ERP (FR-42، BR-21): معرّفها ثابت لكل (فرع، يوم)، فإعادة إرسالها بعد انقطاع
 /// يعيد النتيجة نفسها ولا تُرحَّل مرتين. تُحفظ أسطرها كما أُرسلت، فيُعرف دائماً ما صُدّر وبأي قيمة.
 /// </summary>
+[NotAudited("سجل تقني لما صُدِّر إلى الـ ERP، يحفظ أسطره كما أُرسلت")]
 public sealed class ErpExportBatch : Entity
 {
     private ErpExportBatch(Guid id)

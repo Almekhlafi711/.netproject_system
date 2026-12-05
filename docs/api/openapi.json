@@ -92,6 +92,22 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "RootEntityType",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "RootEntityId",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10352,6 +10368,8 @@
           "module",
           "entityType",
           "entityId",
+          "rootEntityType",
+          "rootEntityId",
           "oldValues",
           "newValues",
           "changedColumns",
@@ -10392,6 +10410,18 @@
           },
           "entityId": {
             "type": "string"
+          },
+          "rootEntityType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rootEntityId": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "oldValues": {
             "type": [

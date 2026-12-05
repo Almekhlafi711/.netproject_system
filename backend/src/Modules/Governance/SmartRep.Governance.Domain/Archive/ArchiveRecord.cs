@@ -186,55 +186,6 @@ public sealed record Actor(Guid UserId, string Name);
 /// <summary>ملف تم حفظه في المخزن وينتظر ربطه بالسجل.</summary>
 public sealed record NewAttachment(string FileName, string ContentType, long SizeBytes, string StorageKey, string Sha256);
 
-/// <summary>
-/// نسخة من السجل: لقطة غير قابلة للتعديل. الجدول في القاعدة من نوع Ledger للإضافة فقط،
-/// فلا يمكن تعديل أي نسخة أو حذفها حتى من مدير القاعدة.
-/// </summary>
-public sealed class ArchiveVersion
-{
-    internal ArchiveVersion(Guid recordId, int version, string title, ArchiveStatus status, string reason, Actor actor, DateTime atUtc, bool isOverride)
-    {
-        Id = SequentialGuid.New();
-        RecordId = recordId;
-        Version = version;
-        Title = title;
-        Status = status;
-        Reason = reason;
-        ByUserId = actor.UserId;
-        ByName = actor.Name;
-        AtUtc = atUtc;
-        IsOverride = isOverride;
-    }
-
-    private ArchiveVersion()
-    {
-    }
-
-    public Guid Id { get; private set; }
-
-    public Guid RecordId { get; private set; }
-
-    /// <summary>رقم النسخة متسلسلاً من 1.</summary>
-    public int Version { get; private set; }
-
-    public string Title { get; private set; } = null!;
-
-    public ArchiveStatus Status { get; private set; }
-
-    public string Reason { get; private set; } = null!;
-
-    /// <summary>المستخدم الذي أنشأ النسخة.</summary>
-    public Guid ByUserId { get; private set; }
-
-    /// <summary>اسم منشئ النسخة.</summary>
-    public string ByName { get; private set; } = null!;
-
-    public DateTime AtUtc { get; private set; }
-
-    /// <summary>نسخة بتجاوز إداري دون مسار طلب التعديل.</summary>
-    public bool IsOverride { get; private set; }
-}
-
 /// <summary>ملف مرفق. المحتوى في مخزن الملفات، وهنا بياناته وبصمته (SHA-256) لكشف أي تلاعب بالملف.</summary>
 public sealed class ArchiveAttachment
 {

@@ -24,6 +24,7 @@ public enum SyncRunStatus
 /// نقطة المزامنة (<see cref="WatermarkUtc"/>) لا تتقدم إلا بعد نجاح الحفظ، ولا تتجاوز أقدم سجل فشل تطبيقه،
 /// فلا يضيع سجل أبداً.
 /// </summary>
+[NotAudited("نقطة المزامنة لكل مسار: حالة تقنية تتقدم مع كل تشغيل")]
 public sealed class SyncState : AggregateRoot
 {
     public const int FeedMaxLength = 60;

@@ -1,9 +1,12 @@
+using SmartRep.SharedKernel.Domain;
+
 namespace SmartRep.Governance.Domain.Records;
 
 /// <summary>
 /// عدّاد الترقيم الرسمي لكل (نوع مستند، فرع، سنة). يُقرأ ويُزاد بـ SQL مع قفل
 /// داخل معاملة حفظ المستند (انظر DocumentNumbering في البنية المشتركة).
 /// </summary>
+[NotAudited("عدّاد الترقيم: كل رقم مسجل على مستنده المدقق")]
 public sealed class DocumentSequence
 {
     /// <summary>نوع المستند (INV فاتورة، RCP سند...).</summary>
@@ -17,29 +20,4 @@ public sealed class DocumentSequence
 
     /// <summary>آخر رقم صُرف؛ يُزاد ذرّياً داخل القاعدة فلا يتكرر رقم ولا يُفقد.</summary>
     public long LastNumber { get; set; }
-}
-
-/// <summary>
-/// نتيجة طلب سابق محفوظة بمفتاح عدم التكرار (NFR-12). تُحذف تلقائياً بعد انتهاء صلاحيتها.
-/// </summary>
-public sealed class IdempotentRequest
-{
-    public Guid Id { get; init; }
-
-    public Guid UserId { get; init; }
-
-    public required string Key { get; init; }
-
-    /// <summary>مسار الطلب الأصلي.</summary>
-    public required string RequestPath { get; init; }
-
-    /// <summary>رمز حالة HTTP للرد الأصلي.</summary>
-    public int StatusCode { get; init; }
-
-    /// <summary>جسم الرد الأصلي، يُعاد كما هو إن تكرر الطلب بالمفتاح نفسه (منع الازدواج عند ضعف الشبكة).</summary>
-    public string? ResponseBody { get; init; }
-
-    public DateTime CreatedAtUtc { get; init; }
-
-    public DateTime ExpiresAtUtc { get; init; }
 }

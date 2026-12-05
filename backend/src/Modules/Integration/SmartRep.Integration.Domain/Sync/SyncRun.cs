@@ -7,6 +7,7 @@ namespace SmartRep.Integration.Domain.Sync;
 /// سجل تشغيل مزامنة واحد بأعداده: ما جُلب وما أُضيف وما حُدّث وما عُطّل وما لم يتغير وما فشل، والمدة. هو دليل المسؤول
 /// على أن النسخة المحلية مطابقة لنظام الشركة، ومصدر لوحة حالة التكامل.
 /// </summary>
+[NotAudited("سجل تشغيل المزامنة بأعداده هو أثرها نفسه، وما غيّرته مدقق باسم system:erp-sync")]
 public sealed class SyncRun : Entity
 {
     public const int TriggerMaxLength = 100;

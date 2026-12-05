@@ -20,7 +20,9 @@ public sealed record AuditLogListRequest(
     string? EntityId = null,
     Guid? UserId = null,
     DateTime? FromUtc = null,
-    DateTime? ToUtc = null);
+    DateTime? ToUtc = null,
+    string? RootEntityType = null,
+    string? RootEntityId = null);
 
 public sealed record UpdatePolicyRequest(string Value);
 
@@ -38,7 +40,7 @@ public static class GovernanceEndpoints
                 CancellationToken ct) =>
             {
                 var query = new GetAuditLogsQuery(
-                    new PageRequest(r.Page, r.PageSize), r.Module, r.EntityType, r.EntityId, r.UserId, r.FromUtc, r.ToUtc);
+                    new PageRequest(r.Page, r.PageSize), r.Module, r.EntityType, r.EntityId, r.UserId, r.FromUtc, r.ToUtc, r.RootEntityType, r.RootEntityId);
                 return (await handler.Handle(query, ct)).ToOk();
             })
             .RequirePermission(Permissions.Governance.AuditRead)

@@ -3,7 +3,8 @@ import { ListScreen } from "../../components/ui/list-screen";
 import { Badge, TextInput } from "../../components/ui/fields";
 import { LOCALE } from "../../lib/format";
 
-// سجل التدقيق (FR-37، UC-28): كل تغيير بمنفّذه ووقته وقيمه قبل وبعد، للقراءة فقط.
+// سجل التدقيق (FR-37، UC-28): كل تغيير بمنفّذه ووقته وقيمه قبل وبعد، للقراءة فقط. والتابع يظهر بجذره (سطر السعر
+// ضمن قائمته، F3.12)، وما وصل بالمزامنة منفّذه system:erp-sync.
 
 interface AuditRow {
   id: string;
@@ -13,12 +14,14 @@ interface AuditRow {
   module: string;
   entityType: string;
   entityId: string;
+  rootEntityType: string | null;
+  rootEntityId: string | null;
   changedColumns: string | null;
   newValues: string | null;
   oldValues: string | null;
 }
 
-const actionNames: Record<string, string> = { Insert: "إضافة", Update: "تعديل", Delete: "حذف", SoftDelete: "إيقاف/حذف منطقي" };
+const actionNames: Record<string, string> = { Insert: "إضافة", Update: "تعديل", Delete: "حذف", SoftDelete: "إيقاف/حذف منطقي", BulkDelete: "حذف جماعي" };
 
 export function AuditScreen() {
   const [entityType, setEntityType] = useState("");
@@ -47,7 +50,17 @@ export function AuditScreen() {
         { key: "time", header: "الوقت", value: (a) => a.timestampUtc, render: (a) => new Date(a.timestampUtc).toLocaleString(LOCALE) },
         { key: "user", header: "المنفّذ", value: (a) => a.userName, render: (a) => a.userName ?? "—" },
         { key: "action", header: "العملية", render: (a) => <Badge tone={a.action === "Insert" ? "green" : a.action === "Update" ? "amber" : "red"}>{actionNames[a.action] ?? a.action}</Badge> },
-        { key: "entity", header: "الكيان", value: (a) => `${a.module}.${a.entityType}`, render: (a) => <span className="whitespace-nowrap font-mono text-xs" dir="ltr">{a.module}.{a.entityType}</span> },
+        {
+          key: "entity",
+          header: "الكيان",
+          value: (a) => `${a.module}.${a.entityType}`,
+          render: (a) => (
+            <span className="whitespace-nowrap font-mono text-xs" dir="ltr">
+              {a.module}.{a.entityType}
+              {a.rootEntityType && a.rootEntityType !== a.entityType && <span className="block text-muted">⊂ {a.rootEntityType}</span>}
+            </span>
+          ),
+        },
         {
           key: "changes",
           header: "التفاصيل",

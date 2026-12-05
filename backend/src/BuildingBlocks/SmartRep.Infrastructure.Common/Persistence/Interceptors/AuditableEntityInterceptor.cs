@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using SmartRep.Application.Abstractions.Auditing;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.SharedKernel.Domain;
 
@@ -10,7 +11,7 @@ namespace SmartRep.Infrastructure.Common.Persistence.Interceptors;
 /// 1) يملأ حقول «أنشأه/عدّله ومتى» تلقائياً.
 /// 2) يحوّل أي حذف لكيان قابل للحذف المنطقي إلى تعليم IsDeleted بدل الحذف الفعلي.
 /// </summary>
-public sealed class AuditableEntityInterceptor(ICurrentUser currentUser, TimeProvider timeProvider)
+public sealed class AuditableEntityInterceptor(ICurrentUser currentUser, AuditActor actor, TimeProvider timeProvider)
     : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -36,8 +37,9 @@ public sealed class AuditableEntityInterceptor(ICurrentUser currentUser, TimePro
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        // من النطاق لا من UserId: العميل الخارجي المصادق بمفتاحه ليس مستخدماً، فيبقى المنفّذ فارغاً بدل استثناء
-        var userId = currentUser.Scope.UserId;
+        // من النطاق لا من UserId: العميل الخارجي المصادق بمفتاحه ليس مستخدماً، فيبقى المنفّذ فارغاً بدل استثناء.
+        // وما تكتبه المزامنة (منفّذ مفروض على النطاق) لا يُنسب إلى من شغّلها، كما في سجل التدقيق
+        var userId = actor.Override is null ? currentUser.Scope.UserId : null;
 
         foreach (var entry in context.ChangeTracker.Entries())
         {

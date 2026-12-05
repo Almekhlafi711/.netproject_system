@@ -136,11 +136,16 @@ public static class ModuleModel
             b.Property(a => a.Module).HasMaxLength(50);
             b.Property(a => a.EntityType).HasMaxLength(200);
             b.Property(a => a.EntityId).HasMaxLength(100);
+            b.Property(a => a.RootEntityType).HasMaxLength(200);
+            b.Property(a => a.RootEntityId).HasMaxLength(100);
             b.Property(a => a.UserName).HasMaxLength(256);
             b.Property(a => a.ChangedColumns).HasMaxLength(2000);
             b.Property(a => a.CorrelationId).HasMaxLength(100);
             b.Property(a => a.IpAddress).HasMaxLength(64);
             b.HasIndex(a => new { a.EntityType, a.EntityId });
+
+            // «ما الذي تغيّر في هذه القائمة بأسطرها» (F3.12)
+            b.HasIndex(a => new { a.RootEntityType, a.RootEntityId });
             b.HasIndex(a => a.TimestampUtc);
         });
 

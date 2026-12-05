@@ -7,6 +7,7 @@ namespace SmartRep.Notifications.Domain.Alerts;
 /// إشعار حدث لمستخدم واحد (FR-39): طلب اعتماد ينتظره، قرار على طلبه، تصعيد، فرق إغلاق...
 /// يحمل رابط الشاشة المعنية فيفتحها المستخدم بنقرة من الجرس. لا يُعدَّل إلا بتعليمه مقروءاً.
 /// </summary>
+[NotAudited("تسليم الإشعارات وقراءتها، لا سجل تجاري")]
 public sealed class UserNotification : Entity
 {
     private UserNotification(Guid id)

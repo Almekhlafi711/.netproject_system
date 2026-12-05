@@ -9,6 +9,7 @@ namespace SmartRep.Identity.Domain.Users;
 /// يُضاف ولا يُعدَّل (أثر تدقيقي)، ويرفع حدث التكامل الذي تلحق به بقية الوحدات عبر الـ Outbox
 /// في معاملة الحفظ نفسها، فلا يضيع التغيير ولا يُطبَّق نصفه.
 /// </summary>
+[NotAudited("تاريخ عضوية الفرق سجل بذاته للإضافة فقط: من نُقل إلى أي فريق ومتى ومن نقله")]
 public sealed class TeamMembershipChange : Entity
 {
     private TeamMembershipChange(Guid id)

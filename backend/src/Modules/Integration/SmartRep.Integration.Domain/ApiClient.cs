@@ -66,12 +66,15 @@ public sealed class ApiClient : AuditableAggregateRoot
     public DateTime? KeyIssuedAtUtc { get; private set; }
 
     /// <summary>آخر استخدام ناجح للمفتاح (UTC).</summary>
+    [NotAudited("قياس استخدام يتغير مع كل طلب ويُحدَّث مباشرة في القاعدة، لا تعديل")]
     public DateTime? LastUsedAtUtc { get; private set; }
 
     /// <summary>عنوان IP لآخر استخدام.</summary>
+    [NotAudited("قياس استخدام يتغير مع كل طلب ويُحدَّث مباشرة في القاعدة، لا تعديل")]
     public string? LastUsedIp { get; private set; }
 
     /// <summary>عدد الطلبات الناجحة بهذا المفتاح.</summary>
+    [NotAudited("قياس استخدام يتغير مع كل طلب ويُحدَّث مباشرة في القاعدة، لا تعديل")]
     public long UsageCount { get; private set; }
 
     /// <summary>وقت إلغاء العميل (UTC)؛ بعده يُرفض مفتاحه.</summary>

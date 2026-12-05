@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartRep.Application.Abstractions.Auditing;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Identity.Domain.Access;
 using SmartRep.Identity.Domain.Devices;
@@ -32,6 +33,9 @@ public interface IIdentityDbContext : IUnitOfWork
 
     /// <summary>سجل محاولات الدخول بنتائجها (للإضافة فقط، UC-01).</summary>
     DbSet<SignInEvent> SignInEvents { get; }
+
+    /// <summary>سجل التدقيق: لسطر صريح يكتبه حذف جماعي مباشر في معاملته (F3.12)؛ ما يحفظه السياق يدققه المعترض.</summary>
+    DbSet<AuditEntry> AuditEntries { get; }
 
     /// <summary>
     /// ينفذ العمل في معاملة واحدة داخل استراتيجية إعادة المحاولة: يُثبَّت إن نجح، ويُلغى كله إن فشل أو رمى استثناءً، فلا

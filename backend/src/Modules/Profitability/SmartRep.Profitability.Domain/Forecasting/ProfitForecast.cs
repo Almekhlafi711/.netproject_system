@@ -8,6 +8,7 @@ namespace SmartRep.Profitability.Domain.Forecasting;
 /// نتيجة تنبؤ محفوظة لمركز ربحية (UC-34 الخطوة 6): حالته وتقديره ومؤشراته وأسباب تراجعه، والسلسلة الأسبوعية
 /// التي بُني عليها. كل تشغيل يحفظ نسخة جديدة ويعلّم السابقة «غير الأخيرة»، فيبقى تاريخ التنبؤات للمقارنة.
 /// </summary>
+[NotAudited("توقع يحسبه النظام ويعيد حسابه")]
 public sealed class ProfitForecast : Entity
 {
     private ProfitForecast(Guid id)

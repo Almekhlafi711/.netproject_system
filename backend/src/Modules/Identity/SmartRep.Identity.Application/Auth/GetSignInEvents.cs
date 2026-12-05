@@ -2,18 +2,16 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Messaging;
-using SmartRep.Application.Abstractions.Policies;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Identity.Application.Abstractions;
 using SmartRep.Identity.Domain.SignIns;
-using SmartRep.SharedKernel.Policies;
 using SmartRep.SharedKernel.Primitives;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Identity.Application.Auth;
 
 // ============================================================================
-// سجل أحداث الدخول (UC-01، F1.5): عرضه لمن يملك قراءة المستخدمين، وحذف ما تجاوز مدة الاحتفاظ بمهمة ليلية.
+// سجل أحداث الدخول (UC-01، F1.5): عرضه لمن يملك قراءة المستخدمين. وحذف ما تجاوز مدة الاحتفاظ في PurgeSignInEvents.
 // ============================================================================
 
 /// <summary>محاولة دخول كما تعرضها شاشة السجل. <see cref="FullName"/> فارغ للاسم غير الموجود.</summary>
@@ -89,34 +87,5 @@ internal sealed class GetSignInEventsHandler(IIdentityDbContext db, ICurrentUser
             .ToListAsync(cancellationToken);
 
         return new PagedResult<SignInEventItem>(items, query.Page.SafePage, pageSize, total);
-    }
-}
-
-// ---------------------------------------------------------------------------
-
-/// <summary>حذف محاولات الدخول الأقدم من مدة الاحتفاظ (سياسة، الافتراضي 12 شهراً). يعيد عدد المحذوف.</summary>
-public sealed record PurgeSignInEventsCommand : ICommand<int>;
-
-internal sealed class PurgeSignInEventsHandler(IIdentityDbContext db, IPolicyProvider policies, TimeProvider timeProvider)
-    : ICommandHandler<PurgeSignInEventsCommand, int>
-{
-    /// <summary>دفعات صغيرة: تقصير مدة الاحتفاظ دفعة واحدة لا يقفل الجدول على محاولات الدخول الجارية.</summary>
-    private const int BatchSize = 5_000;
-
-    public async Task<Result<int>> Handle(PurgeSignInEventsCommand command, CancellationToken cancellationToken)
-    {
-        var months = await policies.GetIntAsync(PolicyKeys.SignInEventsRetentionMonths, 12, cancellationToken);
-        var cutoff = timeProvider.GetUtcNow().UtcDateTime.AddMonths(-months);
-
-        // حذف مباشر في القاعدة دون تحميل: نسخة كل محاولة باقية في سجل التدقيق (Ledger) منذ كتابتها
-        int deleted = 0, batch;
-        do
-        {
-            batch = await db.SignInEvents.Where(e => e.CreatedAtUtc < cutoff).Take(BatchSize).ExecuteDeleteAsync(cancellationToken);
-            deleted += batch;
-        }
-        while (batch == BatchSize);
-
-        return deleted;
     }
 }

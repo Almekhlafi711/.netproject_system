@@ -18,7 +18,7 @@ public sealed class AuditEntry
 
     public string? UserName { get; init; }
 
-    /// <summary>Insert / Update / Delete / SoftDelete.</summary>
+    /// <summary>Insert / Update / Delete / SoftDelete / BulkDelete (<see cref="AuditActions"/>).</summary>
     public required string Action { get; init; }
 
     /// <summary>الوحدة صاحبة السجل (schema)، مثل org أو sales.</summary>
@@ -29,6 +29,15 @@ public sealed class AuditEntry
 
     /// <summary>معرّف السجل الذي تغيّر.</summary>
     public required string EntityId { get; init; }
+
+    /// <summary>
+    /// نوع الجذر الذي يتبعه السجل (القائمة لسطر سعرها، والدور لصلاحيته)، أو نوعه نفسه إن كان جذراً. به يُسأل السجل
+    /// «ما الذي تغيّر في هذه القائمة» بأسطرها. فارغ في السطور السابقة لـ F3.12 وفي العمليات الجماعية.
+    /// </summary>
+    public string? RootEntityType { get; init; }
+
+    /// <summary>معرّف الجذر.</summary>
+    public string? RootEntityId { get; init; }
 
     /// <summary>القيم قبل التغيير بصيغة JSON (فارغة عند الإضافة).</summary>
     public string? OldValues { get; init; }

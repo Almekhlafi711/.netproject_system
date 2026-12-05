@@ -25,6 +25,7 @@ public enum OutboundStatus
 /// وبصمتها، فيُعرف دائماً ما أُرسل بالضبط. معرّف المستند عندنا هو مفتاح منع التكرار هناك، فإعادة الإرسال بعد انقطاع لا
 /// تُرحِّل مرتين. الفشل المؤقت يُعاد بتأخير متزايد، والرفض لسبب في المحتوى يتوقف حتى يقرر المسؤول.
 /// </summary>
+[NotAudited("طابور الرفع إلى الـ ERP: حالة الإرسال ومحاولاته، والمستند نفسه مدقق في وحدته")]
 public sealed class OutboundDocument : AggregateRoot
 {
     public const int TargetSystemMaxLength = 20;

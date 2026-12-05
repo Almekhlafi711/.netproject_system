@@ -1,3 +1,5 @@
+using SmartRep.SharedKernel.Domain;
+
 namespace SmartRep.Identity.Domain.Tokens;
 
 /// <summary>
@@ -10,6 +12,7 @@ namespace SmartRep.Identity.Domain.Tokens;
 ///     فيخرج المهاجم والمستخدم معاً، ويضطر المستخدم الحقيقي للدخول من جديد.
 ///  4) الربط بالجهاز: التوكن صالح فقط من الجهاز الذي صدر له.
 /// </summary>
+[NotAudited("سر الجلسة (تجزئة رمز التجديد)، وفتح الجلسات وإغلاقها مسجل في أحداث الدخول (F1.5)")]
 public sealed class RefreshToken
 {
     public Guid Id { get; init; }

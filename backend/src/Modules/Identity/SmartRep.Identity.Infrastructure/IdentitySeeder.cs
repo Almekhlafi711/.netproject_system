@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SmartRep.Application.Abstractions.Security;
+using SmartRep.Identity.Application.Abstractions;
 using SmartRep.Identity.Domain.Users;
 using SmartRep.Identity.Infrastructure.Persistence;
 using SmartRep.SharedKernel.Primitives;
@@ -22,6 +23,7 @@ public sealed partial class IdentitySeeder(
     UserManager<AppUser> userManager,
     RoleManager<AppRole> roleManager,
     SmartRepIdentityDbContext db,
+    ISecurityStampCache stampCache,
     ILogger<IdentitySeeder> logger)
 {
     public async Task SeedRolesAsync(CancellationToken cancellationToken)
@@ -63,10 +65,15 @@ public sealed partial class IdentitySeeder(
             return;
         }
 
-        // من تغيّرت صلاحيات وظيفته تُبطل توكناته القائمة، فيأخذ الصلاحيات الجديدة في طلبه التالي لا بعد انتهاء توكنه
+        // من تغيّرت صلاحيات وظيفته تُبطل توكناته القائمة، فيأخذ الصلاحيات الجديدة في طلبه التالي لا بعد انتهاء توكنه.
+        // وتُبطل بصمته المخزنة مؤقتاً كذلك، وإلا رُفض توكنه الجديد بالبصمة القديمة حتى تنتهي مدة التخزين
         var members = await db.Users.Where(u => u.UserRoles.Any(ur => changedRoles.Contains(ur.RoleId))).ToListAsync(cancellationToken);
         members.ForEach(m => m.SecurityStamp = Guid.NewGuid().ToString("N"));
         await db.SaveChangesAsync(cancellationToken);
+        foreach (var member in members)
+        {
+            await stampCache.InvalidateAsync(member.Id, cancellationToken);
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Role {Role} permissions synced with code. Added: {Added}. Removed: {Removed}")]

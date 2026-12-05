@@ -7,7 +7,7 @@ using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Governance.Application.Audit;
 
-// مراجعة سجل التدقيق (FR-37 / UC-28) بفلاتر: الوحدة، نوع الكيان، السجل، المستخدم، الفترة.
+// مراجعة سجل التدقيق (FR-37 / UC-28) بفلاتر: الوحدة، نوع الكيان، السجل، الجذر (القائمة بأسطرها، F3.12)، المستخدم، الفترة.
 
 public sealed record AuditLogResponse(
     Guid Id,
@@ -18,6 +18,8 @@ public sealed record AuditLogResponse(
     string Module,
     string EntityType,
     string EntityId,
+    string? RootEntityType,
+    string? RootEntityId,
     string? OldValues,
     string? NewValues,
     string? ChangedColumns,
@@ -31,7 +33,9 @@ public sealed record GetAuditLogsQuery(
     string? EntityId,
     Guid? UserId,
     DateTime? FromUtc,
-    DateTime? ToUtc) : IQuery<PagedResult<AuditLogResponse>>;
+    DateTime? ToUtc,
+    string? RootEntityType = null,
+    string? RootEntityId = null) : IQuery<PagedResult<AuditLogResponse>>;
 
 internal sealed class GetAuditLogsHandler(IGovernanceDbContext db)
     : IQueryHandler<GetAuditLogsQuery, PagedResult<AuditLogResponse>>
@@ -53,6 +57,16 @@ internal sealed class GetAuditLogsHandler(IGovernanceDbContext db)
         if (!string.IsNullOrWhiteSpace(query.EntityId))
         {
             logs = logs.Where(a => a.EntityId == query.EntityId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.RootEntityType))
+        {
+            logs = logs.Where(a => a.RootEntityType == query.RootEntityType);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.RootEntityId))
+        {
+            logs = logs.Where(a => a.RootEntityId == query.RootEntityId);
         }
 
         if (query.UserId is { } userId)
@@ -77,7 +91,7 @@ internal sealed class GetAuditLogsHandler(IGovernanceDbContext db)
             .Take(query.Page.SafePageSize)
             .Select(a => new AuditLogResponse(
                 a.Id, a.TimestampUtc, a.UserId, a.UserName, a.Action, a.Module, a.EntityType, a.EntityId,
-                a.OldValues, a.NewValues, a.ChangedColumns, a.CorrelationId, a.IpAddress))
+                a.RootEntityType, a.RootEntityId, a.OldValues, a.NewValues, a.ChangedColumns, a.CorrelationId, a.IpAddress))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<AuditLogResponse>(items, query.Page.SafePage, query.Page.SafePageSize, total);

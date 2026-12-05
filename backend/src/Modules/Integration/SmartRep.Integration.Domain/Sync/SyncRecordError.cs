@@ -7,6 +7,7 @@ namespace SmartRep.Integration.Domain.Sync;
 /// سجل وارد رفضت الوحدة المالكة تطبيقه، وسببه (مثل: عميل يشير إلى فرع لم يُزامَن بعد). يبقى ظاهراً للمسؤول، ويُعاد
 /// السجل نفسه تلقائياً في التشغيل التالي لأن نقطة المزامنة لا تتجاوزه.
 /// </summary>
+[NotAudited("سجل تقني لما فشل تطبيقه من المزامنة")]
 public sealed class SyncRecordError : Entity
 {
     public const int ReasonMaxLength = 500;
