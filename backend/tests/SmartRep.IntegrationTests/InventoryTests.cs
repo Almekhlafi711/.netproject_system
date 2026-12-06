@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Data.SqlClient;
 using SmartRep.IntegrationTests.Infrastructure;
 
 namespace SmartRep.IntegrationTests;
@@ -92,5 +93,46 @@ public sealed class InventoryTests(SmartRepApiFactory factory)
         var tooMuch = await keeper.PostAsJsonAsync("/api/v1/inventory/transfers",
             new { fromLocationId = warehouse.Id, toLocationId = finalVan.Van!.Id, lines = new[] { new { productId = item.ProductId, quantity = 999_999 } } }, ct);
         tooMuch.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+
+        (await BalancesThatDisagreeWithTheirMovementsAsync(ct)).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// F5.1 (BR-09، الهدف 1.3 رقم 4): الرصيد ناتج الحركات وحدها. لكل موقع وصنف في القاعدة كلها (بيانات العرض وما أحدثته كل
+    /// الاختبارات قبله): الرصيد = مجموع الحركات، ويساوي «الرصيد بعد» في آخر حركة أثرت فيه.
+    /// </summary>
+    [Fact]
+    public async Task EveryBalance_EqualsTheSumOfItsMovements()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _ = factory.Server;
+
+        (await BalancesThatDisagreeWithTheirMovementsAsync(ct)).ShouldBeEmpty();
+    }
+
+    private static async Task<List<string>> BalancesThatDisagreeWithTheirMovementsAsync(CancellationToken ct)
+    {
+        const string sql = """
+            WITH sums AS (
+                SELECT LocationId, ProductId, SUM(Quantity) AS Total FROM inv.Movements GROUP BY LocationId, ProductId)
+            SELECT CONCAT(COALESCE(b.LocationId, s.LocationId), '/', COALESCE(b.ProductId, s.ProductId),
+                          ': balance ', COALESCE(b.Quantity, 0), ', movements ', COALESCE(s.Total, 0), ', last after ', last.BalanceAfter)
+            FROM inv.Balances b
+            FULL JOIN sums s ON s.LocationId = b.LocationId AND s.ProductId = b.ProductId
+            LEFT JOIN inv.Movements last ON last.Id = b.LastMovementId
+            WHERE COALESCE(b.Quantity, 0) <> COALESCE(s.Total, 0)
+               OR (b.LastMovementId IS NOT NULL AND last.BalanceAfter <> b.Quantity)
+            """;
+        await using var connection = new SqlConnection(SmartRepApiFactory.DatabaseConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new SqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var rows = new List<string>();
+        while (await reader.ReadAsync(ct))
+        {
+            rows.Add(reader.GetString(0));
+        }
+
+        return rows;
     }
 }
