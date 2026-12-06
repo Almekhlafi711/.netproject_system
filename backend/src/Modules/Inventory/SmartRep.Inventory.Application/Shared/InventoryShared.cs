@@ -56,10 +56,10 @@ public sealed class StockPoster(IInventoryDbContext db)
 
     public async Task<Result> PostAsync(
         StockLocation location, ProductRef product, decimal quantity, MovementType type, DocumentRef doc, Actor by, DateTime nowUtc,
-        CancellationToken cancellationToken, bool allowNegative = false)
+        CancellationToken cancellationToken)
     {
         var balance = await BalanceAsync(location, product.Id, cancellationToken);
-        var posted = StockLedger.Post(location, balance, product, quantity, type, doc, nowUtc, by.Id, by.Name, allowNegative);
+        var posted = StockLedger.Post(location, balance, product, quantity, type, doc, nowUtc, by.Id, by.Name);
         if (posted.IsFailure)
         {
             return Result.Failure(posted.Error);

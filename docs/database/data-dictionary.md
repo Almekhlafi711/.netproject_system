@@ -1,11 +1,11 @@
 # قاموس البيانات
 
-> مولَّد آلياً من قاعدة البيانات بالسكربت `scripts/database/generate-data-dictionary.ps1` بتاريخ 2026-12-05. لا يُعدَّل يدوياً:
+> مولَّد آلياً من قاعدة البيانات بالسكربت `scripts/database/generate-data-dictionary.ps1` بتاريخ 2026-12-06. لا يُعدَّل يدوياً:
 > الأوصاف تُكتب تعليقات `///` في الكود، وتنقلها مزامنة التوثيق إلى القاعدة بعد كل Migration، ثم يُعاد توليد هذا الملف.
 
 | الوحدات (schemas) | الجداول | الأعمدة | قيود CHECK | الفهارس | العلاقات |
 |---|---|---|---|---|---|
-| 13 | 115 | 1678 | 122 | 188 | 39 |
+| 13 | 115 | 1678 | 124 | 188 | 39 |
 
 ## الفهرس
 
@@ -1802,6 +1802,7 @@ erDiagram
 | `UpdatedAtUtc` | datetime2(7) | لا |  | وقت آخر تحديث للرصيد (UTC). |
 | `RowVersion` | timestamp | نعم |  | رقم إصدار الصف (rowversion) للتزامن المتفائل: يُرفض حفظ تعديل بُني على نسخة قديمة بدل أن يمسح تعديل مستخدم آخر. |
 
+- قيد `CK_Balances_Quantity`: `([Quantity]>=(0))`
 - فهرس فريد `IX_Balances_LocationId_ProductId` على (LocationId, ProductId)
 
 ### `inv.CountLines`
@@ -1914,6 +1915,7 @@ erDiagram
 | `ByName` | nvarchar(200) | لا |  | اسم من أحدث الحركة. |
 | `BalanceAfter` | decimal(18,4) | لا |  | الرصيد بعد الحركة: يجعل كشف الحركة مقروءاً كدفتر أستاذ دون إعادة حساب. |
 
+- قيد `CK_Movements_Quantity`: `([Quantity]<>(0))`
 - قيد `CK_Movements_Type`: `([Type]=N'Adjustment' OR [Type]=N'Return' OR [Type]=N'Sale' OR [Type]=N'TransferIn' OR [Type]=N'TransferOut' OR [Type]=N'Opening')`
 - فهرس `IX_Movements_CompanyId_OccurredAtUtc` على (CompanyId, OccurredAtUtc)
 - فهرس `IX_Movements_DocumentId` على (DocumentId)

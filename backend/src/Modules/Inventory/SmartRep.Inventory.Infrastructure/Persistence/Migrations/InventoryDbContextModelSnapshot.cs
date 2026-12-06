@@ -66,6 +66,14 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                     b.Property<string>("OldValues")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("RootEntityId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RootEntityType")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTime>("TimestampUtc")
                         .HasColumnType("datetime2");
 
@@ -81,6 +89,8 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                     b.HasIndex("TimestampUtc");
 
                     b.HasIndex("EntityType", "EntityId");
+
+                    b.HasIndex("RootEntityType", "RootEntityId");
 
                     b.ToTable("AuditLogs", "gov", t =>
                         {
@@ -636,7 +646,10 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                     b.HasIndex("LocationId", "ProductId")
                         .IsUnique();
 
-                    b.ToTable("Balances", "inv");
+                    b.ToTable("Balances", "inv", t =>
+                        {
+                            t.HasCheckConstraint("CK_Balances_Quantity", "[Quantity] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("SmartRep.Inventory.Domain.Stock.StockLocation", b =>
@@ -805,6 +818,8 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Movements", "inv", t =>
                         {
+                            t.HasCheckConstraint("CK_Movements_Quantity", "[Quantity] <> 0");
+
                             t.HasCheckConstraint("CK_Movements_Type", "[Type] IN (N'Opening', N'TransferOut', N'TransferIn', N'Sale', N'Return', N'Adjustment')");
                         });
                 });

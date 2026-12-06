@@ -80,15 +80,16 @@ public sealed record DocumentRef(string Kind, Guid Id, string Number);
 public sealed record ProductRef(Guid Id, string Code, string Name, decimal UnitCost);
 
 /// <summary>
-/// دفتر المخزون: الطريق الوحيد لتغيير الأرصدة. يُنشئ الحركة ويحدّث الرصيد معاً، ويمنع السالب في الخروج.
+/// دفتر المخزون: الطريق الوحيد لتغيير الأرصدة. يُنشئ الحركة ويحدّث الرصيد معاً، ولا يقبل حركة تجعل الرصيد سالباً أياً كان
+/// نوعها (والقاعدة نفسها ترفض السالب، F5.3).
 /// </summary>
 public static class StockLedger
 {
     public static Result<StockMovement> Post(
         StockLocation location, StockBalance balance, ProductRef product, decimal quantity, MovementType type,
-        DocumentRef doc, DateTime nowUtc, Guid? byId, string byName, bool allowNegative = false)
+        DocumentRef doc, DateTime nowUtc, Guid? byId, string byName)
     {
-        if (quantity < 0 && !allowNegative && balance.Quantity + quantity < 0)
+        if (quantity < 0 && balance.Quantity + quantity < 0)
         {
             return InventoryErrors.InsufficientStock(product.Name, balance.Quantity, -quantity);
         }

@@ -61,12 +61,13 @@ IF SCHEMA_ID(N'hangfire') IS NOT NULL
     GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::hangfire TO smartrep_app;
 
 -- ---------------------------------------------------------------------------
--- 3) سجل التدقيق ونسخ الأرشيف: إضافة فقط
---    الجدولان من نوع Ledger للإضافة فقط أصلاً (يمنعان التعديل والحذف حتى على المدير)، وهذا المنع
---    الصريح طبقة ثانية توضّح القصد لمن يراجع الصلاحيات.
+-- 3) سجل التدقيق ونسخ الأرشيف وحركات المخزون: إضافة فقط
+--    الجدولان الأولان من نوع Ledger للإضافة فقط أصلاً، وحركات المخزون يحميها مشغّل (F5.3)؛ كلها تمنع التعديل
+--    والحذف حتى على المدير، وهذا المنع الصريح طبقة ثانية توضّح القصد لمن يراجع الصلاحيات.
 -- ---------------------------------------------------------------------------
 IF OBJECT_ID(N'gov.AuditLogs') IS NOT NULL DENY UPDATE, DELETE ON OBJECT::gov.AuditLogs TO smartrep_app;
 IF OBJECT_ID(N'gov.ArchiveVersions') IS NOT NULL DENY UPDATE, DELETE ON OBJECT::gov.ArchiveVersions TO smartrep_app;
+IF OBJECT_ID(N'inv.Movements') IS NOT NULL DENY UPDATE, DELETE ON OBJECT::inv.Movements TO smartrep_app;
 
 -- ---------------------------------------------------------------------------
 -- 4) التقارير: لا وصول لأسرار الدخول إطلاقاً

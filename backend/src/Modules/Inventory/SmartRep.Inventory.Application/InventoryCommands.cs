@@ -436,8 +436,9 @@ internal sealed class ReviewCountHandler(IInventoryDbContext db, InventoryAccess
             var doc = new DocumentRef("Count", count.Id, count.Number);
             foreach (var line in count.Lines.Where(l => l.Difference != 0))
             {
-                // التسوية تُرجع الرصيد إلى ما عُدّ فعلاً، ولو تغيّر الرصيد بعد الجرد يبقى الفرق المعتمد هو المرحّل
-                var posted = await poster.PostAsync(location, line.Product, line.Difference, MovementType.Adjustment, doc, access.Me, now, cancellationToken, allowNegative: true);
+                // التسوية ترحّل الفرق المعتمد. وإن نقص الرصيد بعد الجرد حتى صار الفرق يجعله سالباً، تُرفض برصيد غير كافٍ
+                // (F5.3: لا رصيد سالب أبداً)، فيُعاد الجرد على الرصيد الحالي
+                var posted = await poster.PostAsync(location, line.Product, line.Difference, MovementType.Adjustment, doc, access.Me, now, cancellationToken);
                 if (posted.IsFailure)
                 {
                     return posted;

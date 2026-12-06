@@ -107,7 +107,8 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
 {
     public void Configure(EntityTypeBuilder<StockMovement> builder)
     {
-        builder.ToTable("Movements");
+        // F5.3: لا حركة صفرية، والتعديل والحذف ممنوعان بمشغّل في القاعدة (Migration F5_3_InventoryGuards)
+        builder.ToTable("Movements", t => t.HasCheckConstraint("CK_Movements_Quantity", "[Quantity] <> 0"));
         builder.HasKey(m => m.Id);
         builder.Property(m => m.ProductCode).HasMaxLength(30).IsRequired();
         builder.Property(m => m.ProductName).HasMaxLength(200).IsRequired();
@@ -125,7 +126,8 @@ internal sealed class StockBalanceConfiguration : IEntityTypeConfiguration<Stock
 {
     public void Configure(EntityTypeBuilder<StockBalance> builder)
     {
-        builder.ToTable("Balances");
+        // F5.3: الرصيد لا يكون سالباً ولو تجاوز مسارٌ الدفتر
+        builder.ToTable("Balances", t => t.HasCheckConstraint("CK_Balances_Quantity", "[Quantity] >= 0"));
         builder.HasKey(b => b.Id);
 
         // رصيد واحد لكل صنف في كل موقع
