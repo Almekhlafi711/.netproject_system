@@ -28,6 +28,20 @@ public sealed class StockConcurrencyTests(SmartRepApiFactory factory)
 
     private sealed record ClosingPreview(decimal ExpectedCash);
 
+    private sealed record PartnerItem(Guid ProductId, decimal Available);
+
+    private sealed record PartnerCatalog(List<PartnerItem> Items);
+
+    private sealed record PartnerProfit(bool Loss);
+
+    private sealed record PartnerPreview(PartnerProfit Profit, bool NeedsApproval);
+
+    private sealed record PartnerOrder(Guid Id);
+
+    private sealed record Territory(Guid Id, bool IsActive);
+
+    private sealed record Territories(List<Territory> Items);
+
     [Fact]
     public async Task TwoLoads_OfTheSameWarehouseItem_BothSucceed_AndTheBalanceMatchesItsMovements()
     {
@@ -179,6 +193,73 @@ public sealed class StockConcurrencyTests(SmartRepApiFactory factory)
         }, ct);
     }
 
+    /// <summary>
+    /// طلبية الموزع (قناة التوزيع) والتحميل لسيارة المندوب يصرفان من سطر رصيد المستودع نفسه، وكل منهما في معاملة وحدة عمل
+    /// مختلفة وبسلسلة ترقيم مختلفة (PO وLOD)، فلا يفصل بينهما قفل الرقم: هذا هو التصادم الحقيقي على رصيد المستودع.
+    /// </summary>
+    [Fact]
+    public async Task APartnerOrder_AndALoad_OfTheSameWarehouseItem_BothSucceed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var keeper = await factory.CreateClientForAsync("store1");
+        var manager = await factory.CreateClientForAsync("salesmgr");
+        var rep = await factory.CreateClientForAsync("rep3");
+        var warehouse = await WarehouseAsync(keeper, ct);
+        var partnerId = await CreatePartnerAsync(manager, ct);
+
+        var item = await PostableItemAsync(manager, partnerId, ct);
+        var request = await RequestAsync(rep, item, 3, ct);
+        var before = await QuantityAsync(warehouse, item, ct);
+
+        var (a, b) = await OverlapAsync(
+            warehouse, item,
+            () => PostKeyed(manager, "/api/v1/distribution/orders", new { partnerId, lines = new[] { new { productId = item, quantity = 2 } } }, ct),
+            () => keeper.PostAsJsonAsync($"/api/v1/inventory/requests/{request}/load", new { lines = (object?)null }, ct),
+            ct);
+
+        a.StatusCode.ShouldBe(HttpStatusCode.Created, await a.Content.ReadAsStringAsync(ct));
+        b.StatusCode.ShouldBe(HttpStatusCode.OK, await b.Content.ReadAsStringAsync(ct));
+        (await QuantityAsync(warehouse, item, ct)).ShouldBe(before - 5);
+        await ShouldMatchMovementsAsync(warehouse, item, ct);
+        (await ScalarAsync<int>(
+            "SELECT COUNT(*) FROM dist.Orders WHERE PartnerId = @p AND Status = 'Posted'", ct, ("p", partnerId))).ShouldBe(1);
+    }
+
+    /// <summary>
+    /// طلبية موزع ومرتجع موزع على صنف المستودع نفسه: كلاهما في وحدة عمل التوزيع، وبسلسلتين مختلفتين (PO وPRT). قبل أن تمر
+    /// وحدة عمل التوزيع بإعادة المحاولة كان الخاسر منهما يُرد بـ 409 أياً كان، فهذا الاختبار لا يعتمد على من يصل أولاً.
+    /// </summary>
+    [Fact]
+    public async Task APartnerOrder_AndAPartnerReturn_OfTheSameWarehouseItem_BothSucceed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var keeper = await factory.CreateClientForAsync("store1");
+        var manager = await factory.CreateClientForAsync("salesmgr");
+        var warehouse = await WarehouseAsync(keeper, ct);
+        var partnerId = await CreatePartnerAsync(manager, ct);
+        var item = await PostableItemAsync(manager, partnerId, ct);
+
+        var first = await PostKeyed(manager, "/api/v1/distribution/orders", new { partnerId, lines = new[] { new { productId = item, quantity = 2 } } }, ct);
+        first.StatusCode.ShouldBe(HttpStatusCode.Created, await first.Content.ReadAsStringAsync(ct));
+        var earlier = (await first.Content.ReadFromJsonAsync<PartnerOrder>(ct))!.Id;
+        var before = await QuantityAsync(warehouse, item, ct);
+
+        var (a, b) = await OverlapAsync(
+            warehouse, item,
+            () => PostKeyed(manager, "/api/v1/distribution/orders", new { partnerId, lines = new[] { new { productId = item, quantity = 3 } } }, ct),
+            () => PostKeyed(manager, "/api/v1/distribution/returns",
+                new { orderId = earlier, lines = new[] { new { productId = item, quantity = 1, sound = true } }, reason = "اختبار تزامن" }, ct),
+            ct);
+
+        a.StatusCode.ShouldBe(HttpStatusCode.Created, await a.Content.ReadAsStringAsync(ct));
+        b.IsSuccessStatusCode.ShouldBeTrue(await b.Content.ReadAsStringAsync(ct));
+        (await QuantityAsync(warehouse, item, ct)).ShouldBe(before - 3 + 1);
+        await ShouldMatchMovementsAsync(warehouse, item, ct);
+        (await ScalarAsync<int>(
+            "SELECT COUNT(*) FROM dist.Orders WHERE PartnerId = @p AND Status = 'Posted'", ct, ("p", partnerId))).ShouldBe(2);
+        (await ScalarAsync<int>("SELECT COUNT(*) FROM dist.Returns WHERE OrderId = @o", ct, ("o", earlier))).ShouldBe(1);
+    }
+
     private static object Sale(Guid customerId, Guid productId, decimal quantity) =>
         new { customerId, paymentType = "Cash", lines = new[] { new { productId, quantity, discountPercent = 0 } } };
 
@@ -255,6 +336,42 @@ public sealed class StockConcurrencyTests(SmartRepApiFactory factory)
         var results = (await a, await b);
         overlapped.ShouldBeTrue("لم يتداخل الطلبان: أحدهما انتهى قبل أن ينتظر الآخر عند سطر الرصيد");
         return results;
+    }
+
+    private static async Task<Guid> CreatePartnerAsync(HttpClient manager, CancellationToken ct)
+    {
+        var territories = (await manager.GetFromJsonAsync<Territories>("/api/v1/org/territories", ct))!.Items;
+        var response = await manager.PostAsJsonAsync("/api/v1/crm/partners", new
+        {
+            branchId = (Guid?)null,
+            partner = new
+            {
+                name = $"موزع تزامن {Guid.NewGuid():N}"[..20], kind = "Distributor", territoryId = territories.First(t => t.IsActive).Id,
+                contactPerson = "اختبار", phone = "770000000", city = "صنعاء", address = (string?)null,
+                tradeDiscountPercent = 0, paymentTermDays = 0, creditLimit = 100_000_000,
+                contractStart = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-1), contractEnd = (DateOnly?)null, notes = (string?)null,
+                tiers = new[] { new { minQuantity = 1_000_000, bonusPercent = 1 } },
+            },
+        }, ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(ct));
+        return await response.Content.ReadFromJsonAsync<Guid>(ct);
+    }
+
+    /// <summary>صنف تُرحَّل طلبيته مباشرة (رابحة ولا تحتاج اعتماداً)، فيصل طلبها إلى سطر رصيد المستودع.</summary>
+    private static async Task<Guid> PostableItemAsync(HttpClient manager, Guid partnerId, CancellationToken ct)
+    {
+        var catalog = (await manager.GetFromJsonAsync<PartnerCatalog>($"/api/v1/distribution/catalog/{partnerId}", ct))!;
+        foreach (var candidate in catalog.Items.Where(i => i.Available > 20))
+        {
+            var preview = await (await manager.PostAsJsonAsync("/api/v1/distribution/orders/preview",
+                new { partnerId, lines = new[] { new { productId = candidate.ProductId, quantity = 3 } } }, ct)).Content.ReadFromJsonAsync<PartnerPreview>(ct);
+            if (preview is { Profit.Loss: false, NeedsApproval: false })
+            {
+                return candidate.ProductId;
+            }
+        }
+
+        throw new InvalidOperationException("يلزم صنف تُرحَّل طلبيته دون اعتماد");
     }
 
     private static async Task<Guid> RequestAsync(HttpClient rep, Guid productId, decimal quantity, CancellationToken ct)

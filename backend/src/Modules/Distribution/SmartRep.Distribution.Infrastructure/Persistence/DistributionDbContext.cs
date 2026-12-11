@@ -241,30 +241,20 @@ internal sealed class PromoCampaignConfiguration : IEntityTypeConfiguration<Prom
     }
 }
 
-/// <summary>معاملة واحدة داخل استراتيجية إعادة المحاولة، والرقم الرسمي يُحجز فيها (FR-09) — مثل المبيعات.</summary>
+/// <summary>
+/// معاملة واحدة داخل استراتيجية إعادة المحاولة، والرقم الرسمي يُحجز فيها (FR-09) — مثل المبيعات. الطلبية ومرتجعها وأثر
+/// اعتمادها تكتب رصيد المستودع في المعاملة نفسها (<see cref="IWarehouseStock"/>)، وهو السطر الذي يكتبه التحميل لسيارات
+/// المندوبين أيضاً: تعارض متزامن عليه يعيد العملية كاملة بآخر نسخة مثبتة (<see cref="ConflictRetry"/>)، ولا يصل المستخدم 409 (F5.4).
+/// </summary>
 internal sealed class DistributionUnitOfWork(DistributionDbContext db, IOrganizationDirectory organization, DistributionClock clock) : IDistributionUnitOfWork
 {
+    /// <summary>فهرس «رصيد واحد لكل صنف في كل موقع» في وحدة المخزون: تكراره يعني أن طلباً آخر أنشأ السطر في اللحظة نفسها.</summary>
+    private const string StockBalanceIndex = "IX_Balances_LocationId_ProductId";
+
     private readonly Dictionary<Guid, string> _branchCodes = [];
 
-    public Task<Result<T>> InTransactionAsync<T>(Func<DbTransaction, Task<Result<T>>> work, CancellationToken cancellationToken)
-    {
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
-        {
-            db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            var result = await work(transaction.GetDbTransaction());
-            if (result.IsFailure)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                db.ChangeTracker.Clear();
-                return result;
-            }
-
-            await transaction.CommitAsync(cancellationToken);
-            return result;
-        });
-    }
+    public Task<Result<T>> InTransactionAsync<T>(Func<DbTransaction, Task<Result<T>>> work, CancellationToken cancellationToken) =>
+        ConflictRetry.InTransactionAsync(db, transaction => work(transaction.GetDbTransaction()), cancellationToken, StockBalanceIndex);
 
     public async Task<string> NextNumberAsync(string documentType, Guid branchId, CancellationToken cancellationToken)
     {
