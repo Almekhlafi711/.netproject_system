@@ -8,7 +8,7 @@
 الجذر بأبنائه: `GET /api/v1/gov/audit-logs?rootEntityType=PriceList&rootEntityId=…`. وما تكتبه المزامنة يُنسب إلى
 `system:erp-sync`، وما يكتبه النظام بلا مستخدم إلى `system`.
 
-## الكيانات (68 مدقق، 21 غير مدقق)
+## الكيانات (70 مدقق، 21 غير مدقق)
 
 | الوحدة | الكيان | التدقيق | الجذر | السبب، أو ما لا يُكتب منه |
 |---|---|---|---|---|
@@ -74,6 +74,8 @@
 | inv | `StockRequest` | ✅ | جذر |  |
 | inv | `StockTransfer` | ✅ | جذر |  |
 | inv | `TransferLine` | ✅ | `StockTransfer` |  |
+| inv | `TransferVariance` | ✅ | جذر |  |
+| inv | `TransferVarianceLine` | ✅ | `TransferVariance` |  |
 | notify | `Conversation` | ⛔ غير مدقق |  | مراسلات بين المستخدمين، لا سجل تجاري |
 | notify | `ConversationParticipant` | ⛔ غير مدقق |  | المشاركون في مراسلة ووقت قراءة كلٍّ منهم، لا سجل تجاري |
 | notify | `Message` | ⛔ غير مدقق |  | رسائل بين المستخدمين، لا سجل تجاري |
@@ -117,5 +119,6 @@
 | `src/Modules/Identity/SmartRep.Identity.Application/Auth/PurgeSignInEvents.cs` | 1 | يكتب سطره صراحة | `SignInEvent` | حذف ما تجاوز مدة الاحتفاظ: كل دفعة تكتب سطرها (العدد والحد) في معاملتها |
 | `src/Modules/Integration/SmartRep.Integration.Infrastructure/Security/ApiKeyAuthenticationHandler.cs` | 1 | خصائص غير مدققة: `LastUsedAtUtc`، `LastUsedIp`، `UsageCount` | `ApiClient` | آخر استخدام للمفتاح وعدّاده مع كل طلب |
 | `src/Modules/Inventory/SmartRep.Inventory.Infrastructure/Persistence/SqlDocumentNumbers.cs` | 1 | كيان غير مدقق | `DocumentSequence` | رقم مستند المخزون التالي |
+| `src/Modules/Inventory/SmartRep.Inventory.Infrastructure/Persistence/ToleranceLock.cs` | 1 | لا صفوف بيانات | — | قفل السقف اليومي للتسوية الآلية (sp_getapplock) في معاملة الاستلام، لا يكتب صفاً |
 | `src/Modules/Notifications/SmartRep.Notifications.Application/Messaging/MessagingCommands.cs` | 1 | كيان غير مدقق | `ConversationParticipant` | وقت آخر قراءة للمشارك في المراسلة |
 | `src/Modules/Sales/SmartRep.Sales.Infrastructure/SalesSeeder.cs` | 2 | كيان غير مدقق | `DocumentSequence` | بيانات العرض: تحريك عدّاد الترقيم بعد آخر رقم مزروع، وقراءته |

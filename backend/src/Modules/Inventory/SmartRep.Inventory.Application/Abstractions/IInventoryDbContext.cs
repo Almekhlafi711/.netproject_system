@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Inventory.Domain.Documents;
 using SmartRep.Inventory.Domain.Stock;
+using SmartRep.Inventory.Domain.Variances;
 
 namespace SmartRep.Inventory.Application.Abstractions;
 
@@ -19,4 +20,7 @@ public interface IInventoryDbContext : IUnitOfWork
     DbSet<StockRequest> Requests { get; }
 
     DbSet<StockCount> Counts { get; }
+
+    /// <summary>حالات فروق الاستلام (F5.5).</summary>
+    DbSet<TransferVariance> Variances { get; }
 }

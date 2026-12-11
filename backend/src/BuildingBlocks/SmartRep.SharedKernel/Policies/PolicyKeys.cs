@@ -35,11 +35,14 @@ public static class PolicyCategories
     public const string Planning = "planning";
     public const string Sales = "sales";
 
+    /// <summary>ضوابط المخزون: تسامح فروق الاستلام ومهلة الرد (D5.4، القرار 2).</summary>
+    public const string Inventory = "inventory";
+
     /// <summary>إعدادات تشغيل النظام (UC-30، السيناريو 3.4.1.6: «السياسات التقنية كتكرار التتبع وفترات التنبؤ»).</summary>
     public static readonly IReadOnlySet<string> Technical = new HashSet<string>(StringComparer.Ordinal) { Security, Tracking, Forecast };
 
     /// <summary>ضوابط العمل: حدود الاعتماد، والمصروف وتسامح الإغلاق، والخطط، والخصم والمرتجع.</summary>
-    public static readonly IReadOnlySet<string> Business = new HashSet<string>(StringComparer.Ordinal) { Approval, Field, Planning, Sales };
+    public static readonly IReadOnlySet<string> Business = new HashSet<string>(StringComparer.Ordinal) { Approval, Field, Planning, Sales, Inventory };
 }
 
 /// <summary>
@@ -72,6 +75,12 @@ public static class PolicyKeys
     public const string MaxDailyVisits = "planning.route.max_daily_visits";
     public const string RepMaxDiscountPercent = "sales.discount.rep_max_percent";
     public const string ReturnWindowDays = "sales.returns.window_days";
+
+    public const string ReceiptTolerancePercent = "inventory.receipt.tolerance_percent";
+    public const string ReceiptToleranceMaxValue = "inventory.receipt.tolerance_max_value";
+    public const string ReceiptToleranceDocumentMaxValue = "inventory.receipt.tolerance_document_max_value";
+    public const string ReceiptToleranceDailyMaxValue = "inventory.receipt.tolerance_daily_max_value";
+    public const string VarianceResponseHours = "inventory.variance.response_hours";
 
     public const string ForecastAnalysisDays = "forecast.analysis.days";
     public const string ForecastHorizonDays = "forecast.horizon.days";
@@ -109,6 +118,13 @@ public static class PolicyKeys
         // ----- المبيعات (BR-06) -----
         new(RepMaxDiscountPercent, "5", PolicyValueType.FractionalNumber, PolicyCategories.Sales, "أعلى خصم يدوي يمنحه المندوب دون اعتماد (%)", 0, 50),
         new(ReturnWindowDays, "30", PolicyValueType.WholeNumber, PolicyCategories.Sales, "مدة السماح بالمرتجع من تاريخ الفاتورة بالأيام (UC-12)", 1, 365),
+
+        // ----- فروق استلام المخزون (F5.5: D5.4 المعدَّل، القراران 2 و3) — الحدود صفر فلا تسوية آلية حتى يرفعها المدير العام -----
+        new(ReceiptTolerancePercent, "0", PolicyValueType.FractionalNumber, PolicyCategories.Inventory, "أعلى نسبة فرق لصنف في استلام التحويل تُسوّى آلياً (تلف أو فقد فقط) (%)", 0, 100),
+        new(ReceiptToleranceMaxValue, "0", PolicyValueType.FractionalNumber, PolicyCategories.Inventory, "أعلى قيمة فرق لصنف تُسوّى آلياً بتكلفة الصرف (ريال)", 0, 1_000_000_000),
+        new(ReceiptToleranceDocumentMaxValue, "0", PolicyValueType.FractionalNumber, PolicyCategories.Inventory, "أعلى قيمة لفروق مستند الاستلام كله تُسوّى آلياً، النقص والزيادة دون مقاصة (ريال)", 0, 1_000_000_000),
+        new(ReceiptToleranceDailyMaxValue, "0", PolicyValueType.FractionalNumber, PolicyCategories.Inventory, "أعلى مجموع لما يُسوّى آلياً للمستلم الواحد في يوم العمل، لمنع تجزئة تحويل كبير (ريال)", 0, 1_000_000_000),
+        new(VarianceResponseHours, "24", PolicyValueType.WholeNumber, PolicyCategories.Inventory, "مهلة رد المرسل على فرق الاستلام بالساعات؛ بعدها يُحال للاعتماد «لم يرد» ولا يُعد موافقة", 1, 168),
 
         // ----- التنبؤ (FR-29، BR-17) -----
         new(ForecastAnalysisDays, "60", PolicyValueType.WholeNumber, PolicyCategories.Forecast, "فترة التحليل (بالأيام): يلزم للطرف تاريخ يغطيها كاملة قبل إصدار تنبؤه، ويُحتسب الاتجاه أسبوعياً عبرها", 28, 730),

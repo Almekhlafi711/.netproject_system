@@ -52,24 +52,33 @@ public sealed class StockTransferTests
     {
         var transfer = Loading(water: 10, juice: 4);
 
-        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, " كرتون تالف ").IsSuccess.ShouldBeTrue();
+        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, " كرتون تالف ").Value.ShouldBe(
+            new Dictionary<Guid, decimal> { [Water.Id] = 7, [Juice.Id] = 4 });
 
         transfer.Status.ShouldBe(TransferStatus.PendingVariance);
         transfer.VarianceQuantity.ShouldBe(3);
         transfer.ReceiveNote.ShouldBe("كرتون تالف");
     }
 
-    [Theory]
-    [InlineData(11)]
-    [InlineData(-1)]
-    public void Receive_MoreThanDispatchedOrNegative_IsRejected(decimal received)
+    [Fact]
+    public void Receive_Negative_IsRejected()
     {
         var transfer = Loading(water: 10);
 
-        var result = transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = received }, Rep, Now, null);
-
-        result.Error.Code.ShouldBe("Inventory.ReceiveExceedsDispatched");
+        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = -1 }, Rep, Now, null).Error.Code.ShouldBe("Inventory.NegativeReceipt");
         transfer.Status.ShouldBe(TransferStatus.InTransit);
+    }
+
+    [Fact]
+    public void Receive_MoreThanDispatched_KeepsTheFullCount_ButEntersOnlyWhatWasDispatched_D59()
+    {
+        var transfer = Loading(water: 10);
+
+        // السطر غير المذكور يُعدّ مستلماً كما صُرف، فلا يعنينا هنا إلا الماء
+        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 11 }, Rep, Now, null).Value[Water.Id].ShouldBe(10);
+
+        transfer.Status.ShouldBe(TransferStatus.PendingVariance);
+        transfer.Lines.Single(l => l.ProductId == Water.Id).Received.ShouldBe(11);
     }
 
     [Fact]
@@ -82,34 +91,17 @@ public sealed class StockTransferTests
     }
 
     [Fact]
-    public void SettleVariance_ByTheReceiverOrTheDispatcher_IsRejected_BR02()
+    public void Settle_ClosesAPendingVarianceOnly()
     {
+        var matched = Loading();
+        matched.Receive(new Dictionary<Guid, decimal>(), Rep, Now, null);
+        matched.Settle("مدير المبيعات", Now).Error.Code.ShouldBe("Inventory.InvalidStatus");
+
         var transfer = Loading();
-        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, "ناقص");
-
-        transfer.SettleVariance(Rep, Now).Error.Code.ShouldBe("BR-02.SelfApproval");
-        transfer.SettleVariance(Keeper, Now).Error.Code.ShouldBe("BR-02.SelfApproval");
-        transfer.Status.ShouldBe(TransferStatus.PendingVariance);
-    }
-
-    [Fact]
-    public void SettleVariance_ByAnotherPerson_SettlesIt()
-    {
-        var transfer = Loading();
-        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, "ناقص");
-
-        transfer.SettleVariance(Supervisor, Now.AddHours(2)).IsSuccess.ShouldBeTrue();
+        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, null);
+        transfer.Settle("مدير المبيعات", Now.AddHours(2)).IsSuccess.ShouldBeTrue();
 
         transfer.Status.ShouldBe(TransferStatus.Settled);
-        (transfer.SettledById, transfer.SettledAtUtc).ShouldBe(((Guid?)Supervisor.Id, (DateTime?)Now.AddHours(2)));
-    }
-
-    [Fact]
-    public void SettleVariance_WithoutAVariance_IsRejected()
-    {
-        var transfer = Loading();
-        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now, null);
-
-        transfer.SettleVariance(Supervisor, Now).Error.Code.ShouldBe("Inventory.InvalidStatus");
+        (transfer.SettledByName, transfer.SettledAtUtc).ShouldBe(("مدير المبيعات", (DateTime?)Now.AddHours(2)));
     }
 }

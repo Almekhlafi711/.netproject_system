@@ -6,7 +6,7 @@ using SmartRep.IntegrationTests.Infrastructure;
 namespace SmartRep.IntegrationTests;
 
 /// <summary>
-/// المخزون المتحرك (الدورة S4): الطلب ← التحميل («في الطريق») ← الاستلام بنقص ← اعتماد الفرق،
+/// المخزون المتحرك (الدورة S4): الطلب ← التحميل («في الطريق») ← الاستلام بنقص ← إفادة المرسل ← اعتماد مستقل (F5.5)،
 /// ثم جرد أعمى ← اعتماد من شخص آخر ← حركة تسوية مستقلة (BR-09، BR-02).
 /// </summary>
 [Collection(ApiCollection.Name)]
@@ -18,7 +18,13 @@ public sealed class InventoryTests(SmartRepApiFactory factory)
 
     private sealed record Line(Guid ProductId, decimal Quantity, decimal? Received, decimal? SystemQuantity, decimal? Difference);
 
-    private sealed record Transfer(Guid Id, string Status, decimal Variance, bool CanReceive, bool CanSettle, List<Line> Lines);
+    private sealed record Receipt(string Status, Guid? VarianceId, string? VarianceStatus);
+
+    private sealed record Card(Guid Id, Guid SourceId);
+
+    private sealed record VarianceSummary(string Status);
+
+    private sealed record Variance(VarianceSummary Summary);
 
     private sealed record Count(Guid Id, string Status, bool CanReview, List<Line> Lines);
 
@@ -35,6 +41,7 @@ public sealed class InventoryTests(SmartRepApiFactory factory)
         var rep = await factory.CreateClientForAsync("rep3");
         var keeper = await factory.CreateClientForAsync("store1");
         var supervisor = await factory.CreateClientForAsync("sup2");
+        var manager = await factory.CreateClientForAsync("salesmgr");
 
         var warehouseStock = await keeper.GetFromJsonAsync<List<Balance>>("/api/v1/inventory/balances", ct);
         var locations = await keeper.GetFromJsonAsync<List<Location>>("/api/v1/inventory/locations", ct);
@@ -56,19 +63,32 @@ public sealed class InventoryTests(SmartRepApiFactory factory)
         var afterLoad = await keeper.GetFromJsonAsync<List<Balance>>($"/api/v1/inventory/balances?locationId={warehouse.Id}", ct);
         afterLoad!.Single(b => b.ProductId == item.ProductId).Quantity.ShouldBe(item.Quantity - 8);
 
-        // 3) المندوب يستلم 7 فقط: يدخل سيارته 7، والفرق ينتظر الاعتماد
+        // 3) المندوب يستلم 7 فقط ويذكر السبب: يدخل سيارته 7، والفرق حالة تنتظر إفادة المرسل
         var vanBefore = (await rep.GetFromJsonAsync<MyVan>("/api/v1/inventory/my-van", ct))!.Stock.SingleOrDefault(b => b.ProductId == item.ProductId)?.Quantity ?? 0;
-        var received = await rep.PostAsJsonAsync($"/api/v1/inventory/transfers/{transferId}/receive",
+        var noReason = await rep.PostAsJsonAsync($"/api/v1/inventory/transfers/{transferId}/receive",
             new { lines = new[] { new { productId = item.ProductId, quantity = 7 } }, note = "كرتون تالف" }, ct);
+        noReason.StatusCode.ShouldBe(HttpStatusCode.BadRequest); // النقص بلا سبب لا يُقبل (R-IN-04)، ولا يدخل شيء
+        var received = await rep.PostAsJsonAsync($"/api/v1/inventory/transfers/{transferId}/receive",
+            new { lines = new[] { new { productId = item.ProductId, quantity = 7, reason = "Damaged" } }, note = "كرتون تالف" }, ct);
         received.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await received.Content.ReadFromJsonAsync<string>(ct)).ShouldBe("PendingVariance");
+        var receipt = (await received.Content.ReadFromJsonAsync<Receipt>(ct))!;
+        receipt.Status.ShouldBe("PendingVariance");
+        receipt.VarianceStatus.ShouldBe("AwaitingStatement");
         var van = await rep.GetFromJsonAsync<MyVan>("/api/v1/inventory/my-van", ct);
         van!.Stock.Single(b => b.ProductId == item.ProductId).Quantity.ShouldBe(vanBefore + 7);
 
-        // 4) المشرف يعتمد الفرق (BR-02: ليس المستلم)
-        var transfers = await supervisor.GetFromJsonAsync<List<Transfer>>("/api/v1/inventory/transfers?status=PendingVariance", ct);
-        transfers!.Single(t => t.Id == transferId).CanSettle.ShouldBeTrue();
-        (await supervisor.PostAsync($"/api/v1/inventory/transfers/{transferId}/settle", null, ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        // 4) المرسل يدلي بإفادته، ثم يعتمد مدير المبيعات المستقل (D5.7، D5.8)
+        (await keeper.PostAsJsonAsync($"/api/v1/inventory/variances/{receipt.VarianceId}/statement", new { confirm = false, note = "صُرفت سليمة" }, ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        Card? card = null;
+        await ErpSync.EventuallyAsync(async () =>
+        {
+            card = (await ApprovalExecution.BoxAsync<Card>(manager, "Pending", ct)).FirstOrDefault(c => c.SourceId == receipt.VarianceId);
+            return card is not null;
+        }, ct);
+        (await manager.PostAsJsonAsync($"/api/v1/gov/approvals/{card!.Id}/decide", new { decision = "Approve" }, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ErpSync.EventuallyAsync(async () =>
+            (await keeper.GetFromJsonAsync<Variance>($"/api/v1/inventory/variances/{receipt.VarianceId}", ct))!.Summary.Status == "Settled", ct);
 
         // 5) جرد أعمى: المندوب يعدّ أقل بـ 2، ولا يرى رصيد النظام
         var counted = vanBefore + 7 - 2;

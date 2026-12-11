@@ -1,23 +1,23 @@
 # قاموس البيانات
 
-> مولَّد آلياً من قاعدة البيانات بالسكربت `scripts/database/generate-data-dictionary.ps1` بتاريخ 2026-12-06. لا يُعدَّل يدوياً:
+> مولَّد آلياً من قاعدة البيانات بالسكربت `scripts/database/generate-data-dictionary.ps1` بتاريخ 2026-12-11. لا يُعدَّل يدوياً:
 > الأوصاف تُكتب تعليقات `///` في الكود، وتنقلها مزامنة التوثيق إلى القاعدة بعد كل Migration، ثم يُعاد توليد هذا الملف.
 
 | الوحدات (schemas) | الجداول | الأعمدة | قيود CHECK | الفهارس | العلاقات |
 |---|---|---|---|---|---|
-| 13 | 115 | 1678 | 124 | 188 | 39 |
+| 13 | 118 | 1745 | 138 | 196 | 41 |
 
 ## الفهرس
 
 - [`org`](#schema-org) — الهيكل التنظيمي: الشركات والفروع والمناطق البيعية وفرق المبيعات. (6 جداول)
 - [`identity`](#schema-identity) — الهوية والصلاحيات: المستخدمون والأدوار وصلاحياتها، وجلسات الدخول والأجهزة وتاريخ نقل المستخدمين بين الفرق. (14 جدولاً)
-- [`gov`](#schema-gov) — الحوكمة: سلاسل الاعتماد، وسجل التدقيق (Ledger للإضافة فقط)، والأرشيف المركزي بنسخه، وترقيم المستندات، وسياسات النظام. (12 جدولاً)
+- [`gov`](#schema-gov) — الحوكمة: سلاسل الاعتماد، وسجل التدقيق (Ledger للإضافة فقط)، والأرشيف المركزي بنسخه، وترقيم المستندات، وسياسات النظام. (13 جدولاً)
 - [`notify`](#schema-notify) — المراسلات: المحادثات والرسائل والإشعارات وملاحظات الأداء على المناديب. (7 جداول)
 - [`catalog`](#schema-catalog) — الأصناف وقوائم الأسعار وقواعد الخصم الكمّي. (7 جداول)
 - [`crm`](#schema-crm) — العملاء والموزعون والوكلاء، وإسناد العملاء للمناديب، والعملاء المستهدفون قبل اعتمادهم. (7 جداول)
 - [`planning`](#schema-planning) — التخطيط: خطط السير اليومية بمحطاتها، والأهداف البيعية الشهرية بمزيج فئاتها. (6 جداول)
 - [`field`](#schema-field) — العمل الميداني: الرحلات ونقاط الموقع والزيارات والتنبيهات والمصروفات والعهد والإغلاق اليومي. (9 جداول)
-- [`inv`](#schema-inv) — المخزون: المواقع (مستودعات وسيارات) والأرصدة والحركات وطلبات التحميل والتحويلات والجرد. (11 جدولاً)
+- [`inv`](#schema-inv) — المخزون: المواقع (مستودعات وسيارات) والأرصدة والحركات وطلبات التحميل والتحويلات والجرد. (13 جدولاً)
 - [`sales`](#schema-sales) — المبيعات المباشرة: الفواتير وأسطرها والمرتجعات وسندات القبض وتوزيعها والإشعارات الدائنة. (9 جداول)
 - [`dist`](#schema-dist) — قناة الموزعين والوكلاء: طلبيات الشركاء وتحصيلها ومرتجعاتها والشحنات والحملات الترويجية. (10 جداول)
 - [`profit`](#schema-profit) — الربحية: قيود ربح كل عملية بتكاليفها، ومعاملات التكلفة، وتكلفة الائتمان، والإنذارات، والتنبؤ والتوصيات. (9 جداول)
@@ -488,11 +488,23 @@ erDiagram
 
 ```mermaid
 erDiagram
+    ApprovalRequests ||--o{ ApprovalRequestParties : "RequestId"
     ApprovalRequests ||--o{ ApprovalSteps : "RequestId"
     ArchiveRecords ||--o{ ArchiveAttachments : "RecordId"
     ArchiveRecords ||--o{ ArchiveEditRequests : "RecordId"
     ArchiveRecords ||--o{ ArchiveVersions : "RecordId"
 ```
+
+### `gov.ApprovalRequestParties`
+
+طرف في الواقعة التي يُطلب اعتمادها (D5.8، BR-02): المنشئ ومن سمّاه المستند معه (المرسل والمستلم في فرق الاستلام). لا يقرر الطرف في الطلب، ولا يظهر له «بانتظار قراري»، ولا يُشعَر بانتظاره. — عدد السطور الحالي: 7
+
+| العمود | النوع | فارغ؟ | مفتاح | الوصف |
+|---|---|---|---|---|
+| `RequestId` | uniqueidentifier | لا | PK | مرجع (مفتاح أجنبي) إلى السجل الأب في الجدول gov.ApprovalRequests. |
+| `UserId` | uniqueidentifier | لا | PK | المستخدم المرتبط بالسجل. |
+
+- فهرس `IX_ApprovalRequestParties_UserId` على (UserId)
 
 ### `gov.ApprovalRequests`
 
@@ -1782,6 +1794,7 @@ erDiagram
     Counts ||--o{ CountLines : "StockCountId"
     Requests ||--o{ RequestLines : "StockRequestId"
     Transfers ||--o{ TransferLines : "StockTransferId"
+    TransferVariances ||--o{ TransferVarianceLines : "TransferVarianceId"
 ```
 
 ### `inv.Balances`
@@ -1870,7 +1883,7 @@ erDiagram
 | `BranchId` | uniqueidentifier | لا |  | الفرع الذي يتبعه السجل؛ يُستخدم في نطاق صلاحيات مدير الفرع. |
 | `Code` | nvarchar(20) | لا |  | الرمز المختصر الفريد داخل الشركة، يُستخدم في البحث والطباعة. |
 | `Name` | nvarchar(120) | لا |  | الاسم الظاهر للمستخدمين. |
-| `Kind` | nvarchar(20) | لا |  | نوع السجل. القيم المسموحة: Warehouse، Van. |
+| `Kind` | nvarchar(20) | لا |  | نوع السجل. القيم المسموحة: Warehouse، Van، Variance = «فروق التحويل» للفرع: تُنسب إليه كميات النقص المعتمد (D5.7)،…. |
 | `RepId` | uniqueidentifier | نعم |  | المندوب صاحب السجل (معرّف المستخدم). |
 | `RepName` | nvarchar(200) | نعم |  | اسم المندوب وقت التسجيل، يُحفظ نسخةً للعرض والتقارير دون الرجوع إلى وحدة الهوية. |
 | `TeamId` | uniqueidentifier | نعم |  | فريق المبيعات الذي يتبعه السجل؛ يُستخدم في نطاق صلاحيات المشرف. |
@@ -1885,7 +1898,7 @@ erDiagram
 | `DeletedAtUtc` | datetime2(7) | نعم |  | وقت الحذف المنطقي (UTC). |
 | `DeletedBy` | uniqueidentifier | نعم |  | المستخدم الذي حذف السجل منطقياً. |
 
-- قيد `CK_Locations_Kind`: `([Kind]=N'Van' OR [Kind]=N'Warehouse')`
+- قيد `CK_Locations_Kind`: `([Kind]=N'Variance' OR [Kind]=N'Van' OR [Kind]=N'Warehouse')`
 - فهرس فريد `IX_Locations_CompanyId_Code` على (CompanyId, Code)
 - فهرس `IX_Locations_RepId` على (RepId)
 
@@ -1906,7 +1919,7 @@ erDiagram
 | `ProductName` | nvarchar(200) | لا |  | اسم الصنف وقت التسجيل (نسخة للعرض). |
 | `Quantity` | decimal(18,4) | لا |  | موجبة للداخل وسالبة للخارج. |
 | `UnitCost` | decimal(18,4) | لا |  | تكلفة الوحدة وقت العملية (متوسط التكلفة)، تُحفظ لتبقى الربحية التاريخية ثابتة. |
-| `Type` | nvarchar(20) | لا |  | النوع. القيم المسموحة: Opening، TransferOut، TransferIn، Sale، Return، Adjustment. |
+| `Type` | nvarchar(20) | لا |  | النوع. القيم المسموحة: Opening، TransferOut، TransferIn، Sale، Return، Adjustment، Variance = تسوية فرق استلام تحويل (F5.5)، مستندها حالة الفرق.. |
 | `DocumentKind` | nvarchar(20) | لا |  | نوع المستند الذي أحدث الحركة (تحويل، فاتورة، مرتجع، جرد...). |
 | `DocumentId` | uniqueidentifier | لا |  | المستند الذي أحدث الحركة. |
 | `DocumentNumber` | nvarchar(40) | لا |  | رقم المستند (نسخة للعرض). |
@@ -1916,10 +1929,11 @@ erDiagram
 | `BalanceAfter` | decimal(18,4) | لا |  | الرصيد بعد الحركة: يجعل كشف الحركة مقروءاً كدفتر أستاذ دون إعادة حساب. |
 
 - قيد `CK_Movements_Quantity`: `([Quantity]<>(0))`
-- قيد `CK_Movements_Type`: `([Type]=N'Adjustment' OR [Type]=N'Return' OR [Type]=N'Sale' OR [Type]=N'TransferIn' OR [Type]=N'TransferOut' OR [Type]=N'Opening')`
+- قيد `CK_Movements_Type`: `([Type]=N'Variance' OR [Type]=N'Adjustment' OR [Type]=N'Return' OR [Type]=N'Sale' OR [Type]=N'TransferIn' OR [Type]=N'TransferOut' OR [Type]=N'Opening')`
 - فهرس `IX_Movements_CompanyId_OccurredAtUtc` على (CompanyId, OccurredAtUtc)
 - فهرس `IX_Movements_DocumentId` على (DocumentId)
 - فهرس `IX_Movements_LocationId_ProductId_OccurredAtUtc` على (LocationId, ProductId, OccurredAtUtc)
+- فهرس فريد `UX_Movements_TransferVarianceOnce` على (DocumentId, LocationId, ProductId) حيث `([DocumentKind]=N'TransferVariance')`
 
 ### `inv.RequestLines`
 
@@ -1989,8 +2003,10 @@ erDiagram
 | `ProductName` | nvarchar(200) | لا |  | اسم الصنف وقت التسجيل (نسخة للعرض). |
 | `UnitCost` | decimal(18,4) | لا |  | تكلفة الوحدة وقت العملية (متوسط التكلفة)، تُحفظ لتبقى الربحية التاريخية ثابتة. |
 | `Dispatched` | decimal(18,4) | لا |  | الكمية المصروفة من موقع المصدر. |
-| `Received` | decimal(18,4) | نعم |  | الكمية المستلمة في الوجهة؛ الفرق عن المصروف عجز يُسوّى. |
+| `Received` | decimal(18,4) | نعم |  | آخر عدد مبلَّغ في الوجهة، كاملاً وإن زاد على المصروف (D5.9). |
+| `Entered` | decimal(18,4) | لا |  | ما دخل رصيد الوجهة من هذا السطر بالاستلام (لا يتجاوز المصروف)، فلا يُدخل مرتين في إعادة العدّ. |
 
+- قيد `CK_TransferLines_Entered`: `([Entered]>=(0) AND [Entered]<=[Dispatched] AND ([Received] IS NULL OR [Entered]<=[Received]))`
 - قيد `CK_TransferLines_Quantities`: `([Dispatched]>=(0) AND ([Received] IS NULL OR [Received]>=(0)))`
 - فهرس `IX_TransferLines_StockTransferId` على (StockTransferId)
 
@@ -2012,16 +2028,15 @@ erDiagram
 | `TeamId` | uniqueidentifier | نعم |  | فريق السيارة الطرف في التحويل (لنطاق المشرف). |
 | `RepId` | uniqueidentifier | نعم |  | مندوب السيارة الطرف في التحويل (لنطاق المندوب). |
 | `RequestId` | uniqueidentifier | نعم |  | طلب التحميل الذي نشأ عنه التحويل. |
-| `Status` | nvarchar(20) | لا |  | حالة السجل في دورة حياته. القيم المسموحة: InTransit، Received، PendingVariance، Settled. |
+| `Status` | nvarchar(20) | لا |  | حالة السجل في دورة حياته. القيم المسموحة: InTransit، Received، PendingVariance، Settled، Recount = رُفض الفرق أو أُعيد: ينتظر عدّاً جديداً من المستلم (جولة جدي…. |
 | `DispatchedById` | uniqueidentifier | لا |  | من صرف البضاعة. |
 | `DispatchedByName` | nvarchar(200) | لا |  | اسم من صرف البضاعة. |
 | `DispatchedAtUtc` | datetime2(7) | لا |  | وقت الصرف (UTC). |
 | `ReceivedById` | uniqueidentifier | نعم |  | من استلم البضاعة. |
 | `ReceivedByName` | nvarchar(200) | نعم |  | اسم المستلم. |
 | `ReceivedAtUtc` | datetime2(7) | نعم |  | وقت الاستلام (UTC). |
-| `ReceiveNote` | nvarchar(500) | نعم |  | ملاحظة الاستلام (سبب أي فرق). |
-| `SettledById` | uniqueidentifier | نعم |  | من سوّى فرق الاستلام. |
-| `SettledByName` | nvarchar(200) | نعم |  | اسم من سوّى الفرق. |
+| `ReceiveNote` | nvarchar(500) | نعم |  | ملاحظة الاستلام. |
+| `SettledByName` | nvarchar(200) | نعم |  | من سوّى فرق الاستلام (معتمد، أو system:auto-tolerance). |
 | `SettledAtUtc` | datetime2(7) | نعم |  | وقت التسوية (UTC). |
 | `Notes` | nvarchar(500) | نعم |  | ملاحظات حرة يكتبها المستخدم. |
 | `RowVersion` | timestamp | نعم |  | رقم إصدار الصف (rowversion) للتزامن المتفائل: يُرفض حفظ تعديل بُني على نسخة قديمة بدل أن يمسح تعديل مستخدم آخر. |
@@ -2032,11 +2047,111 @@ erDiagram
 | `IsDeleted` | bit | لا |  | حذف منطقي: السجل المحذوف يُخفى من كل الاستعلامات ويبقى للتاريخ والتدقيق. |
 | `DeletedAtUtc` | datetime2(7) | نعم |  | وقت الحذف المنطقي (UTC). |
 | `DeletedBy` | uniqueidentifier | نعم |  | المستخدم الذي حذف السجل منطقياً. |
+| `Round` | int | لا |  | جولات العدّ: 1 بعد الاستلام الأول، وتزيد بكل إعادة عدّ. |
 
 - قيد `CK_Transfers_Kind`: `([Kind]=N'Return' OR [Kind]=N'Transfer' OR [Kind]=N'Loading')`
-- قيد `CK_Transfers_Status`: `([Status]=N'Settled' OR [Status]=N'PendingVariance' OR [Status]=N'Received' OR [Status]=N'InTransit')`
+- قيد `CK_Transfers_Status`: `([Status]=N'Recount' OR [Status]=N'Settled' OR [Status]=N'PendingVariance' OR [Status]=N'Received' OR [Status]=N'InTransit')`
 - فهرس فريد `IX_Transfers_CompanyId_Number` على (CompanyId, Number)
 - فهرس `IX_Transfers_ToLocationId_Status` على (ToLocationId, Status)
+
+### `inv.TransferVarianceLines`
+
+صنف في حالة الفرق: المصروف في هذا التحويل والمبلَّغ كاملاً، والنقص والزيادة منفصلين، وتكلفة لحظة الصرف، وسبب المستلم، ومكان البضاعة وحالتها والطرف المنسوب إليه منفصلة (D5.7، القرار 1)، ونسبة الكمية بعد التسوية. — عدد السطور الحالي: 18
+
+| العمود | النوع | فارغ؟ | مفتاح | الوصف |
+|---|---|---|---|---|
+| `Id` | uniqueidentifier | لا | PK | المعرّف الفريد للسجل (GUID متسلسل يولَّد في الكود لتسريع الفهرسة). |
+| `TransferVarianceId` | uniqueidentifier | لا | FK → inv.TransferVariances | مرجع (مفتاح أجنبي) إلى السجل الأب في الجدول inv.TransferVariances. |
+| `ProductId` | uniqueidentifier | لا |  | الصنف المرتبط بالسطر. |
+| `ProductCode` | nvarchar(30) | لا |  | رمز الصنف وقت التسجيل (نسخة للعرض والبحث). |
+| `ProductName` | nvarchar(200) | لا |  | اسم الصنف وقت التسجيل (نسخة للعرض). |
+| `UnitCost` | decimal(18,4) | لا |  | تكلفة الوحدة لحظة الصرف (لقطة من سطر التحويل)، وبها تُقيَّم الحركة. |
+| `Dispatched` | decimal(18,4) | لا |  | المصروف في هذا التحويل وحده. |
+| `Reported` | decimal(18,4) | لا |  | العدد المبلَّغ كاملاً وإن زاد على المصروف (D5.9). |
+| `Shortage` | decimal(18,4) | لا |  | النقص في الصنف (المرسل − المبلَّغ إن نقص)، دون مقاصة بالزيادة. |
+| `Overage` | decimal(18,4) | لا |  | الزيادة في الصنف (المبلَّغ − المرسل إن زاد)، دون مقاصة بالنقص. |
+| `Reason` | nvarchar(20) | لا |  | سبب الإجراء كما كتبه المستخدم؛ إلزامي في الإجراءات الحساسة. القيم المسموحة: ShortDispatched = نقص في الصرف: المرسل لم يصرف الكمية كاملة.، Damaged = تالف: وصلت البضاعة تالفة، فهي في الوجهة معزولة لا تُباع، في…، Lost = مفقود: لم تصل، ومكانها غير معروف.، OverDispatched = زيادة في الصرف: عدّ المستلم أكثر من المصروف (D5.9).. |
+| `Place` | nvarchar(20) | لا |  | مكان البضاعة: غير معروف، في المصدر، في الوجهة. القيم المسموحة: Unknown = غير معروف (المفقود).، Source = في المصدر بادعاء المستلم (نقص في الصرف)، حتى يرد المرسل.، Destination = في الوجهة (التالف المعزول، والزيادة المعلّقة).. |
+| `Condition` | nvarchar(20) | لا |  | حالة البضاعة: لم يُتحقق منها، تالفة معزولة، مفقودة، سليمة معلّقة. القيم المسموحة: Unverified = لم يتحقق منها أحد (نقص في الصرف بادعاء المستلم).، Damaged = تالفة معزولة، خارج المتاح للبيع.، Missing = مفقودة.، Sound = سليمة (الزيادة المعلّقة): خارج المتاح للبيع حتى التسوية المع…. |
+| `ClaimedAgainst` | nvarchar(20) | لا |  | الطرف المدَّعى عليه بسبب المستلم: المرسل، أو غير محدد (الطريق). ادعاء لا حكم. القيم المسموحة: Sender = المرسل (نقص أو زيادة في الصرف).، Undetermined = غير محدد: خسارة طريق (تلف أو فقد).. |
+| `Attribution` | nvarchar(30) | لا |  | نسبة الخسارة بعد التنفيذ: موقع «فروق التحويل»، أو من المصدر إلى الوجهة، أو إثبات في الوجهة. القيم المسموحة: None = لم يُسوَّ بعد.، TransferVariance = النقص على موقع «فروق التحويل» للفرع.، SourceToDestination = زيادة أكد المرسل صرفها: تصحيح من المصدر إلى الوجهة.، Destination = زيادة مجهولة المصدر أُثبتت في الوجهة بتكلفة الصرف (القرار 5)…. |
+| `UnknownSource` | bit | لا |  | زيادة لم يؤكد المرسل صرفها (اعترض أو لم يرد): تُثبت في الوجهة كمية مجهولة المصدر (القرار 5). |
+
+- قيد `CK_TransferVarianceLines_Attribution`: `([Attribution]=N'Destination' OR [Attribution]=N'SourceToDestination' OR [Attribution]=N'TransferVariance' OR [Attribution]=N'None')`
+- قيد `CK_TransferVarianceLines_ClaimedAgainst`: `([ClaimedAgainst]=N'Undetermined' OR [ClaimedAgainst]=N'Sender')`
+- قيد `CK_TransferVarianceLines_Condition`: `([Condition]=N'Sound' OR [Condition]=N'Missing' OR [Condition]=N'Damaged' OR [Condition]=N'Unverified')`
+- قيد `CK_TransferVarianceLines_Place`: `([Place]=N'Destination' OR [Place]=N'Source' OR [Place]=N'Unknown')`
+- قيد `CK_TransferVarianceLines_Quantities`: `([Dispatched]>=(0) AND [Reported]>=(0) AND [Shortage]>=(0) AND [Overage]>=(0) AND ([Shortage]=(0) OR [Overage]=(0)) AND ([Shortage]+[Overage])>(0) AND [UnitCost]>=(0))`
+- قيد `CK_TransferVarianceLines_Reason`: `([Reason]=N'OverDispatched' OR [Reason]=N'Lost' OR [Reason]=N'Damaged' OR [Reason]=N'ShortDispatched')`
+- فهرس فريد `IX_TransferVarianceLines_TransferVarianceId_ProductId` على (TransferVarianceId, ProductId)
+
+### `inv.TransferVariances`
+
+حالة فرق استلام لجولة عدّ واحدة من تحويل (F5.5). نطاقها الدفعة الحالية وحدها: الفرق = المبلَّغ − المصروف في هذا السند، ورصيد الوجهة السابق لا يدخلها. تحمل الحقول المنفصلة (D5.7): مكان البضاعة وحالتها لكل صنف، والعهدة، والمتابعة، ومن تُسمع إفادته، والطرف المنسوب إليه، وحالة المسؤولية، ونسبة الخسارة، والمسؤولية المالية («غير محددة» دائماً هنا). السماع قبل الاعتماد: المرسل يُسمع دائماً، وسماعه لا يحمّله شيئاً؛ ثم يقرر معتمد مستقل في المحرك (D5.8). — عدد السطور الحالي: 16
+
+| العمود | النوع | فارغ؟ | مفتاح | الوصف |
+|---|---|---|---|---|
+| `Id` | uniqueidentifier | لا | PK | المعرّف الفريد للسجل (GUID متسلسل يولَّد في الكود لتسريع الفهرسة). |
+| `Number` | nvarchar(40) | لا |  | رقم المستند المتسلسل بحسب نوعه وفرعه وسنته (مثل INV-HQ-2026-000123)؛ لا يتكرر ولا يُعاد استخدامه. |
+| `CompanyId` | uniqueidentifier | لا |  | الشركة المالكة للسجل؛ أساس عزل بيانات كل شركة عن غيرها. |
+| `BranchId` | uniqueidentifier | لا |  | الفرع الذي يتبعه السجل؛ يُستخدم في نطاق صلاحيات مدير الفرع. |
+| `TeamId` | uniqueidentifier | نعم |  | فريق المبيعات الذي يتبعه السجل؛ يُستخدم في نطاق صلاحيات المشرف. |
+| `RepId` | uniqueidentifier | نعم |  | المندوب صاحب السجل (معرّف المستخدم). |
+| `TransferId` | uniqueidentifier | لا |  | التحويل الذي اكتُشف الفرق عند استلامه. |
+| `TransferNumber` | nvarchar(40) | لا |  | رقم التحويل كما كان وقت الاستلام. |
+| `Round` | int | لا |  | جولة العدّ في التحويل (1 للاستلام الأول، وتزيد بكل إعادة عدّ). |
+| `FromLocationId` | uniqueidentifier | لا |  | موقع المصدر (المرسل). |
+| `FromName` | nvarchar(120) | لا |  | اسم موقع المصدر وقت الاستلام. |
+| `ToLocationId` | uniqueidentifier | لا |  | موقع الوجهة (المستلم). |
+| `ToName` | nvarchar(120) | لا |  | اسم موقع الوجهة وقت الاستلام. |
+| `Status` | nvarchar(20) | لا |  | حالة السجل في دورة حياته. القيم المسموحة: AutoSettled = سُوّي آلياً ضمن حد التسامح (system:auto-tolerance).، AwaitingStatement = بانتظار إفادة الطرف المسموعة إفادته، بمهلة.، AwaitingApproval = بانتظار قرار معتمد مستقل في محرك الاعتماد.، Settled = اعتُمد ونُفّذت حركاته.، SettlementFailed = اعتُمد وتعذّر تنفيذه (رصيد أو تكلفة أو جرد مفتوح)؛ يبقى مفتو…، SentToRecount = رُفض أو أُعيد: يُعاد عدّ التحويل وتُفتح جولة جديدة.. |
+| `BusinessDay` | date | لا |  | يوم العمل بتوقيت الشركة، للسقف اليومي للتسويات الآلية (القرار 3). |
+| `DocumentValue` | decimal(18,4) | لا |  | قيمة فروق المستند بتكلفة الصرف، النقص والزيادة دون مقاصة. |
+| `SenderId` | uniqueidentifier | لا |  | من صرف التحويل من المصدر. |
+| `SenderName` | nvarchar(200) | لا |  | اسم المرسل وقت الاستلام. |
+| `ReceiverId` | uniqueidentifier | لا |  | من أكد الاستلام وعدّ البضاعة. |
+| `ReceiverName` | nvarchar(200) | لا |  | اسم المستلم وقت الاستلام. |
+| `ReceiveNote` | nvarchar(500) | نعم |  | ملاحظة المستلم عند الاستلام. |
+| `CustodyHolderId` | uniqueidentifier | لا |  | العهدة: من كانت البضاعة في عهدته عند اكتشاف الفرق (المستلم، في موقع الوجهة). |
+| `CustodyHolderName` | nvarchar(200) | لا |  | اسم من البضاعة في عهدته. |
+| `FollowUp` | nvarchar(20) | لا |  | المتابعة: من عليه الإجراء التالي الآن. القيم المسموحة: None، Sender = المرسل: إفادته.، Approver = معتمد مستقل: القرار، أو إعادة التنفيذ بعد تعذّره.، Receiver = المستلم: إعادة العدّ.. |
+| `StatementPartyId` | uniqueidentifier | لا |  | من تُسمع إفادته: المرسل دائماً. |
+| `StatementPartyName` | nvarchar(200) | لا |  | اسم من تُسمع إفادته. |
+| `StatementStatus` | nvarchar(20) | لا |  | حالة الإفادة: لم تُطلب، مطلوبة، أكّد، اعترض، لم يرد. القيم المسموحة: NotRequested = لم تُطلب (سُوّي الفرق آلياً).، Requested = طُلبت وتنتظر الرد.، Confirmed = أكد الطرف ما ادعاه المستلم.، Contested = اعترض الطرف.، NoResponse = انقضت المهلة دون رد: يُصعَّد ولا يُعد موافقة (القرار 2).. |
+| `StatementNote` | nvarchar(500) | نعم |  | نص إفادة الطرف (سبب الاعتراض أو تعليق التأكيد). |
+| `StatementRequestedAtUtc` | datetime2(7) | نعم |  | وقت طلب الإفادة وإتاحتها للطرف؛ تبدأ منه المهلة. |
+| `StatementDueAtUtc` | datetime2(7) | نعم |  | مهلة الرد؛ بعدها يُصعَّد «لم يرد» (القرار 2). |
+| `StatementAtUtc` | datetime2(7) | نعم |  | وقت رد الطرف، أو وقت تسجيل «لم يرد». |
+| `ResponsibilityStatus` | nvarchar(20) | لا |  | المسؤولية عن الفرق: غير محسومة حتى تنفيذ القرار، ثم محسومة بنتيجته. القيم المسموحة: Undetermined، Determined. |
+| `ResponsibilityNote` | nvarchar(300) | نعم |  | بِمَ حُسمت المسؤولية عند التنفيذ. |
+| `FinancialLiability` | nvarchar(20) | لا |  | المسؤولية المالية الشخصية: غير محددة حتى قرار لاحق (سبرنت 9). القيم المسموحة: Undetermined. |
+| `Evaluation` | nvarchar(max) | لا |  | تقييم التسامح كاملاً بإصدار السياسات وحساب القرار (JSON)، مؤهلاً كان أو لا. |
+| `DecidedByName` | nvarchar(200) | نعم |  | اسم صاحب القرار بالاعتماد أو الرفض (نسخة للعرض). |
+| `DecisionNote` | nvarchar(500) | نعم |  | ملاحظة صاحب القرار أو سبب الرفض. |
+| `DecidedAtUtc` | datetime2(7) | نعم |  | وقت اتخاذ القرار بالاعتماد أو الرفض (UTC). |
+| `SettledAtUtc` | datetime2(7) | نعم |  | وقت تنفيذ التسوية بحركاتها. |
+| `FailureReason` | nvarchar(500) | نعم |  | سبب آخر تعذّر في التنفيذ. |
+| `RowVersion` | timestamp | نعم |  | رقم إصدار الصف (rowversion) للتزامن المتفائل: يُرفض حفظ تعديل بُني على نسخة قديمة بدل أن يمسح تعديل مستخدم آخر. |
+| `CreatedAtUtc` | datetime2(7) | لا |  | وقت إنشاء السجل (UTC)، يملؤه النظام آلياً. |
+| `CreatedBy` | uniqueidentifier | نعم |  | المستخدم الذي أنشأ السجل، يملؤه النظام آلياً. |
+| `ModifiedAtUtc` | datetime2(7) | نعم |  | وقت آخر تعديل (UTC)، يملؤه النظام آلياً. |
+| `ModifiedBy` | uniqueidentifier | نعم |  | المستخدم صاحب آخر تعديل، يملؤه النظام آلياً. |
+| `IsDeleted` | bit | لا |  | حذف منطقي: السجل المحذوف يُخفى من كل الاستعلامات ويبقى للتاريخ والتدقيق. |
+| `DeletedAtUtc` | datetime2(7) | نعم |  | وقت الحذف المنطقي (UTC). |
+| `DeletedBy` | uniqueidentifier | نعم |  | المستخدم الذي حذف السجل منطقياً. |
+
+- قيد `CK_TransferVariances_DocumentValue`: `([DocumentValue]>=(0))`
+- قيد `CK_TransferVariances_FinancialLiability`: `([FinancialLiability]=N'Undetermined')`
+- قيد `CK_TransferVariances_FollowUp`: `([FollowUp]=N'Receiver' OR [FollowUp]=N'Approver' OR [FollowUp]=N'Sender' OR [FollowUp]=N'None')`
+- قيد `CK_TransferVariances_Responsibility`: `([ResponsibilityStatus]=N'Determined' AND ([Status]=N'Settled' OR [Status]=N'AutoSettled') OR [ResponsibilityStatus]=N'Undetermined' AND NOT ([Status]=N'Settled' OR [Status]=N'AutoSettled'))`
+- قيد `CK_TransferVariances_ResponsibilityStatus`: `([ResponsibilityStatus]=N'Determined' OR [ResponsibilityStatus]=N'Undetermined')`
+- قيد `CK_TransferVariances_StatementStatus`: `([StatementStatus]=N'NoResponse' OR [StatementStatus]=N'Contested' OR [StatementStatus]=N'Confirmed' OR [StatementStatus]=N'Requested' OR [StatementStatus]=N'NotRequested')`
+- قيد `CK_TransferVariances_Status`: `([Status]=N'SentToRecount' OR [Status]=N'SettlementFailed' OR [Status]=N'Settled' OR [Status]=N'AwaitingApproval' OR [Status]=N'AwaitingStatement' OR [Status]=N'AutoSettled')`
+- فهرس `IX_TransferVariances_CompanyId_CreatedAtUtc` على (CompanyId, CreatedAtUtc)
+- فهرس `IX_TransferVariances_ReceiverId_BusinessDay_Status` على (ReceiverId, BusinessDay, Status)
+- فهرس `IX_TransferVariances_Status_StatementDueAtUtc` على (Status, StatementDueAtUtc)
+- فهرس `IX_TransferVariances_ToLocationId_Status` على (ToLocationId, Status)
+- فهرس فريد `IX_TransferVariances_TransferId_Round` على (TransferId, Round)
 
 ### `inv.__EFMigrationsHistory`
 

@@ -29,6 +29,11 @@ internal sealed class SubmitCountHandler(
             return access.IsRep ? InventoryErrors.NoVan : InventoryErrors.LocationNotFound;
         }
 
+        if (location.Kind == LocationKind.Variance)
+        {
+            return InventoryErrors.VarianceLocation;
+        }
+
         if (await db.Counts.AnyAsync(c => c.LocationId == location.Id && c.Status == CountStatus.Submitted, cancellationToken))
         {
             return InventoryErrors.PendingCountExists;

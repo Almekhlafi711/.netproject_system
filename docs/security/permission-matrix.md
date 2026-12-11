@@ -119,7 +119,7 @@
 
 ## 4. نقاط الـ API المحمية بصلاحية
 
-205 نقطة من 224. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
+208 نقطة من 227. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
 
 ### `archive`
 
@@ -295,7 +295,10 @@
 | GET | `/api/v1/inventory/transfers` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
 | POST | `/api/v1/inventory/transfers` | `inventory.transfers.execute` | أمين المستودع |
 | POST | `/api/v1/inventory/transfers/{id:guid}/receive` | `inventory.receipts.confirm` | مندوب المبيعات، أمين المستودع |
-| POST | `/api/v1/inventory/transfers/{id:guid}/settle` | `inventory.adjustments.approve` | المشرف الميداني |
+| GET | `/api/v1/inventory/variances` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
+| GET | `/api/v1/inventory/variances/{id:guid}` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
+| POST | `/api/v1/inventory/variances/{id:guid}/retry-settlement` | `inventory.variance.approve` | مدير المبيعات، المدير العام |
+| POST | `/api/v1/inventory/variances/{id:guid}/statement` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
 
 ### `notify`
 

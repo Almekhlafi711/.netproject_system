@@ -68,13 +68,10 @@ public sealed class StockTransfer : AuditableAggregateRoot
     /// <summary>وقت الاستلام (UTC).</summary>
     public DateTime? ReceivedAtUtc { get; private set; }
 
-    /// <summary>ملاحظة الاستلام (سبب أي فرق).</summary>
+    /// <summary>ملاحظة الاستلام.</summary>
     public string? ReceiveNote { get; private set; }
 
-    /// <summary>من سوّى فرق الاستلام.</summary>
-    public Guid? SettledById { get; private set; }
-
-    /// <summary>اسم من سوّى الفرق.</summary>
+    /// <summary>من سوّى فرق الاستلام (معتمد، أو system:auto-tolerance).</summary>
     public string? SettledByName { get; private set; }
 
     /// <summary>وقت التسوية (UTC).</summary>
@@ -84,7 +81,11 @@ public sealed class StockTransfer : AuditableAggregateRoot
 
     public IReadOnlyCollection<TransferLine> Lines => _lines.AsReadOnly();
 
-    public decimal VarianceQuantity => _lines.Sum(l => l.Dispatched - (l.Received ?? l.Dispatched));
+    /// <summary>جولات العدّ: 1 بعد الاستلام الأول، وتزيد بكل إعادة عدّ.</summary>
+    public int Round { get; private set; }
+
+    /// <summary>النقص الصافي لا يُستعمل حساباً (لا مقاصة)؛ للعرض: مجموع النقص والزيادة.</summary>
+    public decimal VarianceQuantity => _lines.Sum(l => Math.Abs((l.Received ?? l.Dispatched) - l.Dispatched));
 
     public static StockTransfer Dispatch(
         string number, TransferKind kind, StockLocation from, StockLocation to, IReadOnlyCollection<(ProductRef Product, decimal Quantity)> lines,
@@ -115,52 +116,70 @@ public sealed class StockTransfer : AuditableAggregateRoot
     }
 
     /// <summary>
-    /// الاستلام: الكمية المستلمة لكل صنف (لا تتجاوز المرسلة). المطابق يُغلق فوراً،
-    /// والنقص يبقى «بانتظار اعتماد الفروق» مسؤوليةً حتى يعتمده شخص آخر.
+    /// الاستلام (F5.5): العدد المبلَّغ لكل صنف من بضاعة هذا التحويل وحده، يُحفظ كاملاً وإن زاد على المصروف (D5.9). يعيد ما
+    /// يُدخل الوجهة الآن لكل صنف، مرة واحدة: الأقل من المبلَّغ والمصروف، ناقصاً ما دخل من هذا التحويل في جولة سابقة. رصيد
+    /// الوجهة السابق لا يدخل المقارنة. وفي إعادة العدّ لا ينزل العدد عما دخل. المطابق يُغلق، والفرق ينتظر حالته.
     /// </summary>
-    public Result Receive(IReadOnlyDictionary<Guid, decimal> received, Actor by, DateTime nowUtc, string? note)
+    public Result<IReadOnlyDictionary<Guid, decimal>> Receive(IReadOnlyDictionary<Guid, decimal> reported, Actor by, DateTime nowUtc, string? note)
     {
-        if (Status != TransferStatus.InTransit)
+        if (Status is not (TransferStatus.InTransit or TransferStatus.Recount))
         {
-            return Result.Failure(InventoryErrors.InvalidStatus);
+            return InventoryErrors.InvalidStatus;
         }
 
+        var counts = _lines.ToDictionary(l => l.Id, l => reported.TryGetValue(l.ProductId, out var q) ? q : l.Dispatched);
+        if (counts.Values.Any(q => q < 0))
+        {
+            return InventoryErrors.NegativeReceipt;
+        }
+
+        if (_lines.Any(l => counts[l.Id] < l.Entered))
+        {
+            return InventoryErrors.RecountBelowEntered;
+        }
+
+        var toEnter = new Dictionary<Guid, decimal>();
         foreach (var line in _lines)
         {
-            var qty = received.TryGetValue(line.ProductId, out var q) ? q : line.Dispatched;
-            if (qty < 0 || qty > line.Dispatched)
+            var entering = line.SetReceived(counts[line.Id]);
+            if (entering > 0)
             {
-                return Result.Failure(InventoryErrors.ReceiveExceedsDispatched);
+                toEnter[line.ProductId] = entering;
             }
-
-            line.SetReceived(qty);
         }
 
+        Round++;
         ReceivedById = by.Id;
         ReceivedByName = by.Name;
         ReceivedAtUtc = nowUtc;
         ReceiveNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-        Status = VarianceQuantity == 0 ? TransferStatus.Received : TransferStatus.PendingVariance;
-        return Result.Success();
+        Status = _lines.All(l => l.Received == l.Dispatched) ? TransferStatus.Received : TransferStatus.PendingVariance;
+        return toEnter;
     }
 
-    /// <summary>اعتماد فروق الاستلام (BR-02: ليس المستلم ولا المرسل).</summary>
-    public Result SettleVariance(Actor by, DateTime nowUtc)
+    /// <summary>نُفّذت تسوية الفرق (آلياً أو باعتماد مستقل): يُغلق التحويل.</summary>
+    public Result Settle(string byName, DateTime nowUtc)
     {
         if (Status != TransferStatus.PendingVariance)
         {
             return Result.Failure(InventoryErrors.InvalidStatus);
         }
 
-        if (by.Id == ReceivedById || by.Id == DispatchedById)
+        Status = TransferStatus.Settled;
+        SettledByName = byName;
+        SettledAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    /// <summary>رُفض الفرق أو أُعيد: ينتظر التحويل عدّاً جديداً من المستلم.</summary>
+    public Result SendBackForRecount()
+    {
+        if (Status != TransferStatus.PendingVariance)
         {
-            return Result.Failure(InventoryErrors.SelfApproval);
+            return Result.Failure(InventoryErrors.InvalidStatus);
         }
 
-        Status = TransferStatus.Settled;
-        SettledById = by.Id;
-        SettledByName = by.Name;
-        SettledAtUtc = nowUtc;
+        Status = TransferStatus.Recount;
         return Result.Success();
     }
 }

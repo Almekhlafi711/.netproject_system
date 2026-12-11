@@ -22,5 +22,11 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.HasIndex(m => new { m.LocationId, m.ProductId, m.OccurredAtUtc });
         builder.HasIndex(m => new { m.DocumentId });
         builder.HasIndex(m => new { m.CompanyId, m.OccurredAtUtc });
+
+        // F5.5: سطر فرق الاستلام يُرحَّل مرة واحدة لكل موقع وصنف، ولو تكرر التنفيذ (حدث مُعاد أو إعادة متزامنة)
+        builder.HasIndex(m => new { m.DocumentId, m.LocationId, m.ProductId })
+            .IsUnique()
+            .HasFilter("[DocumentKind] = N'TransferVariance'")
+            .HasDatabaseName("UX_Movements_TransferVarianceOnce");
     }
 }

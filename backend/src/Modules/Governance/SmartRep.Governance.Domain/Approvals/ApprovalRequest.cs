@@ -314,6 +314,21 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
         return true;
     }
 
+    /// <summary>أُعيد تنفيذ أثر تعذّر تنفيذه فنجح: «منفّذ» بخطوة باسم من أعاد التنفيذ، والقرار ومعتمده كما هما.</summary>
+    public bool RecordRecoveredExecution(string executedByName, DateTime nowUtc)
+    {
+        if (Execution != ApprovalExecution.Failed)
+        {
+            return false;
+        }
+
+        Execution = ApprovalExecution.Executed;
+        ExecutionError = null;
+        ExecutedAtUtc = nowUtc;
+        AddStep(ApprovalAction.Executed, CurrentLevel, null, executedByName, "أُعيد التنفيذ بعد التعذّر", nowUtc);
+        return true;
+    }
+
     private static string Truncate(string value, int length) => value.Length <= length ? value : value[..length];
 
     private void Close(Decision decision, ApprovalStatus status, ApprovalAction action, Approver approver, string? note, DateTime nowUtc)

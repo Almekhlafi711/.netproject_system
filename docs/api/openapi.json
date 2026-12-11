@@ -5741,7 +5741,7 @@
         "tags": [
           "Inventory"
         ],
-        "summary": "تأكيد الاستلام (النقص يبقى فرقاً بانتظار الاعتماد)",
+        "summary": "تأكيد استلام بضاعة هذا التحويل: المطابق يدخل فوراً، والفرق حالة لها سبب لكل سطر (R-IN-04/05)",
         "parameters": [
           {
             "name": "id",
@@ -5770,7 +5770,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransferStatus"
+                  "$ref": "#/components/schemas/TransferReceiptResult"
                 }
               }
             }
@@ -5778,12 +5778,112 @@
         }
       }
     },
-    "/api/v1/inventory/transfers/{id}/settle": {
+    "/api/v1/inventory/variances": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "summary": "حالات فروق الاستلام",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "",
+            "schema": {
+              "$ref": "#/components/schemas/VarianceStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VarianceSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/variances/{id}": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "summary": "تفصيل حالة الفرق: الإفادة والتقييم والقرار والحركات",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VarianceDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/variances/{id}/statement": {
       "post": {
         "tags": [
           "Inventory"
         ],
-        "summary": "اعتماد فروق الاستلام (BR-02)",
+        "summary": "إفادة الطرف المطلوب ردّه: تأكيد أو اعتراض (D5.7)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/variances/{id}/retry-settlement": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "summary": "إعادة تنفيذ تسوية معتمدة تعذّر تنفيذها",
         "parameters": [
           {
             "name": "id",
@@ -11476,6 +11576,12 @@
           }
         }
       },
+      "ClaimedParty": {
+        "enum": [
+          "Sender",
+          "Undetermined"
+        ]
+      },
       "ClosingPreview": {
         "required": [
           "hasTrip",
@@ -15525,6 +15631,11 @@
           }
         }
       },
+      "FinancialLiability": {
+        "enum": [
+          "Undetermined"
+        ]
+      },
       "ForecastBoard": {
         "required": [
           "runAtUtc",
@@ -15801,6 +15912,21 @@
             ]
           }
         }
+      },
+      "GoodsCondition": {
+        "enum": [
+          "Unverified",
+          "Damaged",
+          "Missing",
+          "Sound"
+        ]
+      },
+      "GoodsPlace": {
+        "enum": [
+          "Unknown",
+          "Source",
+          "Destination"
+        ]
       },
       "GrantPermissionRequest": {
         "required": [
@@ -17114,7 +17240,8 @@
       "LocationKind": {
         "enum": [
           "Warehouse",
-          "Van"
+          "Van",
+          "Variance"
         ]
       },
       "LocationSummary": {
@@ -17237,6 +17364,14 @@
             ]
           }
         }
+      },
+      "LossAttribution": {
+        "enum": [
+          "None",
+          "TransferVariance",
+          "SourceToDestination",
+          "Destination"
+        ]
       },
       "LowStock": {
         "required": [
@@ -17620,7 +17755,8 @@
           "TransferIn",
           "Sale",
           "Return",
-          "Adjustment"
+          "Adjustment",
+          "Variance"
         ]
       },
       "MoveRepRequest": {
@@ -24053,13 +24189,45 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/QtyLine"
+              "$ref": "#/components/schemas/ReceiveLine"
             }
           },
           "note": {
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "ReceiveLine": {
+        "required": [
+          "productId",
+          "quantity",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VarianceReason"
+              }
             ]
           }
         }
@@ -24864,6 +25032,12 @@
             "type": "string"
           }
         }
+      },
+      "ResponsibilityStatus": {
+        "enum": [
+          "Undetermined",
+          "Determined"
+        ]
       },
       "ReturnLineRequest": {
         "required": [
@@ -26303,6 +26477,24 @@
           }
         }
       },
+      "StatementBody": {
+        "required": [
+          "confirm",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "StatementEntry": {
         "required": [
           "date",
@@ -26422,6 +26614,15 @@
             "format": "double"
           }
         }
+      },
+      "StatementStatus": {
+        "enum": [
+          "NotRequested",
+          "Requested",
+          "Confirmed",
+          "Contested",
+          "NoResponse"
+        ]
       },
       "StopRequest": {
         "required": [
@@ -27981,6 +28182,36 @@
           "Return"
         ]
       },
+      "TransferReceiptResult": {
+        "required": [
+          "status",
+          "varianceId",
+          "varianceStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/TransferStatus"
+          },
+          "varianceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "varianceStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VarianceStatus"
+              }
+            ]
+          }
+        }
+      },
       "TransferResponse": {
         "required": [
           "id",
@@ -28000,7 +28231,8 @@
           "variance",
           "notes",
           "canReceive",
-          "canSettle",
+          "round",
+          "varianceId",
           "lines"
         ],
         "type": "object",
@@ -28090,8 +28322,20 @@
           "canReceive": {
             "type": "boolean"
           },
-          "canSettle": {
-            "type": "boolean"
+          "round": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "varianceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "lines": {
             "type": "array",
@@ -28106,7 +28350,8 @@
           "InTransit",
           "Received",
           "PendingVariance",
-          "Settled"
+          "Settled",
+          "Recount"
         ]
       },
       "TripDetail": {
@@ -28644,6 +28889,404 @@
           },
           "mustChangePassword": {
             "type": "boolean"
+          }
+        }
+      },
+      "VarianceDetail": {
+        "required": [
+          "summary",
+          "receiveNote",
+          "custodyHolderName",
+          "statementPartyName",
+          "statementNote",
+          "statementRequestedAtUtc",
+          "statementAtUtc",
+          "responsibilityNote",
+          "financialLiability",
+          "evaluation",
+          "decidedByName",
+          "decisionNote",
+          "decidedAtUtc",
+          "settledAtUtc",
+          "failureReason",
+          "canSubmitStatement",
+          "canRetry",
+          "lines",
+          "movements"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/VarianceSummary"
+          },
+          "receiveNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "custodyHolderName": {
+            "type": "string"
+          },
+          "statementPartyName": {
+            "type": "string"
+          },
+          "statementNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statementRequestedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "statementAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "responsibilityNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "financialLiability": {
+            "$ref": "#/components/schemas/FinancialLiability"
+          },
+          "evaluation": {
+            "type": "string"
+          },
+          "decidedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "settledAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canSubmitStatement": {
+            "type": "boolean"
+          },
+          "canRetry": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VarianceLineResponse"
+            }
+          },
+          "movements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VarianceMovement"
+            }
+          }
+        }
+      },
+      "VarianceFollowUp": {
+        "enum": [
+          "None",
+          "Sender",
+          "Approver",
+          "Receiver"
+        ]
+      },
+      "VarianceLineResponse": {
+        "required": [
+          "productId",
+          "productCode",
+          "productName",
+          "dispatched",
+          "reported",
+          "shortage",
+          "overage",
+          "reason",
+          "place",
+          "condition",
+          "claimedAgainst",
+          "attribution",
+          "unknownSource"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productCode": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "dispatched": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reported": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "shortage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "overage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/VarianceReason"
+          },
+          "place": {
+            "$ref": "#/components/schemas/GoodsPlace"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/GoodsCondition"
+          },
+          "claimedAgainst": {
+            "$ref": "#/components/schemas/ClaimedParty"
+          },
+          "attribution": {
+            "$ref": "#/components/schemas/LossAttribution"
+          },
+          "unknownSource": {
+            "type": "boolean"
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
+            "format": "double"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
+            "format": "double"
+          }
+        }
+      },
+      "VarianceMovement": {
+        "required": [
+          "locationId",
+          "productName",
+          "quantity",
+          "byName",
+          "occurredAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unitCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
+            "format": "double"
+          },
+          "byName": {
+            "type": "string"
+          },
+          "occurredAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VarianceReason": {
+        "enum": [
+          "ShortDispatched",
+          "Damaged",
+          "Lost",
+          "OverDispatched",
+          null
+        ]
+      },
+      "VarianceStatus": {
+        "enum": [
+          "AutoSettled",
+          "AwaitingStatement",
+          "AwaitingApproval",
+          "Settled",
+          "SettlementFailed",
+          "SentToRecount",
+          null
+        ]
+      },
+      "VarianceSummary": {
+        "required": [
+          "id",
+          "number",
+          "transferId",
+          "transferNumber",
+          "round",
+          "status",
+          "fromName",
+          "toName",
+          "senderName",
+          "receiverName",
+          "statementStatus",
+          "statementDueAtUtc",
+          "followUp",
+          "responsibilityStatus",
+          "shortage",
+          "overage",
+          "createdAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "transferId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transferNumber": {
+            "type": "string"
+          },
+          "round": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/VarianceStatus"
+          },
+          "fromName": {
+            "type": "string"
+          },
+          "toName": {
+            "type": "string"
+          },
+          "senderName": {
+            "type": "string"
+          },
+          "receiverName": {
+            "type": "string"
+          },
+          "statementStatus": {
+            "$ref": "#/components/schemas/StatementStatus"
+          },
+          "statementDueAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "followUp": {
+            "$ref": "#/components/schemas/VarianceFollowUp"
+          },
+          "responsibilityStatus": {
+            "$ref": "#/components/schemas/ResponsibilityStatus"
+          },
+          "documentValue": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "تكلفة أو هامش: لا يُرسل إلا لمن يملك catalog.cost.read (F3.13).",
+            "format": "double"
+          },
+          "shortage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "overage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

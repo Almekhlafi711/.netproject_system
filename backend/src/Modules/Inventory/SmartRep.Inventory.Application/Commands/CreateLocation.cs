@@ -35,6 +35,11 @@ internal sealed class CreateLocationHandler(IInventoryDbContext db, ICurrentUser
         }
 
         var code = command.Code.Trim().ToUpperInvariant();
+        if (code.StartsWith("VAR-", StringComparison.Ordinal))
+        {
+            return InventoryErrors.VarianceLocation; // البادئة محجوزة لموقع «فروق التحويل»
+        }
+
         if (await db.Locations.IgnoreQueryFilters().AnyAsync(l => l.CompanyId == companyId && l.Code == code, cancellationToken))
         {
             return InventoryErrors.DuplicateCode;

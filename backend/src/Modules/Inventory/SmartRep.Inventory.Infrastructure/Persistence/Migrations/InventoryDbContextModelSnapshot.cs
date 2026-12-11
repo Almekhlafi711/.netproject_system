@@ -18,7 +18,7 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("inv")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -514,6 +514,9 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RequestId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Round")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -521,9 +524,6 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("SettledAtUtc")
                         .HasColumnType("datetime2");
-
-                    b.Property<Guid?>("SettledById")
-                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("SettledByName")
                         .HasMaxLength(200)
@@ -556,7 +556,7 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Transfers_Kind", "[Kind] IN (N'Loading', N'Transfer', N'Return')");
 
-                            t.HasCheckConstraint("CK_Transfers_Status", "[Status] IN (N'InTransit', N'Received', N'PendingVariance', N'Settled')");
+                            t.HasCheckConstraint("CK_Transfers_Status", "[Status] IN (N'InTransit', N'Received', N'PendingVariance', N'Settled', N'Recount')");
                         });
                 });
 
@@ -566,6 +566,10 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Dispatched")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("Entered")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
@@ -599,6 +603,8 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
 
                     b.ToTable("TransferLines", "inv", t =>
                         {
+                            t.HasCheckConstraint("CK_TransferLines_Entered", "[Entered] >= 0 AND [Entered] <= [Dispatched] AND ([Received] IS NULL OR [Entered] <= [Received])");
+
                             t.HasCheckConstraint("CK_TransferLines_Quantities", "[Dispatched] >= 0 AND ([Received] IS NULL OR [Received] >= 0)");
                         });
                 });
@@ -730,7 +736,7 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Locations", "inv", t =>
                         {
-                            t.HasCheckConstraint("CK_Locations_Kind", "[Kind] IN (N'Warehouse', N'Van')");
+                            t.HasCheckConstraint("CK_Locations_Kind", "[Kind] IN (N'Warehouse', N'Van', N'Variance')");
                         });
                 });
 
@@ -814,13 +820,323 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "OccurredAtUtc");
 
+                    b.HasIndex("DocumentId", "LocationId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Movements_TransferVarianceOnce")
+                        .HasFilter("[DocumentKind] = N'TransferVariance'");
+
                     b.HasIndex("LocationId", "ProductId", "OccurredAtUtc");
 
                     b.ToTable("Movements", "inv", t =>
                         {
                             t.HasCheckConstraint("CK_Movements_Quantity", "[Quantity] <> 0");
 
-                            t.HasCheckConstraint("CK_Movements_Type", "[Type] IN (N'Opening', N'TransferOut', N'TransferIn', N'Sale', N'Return', N'Adjustment')");
+                            t.HasCheckConstraint("CK_Movements_Type", "[Type] IN (N'Opening', N'TransferOut', N'TransferIn', N'Sale', N'Return', N'Adjustment', N'Variance')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartRep.Inventory.Domain.Variances.TransferVariance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("BusinessDay")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CustodyHolderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CustodyHolderName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DocumentValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Evaluation")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FinancialLiability")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("FollowUp")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("FromLocationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FromName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("ReceiveNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ReceiverId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReceiverName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("RepId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ResponsibilityNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ResponsibilityStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("SettledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("StatementAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("StatementDueAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StatementNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("StatementPartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StatementPartyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("StatementRequestedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StatementStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ToLocationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ToName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("TransferId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TransferNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "CreatedAtUtc");
+
+                    b.HasIndex("Status", "StatementDueAtUtc");
+
+                    b.HasIndex("ToLocationId", "Status");
+
+                    b.HasIndex("TransferId", "Round")
+                        .IsUnique();
+
+                    b.HasIndex("ReceiverId", "BusinessDay", "Status");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ReceiverId", "BusinessDay", "Status"), new[] { "DocumentValue" });
+
+                    b.ToTable("TransferVariances", "inv", t =>
+                        {
+                            t.HasCheckConstraint("CK_TransferVariances_DocumentValue", "[DocumentValue] >= 0");
+
+                            t.HasCheckConstraint("CK_TransferVariances_FinancialLiability", "[FinancialLiability] = N'Undetermined'");
+
+                            t.HasCheckConstraint("CK_TransferVariances_FollowUp", "[FollowUp] IN (N'None', N'Sender', N'Approver', N'Receiver')");
+
+                            t.HasCheckConstraint("CK_TransferVariances_Responsibility", "([ResponsibilityStatus] = N'Determined' AND [Status] IN (N'AutoSettled', N'Settled')) OR ([ResponsibilityStatus] = N'Undetermined' AND [Status] NOT IN (N'AutoSettled', N'Settled'))");
+
+                            t.HasCheckConstraint("CK_TransferVariances_ResponsibilityStatus", "[ResponsibilityStatus] IN (N'Undetermined', N'Determined')");
+
+                            t.HasCheckConstraint("CK_TransferVariances_StatementStatus", "[StatementStatus] IN (N'NotRequested', N'Requested', N'Confirmed', N'Contested', N'NoResponse')");
+
+                            t.HasCheckConstraint("CK_TransferVariances_Status", "[Status] IN (N'AutoSettled', N'AwaitingStatement', N'AwaitingApproval', N'Settled', N'SettlementFailed', N'SentToRecount')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartRep.Inventory.Domain.Variances.TransferVarianceLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Attribution")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ClaimedAgainst")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("Dispatched")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("Overage")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Place")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ProductCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("Reported")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("Shortage")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("TransferVarianceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<bool>("UnknownSource")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransferVarianceId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("TransferVarianceLines", "inv", t =>
+                        {
+                            t.HasCheckConstraint("CK_TransferVarianceLines_Attribution", "[Attribution] IN (N'None', N'TransferVariance', N'SourceToDestination', N'Destination')");
+
+                            t.HasCheckConstraint("CK_TransferVarianceLines_ClaimedAgainst", "[ClaimedAgainst] IN (N'Sender', N'Undetermined')");
+
+                            t.HasCheckConstraint("CK_TransferVarianceLines_Condition", "[Condition] IN (N'Unverified', N'Damaged', N'Missing', N'Sound')");
+
+                            t.HasCheckConstraint("CK_TransferVarianceLines_Place", "[Place] IN (N'Unknown', N'Source', N'Destination')");
+
+                            t.HasCheckConstraint("CK_TransferVarianceLines_Quantities", "[Dispatched] >= 0 AND [Reported] >= 0 AND [Shortage] >= 0 AND [Overage] >= 0 AND ([Shortage] = 0 OR [Overage] = 0) AND [Shortage] + [Overage] > 0 AND [UnitCost] >= 0");
+
+                            t.HasCheckConstraint("CK_TransferVarianceLines_Reason", "[Reason] IN (N'ShortDispatched', N'Damaged', N'Lost', N'OverDispatched')");
                         });
                 });
 
@@ -851,6 +1167,15 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SmartRep.Inventory.Domain.Variances.TransferVarianceLine", b =>
+                {
+                    b.HasOne("SmartRep.Inventory.Domain.Variances.TransferVariance", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TransferVarianceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SmartRep.Inventory.Domain.Documents.StockCount", b =>
                 {
                     b.Navigation("Lines");
@@ -862,6 +1187,11 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("SmartRep.Inventory.Domain.Documents.StockTransfer", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("SmartRep.Inventory.Domain.Variances.TransferVariance", b =>
                 {
                     b.Navigation("Lines");
                 });

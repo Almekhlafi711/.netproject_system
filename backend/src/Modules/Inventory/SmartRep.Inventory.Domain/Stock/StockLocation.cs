@@ -54,5 +54,14 @@ public sealed class StockLocation : AuditableAggregateRoot
         RepId = repId, RepName = repName, TeamId = teamId, PlateNumber = plate?.Trim(), IsActive = true,
     };
 
+    /// <summary>موقع «فروق التحويل» للفرع (D5.7): واحد لكل فرع برمز ثابت منه، يُنشأ عند أول تسوية.</summary>
+    public static StockLocation TransferVariance(Guid companyId, Guid branchId) => new(SequentialGuid.New())
+    {
+        CompanyId = companyId, BranchId = branchId, Code = VarianceCode(branchId), Name = "فروق التحويل", Kind = LocationKind.Variance, IsActive = true,
+    };
+
+    /// <summary>رمز موقع «فروق التحويل» للفرع.</summary>
+    public static string VarianceCode(Guid branchId) => $"VAR-{branchId:N}"[..16].ToUpperInvariant();
+
     public void SetActive(bool active) => IsActive = active;
 }

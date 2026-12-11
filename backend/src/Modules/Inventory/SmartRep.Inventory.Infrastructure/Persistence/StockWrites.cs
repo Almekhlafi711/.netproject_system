@@ -13,6 +13,9 @@ internal sealed class StockWrites(InventoryDbContext db, StockPoster poster) : I
 {
     private const string BalanceIndex = "IX_Balances_LocationId_ProductId";
 
+    /// <summary>موقع «فروق التحويل» للفرع يُنشأ عند أول تسوية؛ تسويتان معاً تتعارضان على رمزه فتُعاد إحداهما وتجده.</summary>
+    private const string LocationCodeIndex = "IX_Locations_CompanyId_Code";
+
     public Task<TResult> RunAsync<TResult>(Func<Task<TResult>> work, CancellationToken cancellationToken)
         where TResult : Result =>
         ConflictRetry.InTransactionAsync(
@@ -23,5 +26,6 @@ internal sealed class StockWrites(InventoryDbContext db, StockPoster poster) : I
                 return work();
             },
             cancellationToken,
-            BalanceIndex);
+            BalanceIndex,
+            LocationCodeIndex);
 }

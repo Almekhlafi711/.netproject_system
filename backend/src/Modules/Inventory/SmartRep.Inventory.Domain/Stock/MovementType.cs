@@ -12,4 +12,7 @@ public enum MovementType
     Sale = 3,
     Return = 4,
     Adjustment = 5,
+
+    /// <summary>تسوية فرق استلام تحويل (F5.5)، مستندها حالة الفرق.</summary>
+    Variance = 6,
 }

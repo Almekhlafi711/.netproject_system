@@ -48,6 +48,11 @@ internal sealed class CreateTransferHandler(
             return InventoryErrors.LocationNotFound;
         }
 
+        if (from.Kind == LocationKind.Variance || to.Kind == LocationKind.Variance)
+        {
+            return InventoryErrors.VarianceLocation;
+        }
+
         var lines = await products.ResolveAsync(command.Lines, cancellationToken);
         if (lines.IsFailure)
         {

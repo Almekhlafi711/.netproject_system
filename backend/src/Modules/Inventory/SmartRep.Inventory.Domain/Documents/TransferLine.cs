@@ -36,12 +36,22 @@ public sealed class TransferLine : Entity
     /// <summary>الكمية المصروفة من موقع المصدر.</summary>
     public decimal Dispatched { get; private set; }
 
-    /// <summary>الكمية المستلمة في الوجهة؛ الفرق عن المصروف عجز يُسوّى.</summary>
+    /// <summary>آخر عدد مبلَّغ في الوجهة، كاملاً وإن زاد على المصروف (D5.9).</summary>
     public decimal? Received { get; private set; }
+
+    /// <summary>ما دخل رصيد الوجهة من هذا السطر بالاستلام (لا يتجاوز المصروف)، فلا يُدخل مرتين في إعادة العدّ.</summary>
+    public decimal Entered { get; private set; }
 
     public ProductRef Product => new(ProductId, ProductCode, ProductName, UnitCost);
 
-    internal void SetReceived(decimal qty) => Received = qty;
+    /// <summary>يسجل العدد المبلَّغ ويعيد ما يدخل الوجهة الآن فوق ما دخل من قبل.</summary>
+    internal decimal SetReceived(decimal reported)
+    {
+        Received = reported;
+        var entering = Math.Min(reported, Dispatched) - Entered;
+        Entered += entering;
+        return entering;
+    }
 }
 
 // طلب المخزون: المندوب يطلب ← أمين المستودع يحمّل (ينشئ تحويل تحميل) أو يرفض بسبب.

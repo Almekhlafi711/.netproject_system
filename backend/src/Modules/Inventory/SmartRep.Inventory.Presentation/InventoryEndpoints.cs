@@ -9,6 +9,7 @@ using SmartRep.Infrastructure.Common.Web;
 using SmartRep.Inventory.Application;
 using SmartRep.Inventory.Domain.Documents;
 using SmartRep.Inventory.Domain.Stock;
+using SmartRep.Inventory.Domain.Variances;
 using SmartRep.SharedKernel.Primitives;
 
 namespace SmartRep.Inventory.Presentation;
@@ -21,7 +22,9 @@ public sealed record LoadRequestBody(IReadOnlyList<QtyLine>? Lines, string? Note
 
 public sealed record ReasonBody(string Reason);
 
-public sealed record ReceiveBody(IReadOnlyList<QtyLine>? Lines, string? Note);
+public sealed record ReceiveBody(IReadOnlyList<ReceiveLine>? Lines, string? Note);
+
+public sealed record StatementBody(bool Confirm, string? Note);
 
 public sealed record CountReviewBody(bool Approve, string? Note);
 
@@ -78,12 +81,25 @@ public static class InventoryEndpoints
         transfers.MapPost("", async (CreateTransferCommand c, ICommandHandler<CreateTransferCommand, Guid> h, CancellationToken ct) =>
                 (await h.Handle(c, ct)).ToCreated(id => $"/api/v1/inventory/transfers/{id}"))
             .RequirePermission(Permissions.Inventory.TransferExecute).WithSummary("تحويل بين موقعين أو إرجاع للمستودع");
-        transfers.MapPost("{id:guid}/receive", async (Guid id, ReceiveBody b, ICommandHandler<ReceiveTransferCommand, TransferStatus> h, CancellationToken ct) =>
+        transfers.MapPost("{id:guid}/receive", async (Guid id, ReceiveBody b, ICommandHandler<ReceiveTransferCommand, TransferReceiptResult> h, CancellationToken ct) =>
                 (await h.Handle(new ReceiveTransferCommand(id, b.Lines, b.Note), ct)).ToOk())
-            .RequirePermission(Permissions.Inventory.ReceiptConfirm).WithSummary("تأكيد الاستلام (النقص يبقى فرقاً بانتظار الاعتماد)");
-        transfers.MapPost("{id:guid}/settle", async (Guid id, ICommandHandler<SettleVarianceCommand> h, CancellationToken ct) =>
-                (await h.Handle(new SettleVarianceCommand(id), ct)).ToNoContent())
-            .RequirePermission(Permissions.Inventory.AdjustmentApprove).WithSummary("اعتماد فروق الاستلام (BR-02)");
+            .RequirePermission(Permissions.Inventory.ReceiptConfirm)
+            .WithSummary("تأكيد استلام بضاعة هذا التحويل: المطابق يدخل فوراً، والفرق حالة لها سبب لكل سطر (R-IN-04/05)");
+
+        // ---------- فروق الاستلام (F5.5) ----------
+        var variances = inv.MapGroup("variances");
+        variances.MapGet("", async (VarianceStatus? status, IQueryHandler<GetVariancesQuery, IReadOnlyList<VarianceSummary>> h, CancellationToken ct) =>
+                (await h.Handle(new GetVariancesQuery(status), ct)).ToOk())
+            .RequirePermission(Permissions.Inventory.Read).WithSummary("حالات فروق الاستلام");
+        variances.MapGet("{id:guid}", async (Guid id, IQueryHandler<GetVarianceQuery, VarianceDetail> h, CancellationToken ct) =>
+                (await h.Handle(new GetVarianceQuery(id), ct)).ToOk())
+            .RequirePermission(Permissions.Inventory.Read).WithSummary("تفصيل حالة الفرق: الإفادة والتقييم والقرار والحركات");
+        variances.MapPost("{id:guid}/statement", async (Guid id, StatementBody b, ICommandHandler<SubmitVarianceStatementCommand> h, CancellationToken ct) =>
+                (await h.Handle(new SubmitVarianceStatementCommand(id, b.Confirm, b.Note), ct)).ToNoContent())
+            .RequirePermission(Permissions.Inventory.Read).WithSummary("إفادة الطرف المطلوب ردّه: تأكيد أو اعتراض (D5.7)");
+        variances.MapPost("{id:guid}/retry-settlement", async (Guid id, ICommandHandler<RetryVarianceSettlementCommand> h, CancellationToken ct) =>
+                (await h.Handle(new RetryVarianceSettlementCommand(id), ct)).ToNoContent())
+            .RequirePermission(Permissions.Inventory.VarianceApprove).WithSummary("إعادة تنفيذ تسوية معتمدة تعذّر تنفيذها");
 
         // ---------- الجرد ----------
         var counts = inv.MapGroup("counts");

@@ -39,6 +39,21 @@ internal sealed class ReviewCountHandler(
 
         if (command.Approve)
         {
+            // نقطة التماس الوحيدة مع الجرد في F5.5: فرق استلام لم يُحسم على صنف في هذا الموقع (بانتظار التسوية أو إعادة العدّ)
+            // كميته لم تدخل رصيده بعد، فإن وجدها العدّ زائدة واعتُمد الجرد ثم سُوّي الفرق أو أُعيد العدّ لأُثبتت الكمية مرتين.
+            // يُرفض الاعتماد حتى يُحسم الفرق (القرار 5)
+            var extra = count.Lines.Where(l => l.Difference > 0).Select(l => l.ProductId).ToList();
+            var pending = await db.Transfers.IgnoreQueryFilters([SmartRep.Application.Abstractions.Data.QueryFilters.DataScope])
+                .Where(t => t.ToLocationId == count.LocationId && (t.Status == TransferStatus.PendingVariance || t.Status == TransferStatus.Recount))
+                .SelectMany(t => t.Lines)
+                .Where(l => l.Received != l.Dispatched && extra.Contains(l.ProductId))
+                .Select(l => l.ProductName)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (pending is not null)
+            {
+                return Result.Failure(InventoryErrors.PendingTransferOverage(pending));
+            }
+
             var location = await db.Locations.IgnoreQueryFilters().FirstAsync(l => l.Id == count.LocationId, cancellationToken);
             var doc = new DocumentRef("Count", count.Id, count.Number);
             foreach (var line in count.Lines.Where(l => l.Difference != 0))

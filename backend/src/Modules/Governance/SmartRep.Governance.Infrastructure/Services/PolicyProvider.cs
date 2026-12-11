@@ -31,8 +31,27 @@ internal sealed class PolicyProvider(HybridCache cache, IServiceProvider service
     public async Task<bool> GetBoolAsync(string key, bool fallback, CancellationToken cancellationToken = default) =>
         bool.TryParse(await GetRawAsync(key, cancellationToken), out var value) ? value : fallback;
 
-    public Task InvalidateAsync(string key, CancellationToken cancellationToken) =>
-        cache.RemoveAsync(CacheKey(key), cancellationToken).AsTask();
+    public async Task<PolicyReading> ReadAsync(string key, CancellationToken cancellationToken = default) =>
+        await cache.GetOrCreateAsync(
+            ReadingKey(key),
+            async ct =>
+            {
+                using var scope = serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<GovernanceDbContext>();
+                var row = await db.SystemPolicies.AsNoTracking()
+                    .Where(p => p.Key == key)
+                    .Select(p => new { p.Value, p.ModifiedAtUtc })
+                    .FirstOrDefaultAsync(ct);
+                return new PolicyReading(key, row?.Value, row?.ModifiedAtUtc);
+            },
+            CacheOptions,
+            cancellationToken: cancellationToken);
+
+    public async Task InvalidateAsync(string key, CancellationToken cancellationToken)
+    {
+        await cache.RemoveAsync(CacheKey(key), cancellationToken);
+        await cache.RemoveAsync(ReadingKey(key), cancellationToken);
+    }
 
     private async Task<string?> GetRawAsync(string key, CancellationToken cancellationToken) =>
         await cache.GetOrCreateAsync(
@@ -51,4 +70,6 @@ internal sealed class PolicyProvider(HybridCache cache, IServiceProvider service
             cancellationToken: cancellationToken);
 
     private static string CacheKey(string key) => $"policy:{key}";
+
+    private static string ReadingKey(string key) => $"policy-reading:{key}";
 }

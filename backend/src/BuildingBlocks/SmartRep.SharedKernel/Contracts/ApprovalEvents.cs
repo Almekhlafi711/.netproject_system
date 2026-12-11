@@ -52,3 +52,9 @@ public sealed record ApprovalRequestedEvent(
 /// ولا يبقى طلب ينتظر قراراً في مستند ملغى.
 /// </summary>
 public sealed record ApprovalWithdrawnEvent(string Type, Guid SourceId, Guid WithdrawnById, string WithdrawnByName) : DomainEvent;
+
+/// <summary>
+/// نُفّذ أثر قرار كان قد تعذّر تنفيذه، بإعادة تنفيذ من صاحب الصلاحية في وحدة المستند (F5.5): يُسجّل المحرك «منفّذ» بعد
+/// «تعذّر التنفيذ» ويبقى القرار ومعتمده كما هما.
+/// </summary>
+public sealed record ApprovalExecutionRecoveredEvent(string Type, Guid SourceId, string ExecutedByName) : DomainEvent;

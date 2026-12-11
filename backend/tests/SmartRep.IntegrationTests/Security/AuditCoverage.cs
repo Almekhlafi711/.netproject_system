@@ -73,6 +73,8 @@ public static partial class AuditCoverage
             2, BulkWriteKind.NoRows, null, "أوصاف الجداول والأعمدة في القاعدة (extended properties) عند الإقلاع"),
         ["backend/src/BuildingBlocks/SmartRep.Infrastructure.Common/Persistence/Interceptors/SessionContextInterceptor.cs"] = new(
             1, BulkWriteKind.NoRows, null, "سياق الجلسة لعزل الصفوف (sp_set_session_context) عند فتح الاتصال"),
+        ["backend/src/Modules/Inventory/SmartRep.Inventory.Infrastructure/Persistence/ToleranceLock.cs"] = new(
+            1, BulkWriteKind.NoRows, null, "قفل السقف اليومي للتسوية الآلية (sp_getapplock) في معاملة الاستلام، لا يكتب صفاً"),
     };
 
     /// <summary>حكم كل كيان في Domain، مرة لكل نوع، مرتباً بالوحدة ثم الاسم.</summary>

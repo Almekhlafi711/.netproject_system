@@ -26,7 +26,34 @@ public static class InventoryErrors
 
     public static readonly Error InvalidStatus = Error.Conflict("Inventory.InvalidStatus", "لا يمكن تنفيذ العملية في حالة المستند الحالية.");
 
-    public static readonly Error ReceiveExceedsDispatched = Error.Validation("Inventory.ReceiveExceedsDispatched", "الكمية المستلمة لا تتجاوز الكمية المرسلة.");
+    public static readonly Error NegativeReceipt = Error.Validation("Inventory.NegativeReceipt", "الكمية المستلمة لا تكون سالبة.");
+
+    public static readonly Error RecountBelowEntered = Error.BusinessRule(
+        "Inventory.RecountBelowEntered", "إعادة العدّ لا تقل عما دخل الوجهة من هذا التحويل في الجولة السابقة.");
+
+    public static readonly Error VarianceReasonRequired = Error.Validation(
+        "Inventory.VarianceReasonRequired", "حدد سبب النقص لكل صنف ناقص: نقص في الصرف، أو تالف، أو مفقود.");
+
+    public static Error VarianceSettlementFailed(string? reason) => Error.Conflict(
+        "Inventory.VarianceSettlementFailed", $"تعذّر تنفيذ تسوية الفرق: {reason}. تُعاد من «إعادة التنفيذ» بعد زوال السبب.");
+
+    public static readonly Error VarianceNotFound = Error.NotFound("Inventory.VarianceNotFound", "حالة الفرق غير موجودة أو خارج نطاق صلاحياتك.");
+
+    public static readonly Error NotStatementParty = Error.Forbidden("Inventory.NotStatementParty", "الإفادة للطرف المطلوب رده وحده.");
+
+    public static readonly Error VarianceParty = Error.BusinessRule("BR-02.PartyApproval", "لا يقرر المستخدم في واقعة هو طرف فيها.");
+
+    public static Error VarianceUnknownCost(string product) => Error.BusinessRule(
+        "Inventory.VarianceUnknownCost", $"تكلفة «{product}» لحظة الصرف غير معروفة، فلا تُثبت الزيادة حتى تُعرف.");
+
+    public static Error OpenCountOnLocation(string product) => Error.Conflict(
+        "Inventory.OpenCountOnLocation", $"على الوجهة جرد مفتوح يشمل «{product}»: يُحسم الجرد قبل إثبات الزيادة حتى لا تُثبت مرتين.");
+
+    public static Error PendingTransferOverage(string product) => Error.Conflict(
+        "Inventory.PendingTransferOverage", $"على «{product}» في هذا الموقع زيادة استلام معلّقة: تُسوّى قبل اعتماد الجرد حتى لا تُثبت مرتين.");
+
+    public static readonly Error VarianceLocation = Error.Validation(
+        "Inventory.VarianceLocation", "موقع «فروق التحويل» لا يُحوَّل منه أو إليه ولا يُجرد؛ تسجّل عليه حركات الفروق وحدها.");
 
     public static readonly Error NotReceiver = Error.Forbidden("Inventory.NotReceiver", "تأكيد الاستلام لمستلم الوجهة فقط (مندوب السيارة أو أمين المستودع).");
 

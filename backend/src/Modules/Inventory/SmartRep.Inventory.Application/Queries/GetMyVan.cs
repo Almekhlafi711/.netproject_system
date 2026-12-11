@@ -29,7 +29,9 @@ internal sealed class GetMyVanHandler(
 
         var summary = (await LocationSummaries.LoadAsync(db, catalog, cancellationToken)).FirstOrDefault(l => l.Id == van.Id);
         var stock = await balances.Handle(new GetBalancesQuery(van.Id, false), cancellationToken);
-        var incoming = await transfers.Handle(new GetTransfersQuery(TransferStatus.InTransit), cancellationToken);
-        return new MyVan(summary, stock.Value, incoming.Value.Where(t => t.ToLocationId == van.Id).ToList());
+        // ما ينتظر عدّ المندوب: في الطريق إليه، أو أُعيد إليه للعدّ بعد قرار المعتمد (F5.5)
+        var inTransit = await transfers.Handle(new GetTransfersQuery(TransferStatus.InTransit), cancellationToken);
+        var recount = await transfers.Handle(new GetTransfersQuery(TransferStatus.Recount), cancellationToken);
+        return new MyVan(summary, stock.Value, inTransit.Value.Concat(recount.Value).Where(t => t.ToLocationId == van.Id).ToList());
     }
 }

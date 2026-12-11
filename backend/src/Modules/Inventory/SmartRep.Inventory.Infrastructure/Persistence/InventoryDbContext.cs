@@ -6,6 +6,7 @@ using SmartRep.Infrastructure.Common.Persistence;
 using SmartRep.Inventory.Application.Abstractions;
 using SmartRep.Inventory.Domain.Documents;
 using SmartRep.Inventory.Domain.Stock;
+using SmartRep.Inventory.Domain.Variances;
 
 namespace SmartRep.Inventory.Infrastructure.Persistence;
 
@@ -32,6 +33,8 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
     public DbSet<StockRequest> Requests => Set<StockRequest>();
 
     public DbSet<StockCount> Counts => Set<StockCount>();
+
+    public DbSet<TransferVariance> Variances => Set<TransferVariance>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -68,6 +71,16 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
                      || ((CurrentScopeLevel == ScopeLevel.Branch || CurrentScopeLevel == ScopeLevel.Warehouse) && t.BranchId == ScopeBranchId)
                      || (CurrentScopeLevel == ScopeLevel.Team && t.TeamId == ScopeTeamId)
                      || (CurrentScopeLevel == ScopeLevel.Own && t.RepId == ScopeUserId)));
+
+        // حالة الفرق بنطاق تحويلها، ويراها المطلوب رده أيضاً (أمين المستودع لا يرى سيارة المستلم)
+        modelBuilder.Entity<TransferVariance>().HasQueryFilter(
+            QueryFilters.DataScope,
+            v => v.CompanyId == ScopeCompanyId
+                 && (CurrentScopeLevel == ScopeLevel.Company
+                     || ((CurrentScopeLevel == ScopeLevel.Branch || CurrentScopeLevel == ScopeLevel.Warehouse) && v.BranchId == ScopeBranchId)
+                     || (CurrentScopeLevel == ScopeLevel.Team && v.TeamId == ScopeTeamId)
+                     || (CurrentScopeLevel == ScopeLevel.Own && v.RepId == ScopeUserId)
+                     || v.StatementPartyId == ScopeUserId));
 
         modelBuilder.Entity<StockRequest>().HasQueryFilter(
             QueryFilters.DataScope,

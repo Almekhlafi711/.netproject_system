@@ -32,7 +32,8 @@ internal static class LocationSummaries
 {
     public static async Task<IReadOnlyList<LocationSummary>> LoadAsync(IInventoryDbContext db, ICatalogDirectory catalog, CancellationToken ct)
     {
-        var locations = await db.Locations.AsNoTracking().OrderBy(l => l.Kind).ThenBy(l => l.Code).ToListAsync(ct);
+        // موقع «فروق التحويل» ليس مستودعاً ولا سيارة: لا يُختار في تحويل ولا جرد، وحركاته تظهر في حالة الفرق
+        var locations = await db.Locations.AsNoTracking().Where(l => l.Kind != LocationKind.Variance).OrderBy(l => l.Kind).ThenBy(l => l.Code).ToListAsync(ct);
         var ids = locations.Select(l => l.Id).ToList();
         var balances = await db.Balances.AsNoTracking().Where(b => ids.Contains(b.LocationId) && b.Quantity != 0).ToListAsync(ct);
         var costs = await Costs.ProductsAsync(catalog, balances.Select(b => b.ProductId), ct);

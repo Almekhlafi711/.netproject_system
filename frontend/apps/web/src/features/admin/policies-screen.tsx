@@ -15,6 +15,7 @@ import { ToolButton } from "../../components/ui/toolbar";
 export const policyCategoryNames: Record<string, string> = {
   approval: "الاعتماد",
   field: "الميدان: المصروفات والإغلاق اليومي",
+  inventory: "المخزون: تسامح الاستلام ومهلة الإفادة",
   planning: "التخطيط",
   sales: "المبيعات",
   security: "الأمان",
