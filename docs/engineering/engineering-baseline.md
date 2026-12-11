@@ -23,7 +23,7 @@
 
 ## 3. الحالة (2026-12-11)
 
-- السبرنتات 0–3 مغلقة ببواباتها (3–5 ديسمبر). سبرنت 5 قيد التنفيذ: F5.1 ✅، F5.3 ✅، F5.5 قبل الإيداع، ثم F5.11.
+- السبرنتات 0–3 مغلقة ببواباتها (3–5 ديسمبر). سبرنت 5 قيد التنفيذ: F5.1 ✅، F5.3 ✅، F5.4 (تزامن الرصيد، صار لازماً 2026-12-11)، F5.5 قبل الإيداع ينتظر قراري D5.4 وD5.7، ثم F5.11.
 - السبرنتات 4 و6 و10 بلا ميزات «لازمة» في مسار الشهر (priorities.md).
 - المسار اللازم 26.25 يوم تقدير؛ المتبقي منه ≈ 12 يوماً.
 - طُبّقت قرارات بوابة سبرنت 3: تدقيق الكيانات التابعة (F3.12)، إخفاء التكلفة بـ `catalog.cost.read` (F3.13)، تاريخ بدء التعامل للعميل (F3.14).
@@ -32,7 +32,7 @@
 
 | # | المخاطرة | الدليل | التوصية |
 |---|---|---|---|
-| 1 | تكرار العملية المالية عند طلبين متزامنين بالمفتاح نفسه، والمفتاح فريد للمستخدم لا للنقطة | `Idempotency-Key` إلزامي في F7.1 (sprint-07 السطر 123)؛ وسبق أن أنشأ خلل في المرشح فاتورة ثانية (sprint-00) | حجز المفتاح قبل التنفيذ ضمن F7.1 (لازم)، واختبار طلبين متوازيين |
+| 1 | تكرار العملية المالية عند طلبين متزامنين بالمفتاح نفسه، والمفتاح فريد للمستخدم لا للنقطة | `Idempotency-Key` إلزامي في F7.1 (sprint-07 السطر 123)؛ وسبق أن أنشأ خلل في المرشح فاتورة ثانية (sprint-00)؛ وتفصيله بملف وسطر في [العمليات الحرجة](critical-operations.md) | حجز المفتاح قبل التنفيذ ضمن F7.1 (لازم)، واختبار طلبين متوازيين |
 | 2 | التتبع من المتصفح يتوقف بإغلاق الصفحة أو إطفاء الشاشة، والفجوات لا تُقدَّر مسافتها (BR-12) ← المسافة أقل ← الوقود أقل ← صافي الربح مبالغ فيه | sprint-06 S2؛ plan/README (التطبيق مؤجل) | إدخال فجوات التتبع في علم «بيانات ناقصة» (F11.2، F12.2)؛ Screen Wake Lock في شاشة الرحلة؛ ذكر القيد في التوثيق |
 | 3 | RLS على org وcrm فقط؛ المبيعات والربحية والميدان والمخزون والتخطيط على مرشحات EF وحدها | database/plan.md §4 | حصر مسارات القراءة التي تتجاوز المرشحات؛ إن وُجدت يُرفع F7.8 وF11.6 إلى لازم |
 | 4 | فصول التوثيق تقول Scrum بسبرنت أسبوعين و26 أسبوعاً، والتنفيذ 15 سبرنتاً في شهر | Final_Documentation §المنهجية والخطة الزمنية | تحديث الفصل الأول قبل المناقشة |
@@ -51,9 +51,22 @@
 
 - معرّفات `DEBT-01..06` والمسار `reverse-engineering/19` الواردة في المسودة الأصلية **غير موجودة في المستودع**؛ والموجود
   [`reverse-engineering-2026-12-02.md`](../reverse-engineering-2026-12-02.md) بقائمة فجوات مرقمة 1–12 في قسمه 8. فاستُبدل
-  الدليل في جدول المخاطر بما يوجد فعلاً، وبقيت المخاطرتان 1 و7 بحاجة لتحقق: «المفتاح فريد للمستخدم لا للنقطة» (1)، وفشل
-  مقارنة العقد على Windows لنهاية السطر (7) لم يُختبرا بعد.
+  الدليل في جدول المخاطر بما يوجد فعلاً. **المخاطرة 1 ثبتت من الكود:** المفتاح يُبحث بالمستخدم والمفتاح وحدهما
+  (`Idempotency.cs:51`)، والمسار يُحفظ ولا يُقارن، والمحتوى لا يُحفظ أصلاً. **والمخاطرة 7** (نهاية السطر على Windows) لم تُختبر بعد.
 - في `docs/requirements` ملفان: `Final_Documentation.pdf` (المعتمد) وملف «منصة ذكية لإدارة وتتبع المناديب وتحليل الربحية».
 - ما عدا ذلك مطابق للمستودع: الـ ADR الثمانية (الرقم 0008 محجوز، كما في ADR-0009)، وD2.2 في `sprint-02.md`، وD5.1–D5.7 في `sprint-05.md`،
   والمسار اللازم 26.25 يوماً في `priorities.md`، وتغطية RLS (org وcrm فقط اليوم) في `database/plan.md` §4.
 
+## 7. ماذا تقرأ لأي مهمة
+
+قبل أي ميزة، أياً كان نوعها: صف الميزة ودرجتها في [`priorities.md`](../plan/priorities.md)، ثم في بطاقة سبرنتها قسم «القرارات»
+وصف الميزة في «ج1» و«سجل التنفيذ» وما بعد القفل، ثم [القواعد الثابتة](../plan/README.md) (القسم 1 ومعيار هيكل الملفات في القسم 7).
+والعقود لا تُقرأ نسخة يدوية منها بل المولَّدة: [`openapi.json`](../api/openapi.json)، [قاموس البيانات](../database/data-dictionary.md)،
+[مصفوفة الصلاحيات](../security/permission-matrix.md)، [عقود التكامل v1](../integration/contract/v1/).
+
+| نوع المهمة | يُقرأ قبل البدء (بالترتيب) |
+|---|---|
+| **ميزة مخزون** | `sprint-05.md` (D5.1–D5.7، S2 وS5) · [قواعد العمل](business-rules.md) R-IN · صف «صرف المخزون» في [العمليات الحرجة](critical-operations.md) · جداول `inv` في قاموس البيانات · الكود: `Inventory.Domain/Stock/StockLedger.cs`، `Inventory.Application/Shared/InventoryShared.cs` (StockPoster)، `Inventory.Infrastructure/Persistence/StockWrites.cs` · الاختبارات: `StockLedgerTests` و`StockTransferTests` (وحدة)، `InventoryTests` و`StockConcurrencyTests` (تكامل) |
+| **ميزة مالية** (بيع، تحصيل، مرتجع، إغلاق) | بطاقات 7 و8 و9 (قراراتها) · [قواعد العمل](business-rules.md) R-SL وR-CL · صفوف الفاتورة والسند والإغلاق في [العمليات الحرجة](critical-operations.md) · الكود: `Infrastructure.Common/Web/Idempotency.cs` و`Governance.Infrastructure/Services/IdempotencyStore.cs`، `Infrastructure.Common/Persistence/ConflictRetry.cs` و`Sales.Infrastructure/Persistence/SalesUnitOfWork.cs`، `Sales.Application/Invoices/InvoiceCommands.cs`، `Field.Application/Finance/SubmitClosing.cs` · الاختبارات: `SalesTests`، `ApprovalExecutionTests`، `StockConcurrencyTests` (نموذج اختبار التزامن) |
+| **تكامل مع الـ ERP** | [ADR-0004](../adr/0004-company-systems-integration.md) و[0007](../adr/0007-erp-core-master-data.md) و[0009](../adr/0009-erp-commercial-data-field-data-local.md) · «التكامل مع الـ ERP داخل السبرنتات» في [README الخطة](../plan/README.md) · قسم التكامل في بطاقة السبرنت (S6 غالباً) و`sprint-14.md` · صف «الإرسال إلى الـ ERP» في [العمليات الحرجة](critical-operations.md) · [عقود v1](../integration/contract/v1/) · الكود: `Integration.Application/Outbound/` و`Integration.Infrastructure/CompanySystems/HttpCompanySystemsClient.cs` · الاختبارات: `Conformance/` (المطابقة على المحاكي) و`CompanySystemsTests` |
+| **صلاحيات** | [ADR-0006](../adr/0006-additional-permission-grants.md) · قرارات `sprint-01.md` (الأدوار والأزواج المتعارضة) وD2.2 في `sprint-02.md` · [مصفوفة الصلاحيات](../security/permission-matrix.md) (مولّدة) · الكود: `Application.Abstractions/Security/Permissions.cs` و`Roles.cs`، `Infrastructure.Common/Security/PermissionAuthorization.cs`، `Governance.Application/Approvals/ApprovalAuthority.cs` · الاختبارات: `PermissionCoverageTests` (تعيد توليد المصفوفة بـ `SMARTREP_UPDATE_MATRIX=1`) و`Security/` |
