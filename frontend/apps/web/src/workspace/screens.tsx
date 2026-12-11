@@ -43,6 +43,7 @@ const field = from(() => import("../features/field/field-screens"));
 const myField = from(() => import("../features/field/my-field-screen"));
 const stock = from(() => import("../features/inventory/stock-screens"));
 const stockDocs = from(() => import("../features/inventory/document-screens"));
+const variances = from(() => import("../features/inventory/variances-screen"));
 const myVan = from(() => import("../features/inventory/my-van-screen"));
 const pos = from(() => import("../features/sales/pos-screen"));
 const salesDashboard = from(() => import("../features/sales/sales-dashboard"));
@@ -130,6 +131,7 @@ export const screens: Record<string, Screen> = {
   "inventory.movements": stock("MovementsScreen"),
   "inventory.requests": stockDocs("RequestsScreen"),
   "inventory.transfers": stockDocs("TransfersScreen"),
+  "inventory.variances": variances("VariancesScreen"),
   "inventory.counts": stockDocs("CountsScreen"),
   "catalog.products": products("ProductsScreen"),
   "catalog.pricelists": priceLists("PriceListsScreen"),

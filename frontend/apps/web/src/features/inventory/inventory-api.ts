@@ -3,8 +3,8 @@ import { api } from "../../lib/api";
 // أنواع واجهة المخزون (مطابقة لـ InventoryQueries في الخادم)
 
 export type LocationKind = "Warehouse" | "Van";
-export type MovementType = "Opening" | "TransferOut" | "TransferIn" | "Sale" | "Return" | "Adjustment";
-export type TransferStatus = "InTransit" | "Received" | "PendingVariance" | "Settled";
+export type MovementType = "Opening" | "TransferOut" | "TransferIn" | "Sale" | "Return" | "Adjustment" | "Variance";
+export type TransferStatus = "InTransit" | "Received" | "PendingVariance" | "Recount" | "Settled";
 export type RequestStatus = "Submitted" | "Loaded" | "Rejected" | "Cancelled";
 export type CountStatus = "Submitted" | "Approved" | "Rejected";
 
@@ -15,13 +15,15 @@ export const movementInfo: Record<MovementType, { label: string; tone: "green" |
   Sale: { label: "بيع", tone: "blue" },
   Return: { label: "مرتجع", tone: "violet" },
   Adjustment: { label: "تسوية جرد", tone: "amber" },
+  Variance: { label: "تسوية فرق استلام", tone: "amber" },
 };
 
 export const transferInfo: Record<TransferStatus, { label: string; tone: "amber" | "green" | "red" | "slate" }> = {
   InTransit: { label: "في الطريق", tone: "amber" },
   Received: { label: "مستلم مطابق", tone: "green" },
-  PendingVariance: { label: "بانتظار اعتماد الفروق", tone: "red" },
-  Settled: { label: "مستلم بفروق معتمدة", tone: "slate" },
+  PendingVariance: { label: "بفرق قيد المعالجة", tone: "red" },
+  Recount: { label: "إعادة العدّ", tone: "amber" },
+  Settled: { label: "مستلم بفروق مسوّاة", tone: "slate" },
 };
 
 export const requestInfo: Record<RequestStatus, { label: string; tone: "amber" | "green" | "red" | "slate" }> = {
@@ -51,7 +53,7 @@ export interface DocLine { productId: string; productCode: string; productName: 
 export interface Transfer {
   id: string; number: string; kind: "Loading" | "Transfer" | "Return"; status: TransferStatus; fromLocationId: string; fromName: string; toLocationId: string; toName: string;
   dispatchedByName: string; dispatchedAtUtc: string; receivedByName: string | null; receivedAtUtc: string | null; receiveNote: string | null; settledByName: string | null;
-  value?: number; variance: number; notes: string | null; canReceive: boolean; canSettle: boolean; lines: DocLine[];
+  value?: number; variance: number; notes: string | null; canReceive: boolean; round: number; varianceId: string | null; lines: DocLine[];
 }
 
 export interface StockRequest {
@@ -94,8 +96,6 @@ export const inventoryApi = {
 
   transfers: (status?: string) => api.get<Transfer[]>(`/api/v1/inventory/transfers?${qs({ status })}`),
   createTransfer: (body: { fromLocationId: string; toLocationId: string; lines: QtyLine[]; notes?: string | null }) => api.post<string>("/api/v1/inventory/transfers", body),
-  receive: (id: string, lines: QtyLine[], note?: string | null) => api.post<TransferStatus>(`/api/v1/inventory/transfers/${id}/receive`, { lines, note }),
-  settle: (id: string) => api.post<void>(`/api/v1/inventory/transfers/${id}/settle`),
 
   counts: (status?: string) => api.get<StockCount[]>(`/api/v1/inventory/counts?${qs({ status })}`),
   submitCount: (lines: QtyLine[], locationId?: string | null, notes?: string | null) => api.post<string>("/api/v1/inventory/counts", { lines, locationId, notes }),

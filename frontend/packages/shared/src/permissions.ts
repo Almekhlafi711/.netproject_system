@@ -52,6 +52,8 @@ export const Permissions = {
     receiptConfirm: "inventory.receipts.confirm",
     countPerform: "inventory.counts.perform",
     adjustmentApprove: "inventory.adjustments.approve",
+    /** اعتماد تسوية فرق الاستلام (D5.8): مدير المبيعات والمدير العام بالدور، والمشرف بمنح فردي؛ ولا يعتمد طرف في الواقعة. */
+    varianceApprove: "inventory.variance.approve",
   },
   planning: {
     read: "planning.plans.read",

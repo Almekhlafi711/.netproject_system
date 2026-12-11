@@ -3,7 +3,7 @@ import { useAction } from "../../lib/use-action";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlarmClock, ArrowUpCircle, Briefcase, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleDot, ExternalLink, FileText, Gauge, Handshake, Inbox, Lightbulb, ReceiptText, RotateCcw, ShieldCheck,
-  Timer, Undo2, Wallet, X, type LucideProps,
+  Scale, Timer, Undo2, Wallet, X, type LucideProps,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Card, EmptyState, StatCard } from "../../components/ui/card";
@@ -27,6 +27,7 @@ const types: Record<string, TypeInfo> = {
   DailyClosing: { label: "إغلاق يومي", icon: Wallet, color: "#0891b2", screen: () => ({ key: "field.closings", screen: "field.closings", title: "الإغلاقات اليومية" }) },
   Custody: { label: "عهدة", icon: Briefcase, color: "#16a34a", screen: () => ({ key: "field.custody", screen: "field.custody", title: "العهد والأصول" }) },
   Recommendation: { label: "توصية وقائية", icon: Lightbulb, color: "var(--sr-section-profit)", screen: () => ({ key: "profit.forecast", screen: "profit.forecast", title: "التنبؤ والتوصيات", params: { tab: "recommendations" } }) },
+  TransferVariance: { label: "فرق استلام", icon: Scale, color: "var(--sr-section-inventory)", screen: (c) => ({ key: "inventory.variances", screen: "inventory.variances", title: "فروق الاستلام", params: { id: c.sourceId } }) },
   PartnerOrder: { label: "طلبية شريك", icon: Handshake, color: "var(--sr-section-dist)", screen: (c) => ({ key: `dist.order:${c.sourceId}`, screen: "dist.order", title: c.title, params: { id: c.sourceId } }) },
 };
 const typeOf = (t: string): TypeInfo => types[t] ?? { label: t, icon: ShieldCheck, color: "var(--sr-primary)" };

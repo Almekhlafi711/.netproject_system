@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAction } from "../../lib/use-action";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, ClipboardCheck, PackageCheck, PackageOpen, Plus, Send, Truck, X } from "lucide-react";
+import { ArrowLeft, Check, ClipboardCheck, PackageCheck, PackageOpen, Plus, Scale, Send, Truck, X } from "lucide-react";
 import { can, Permissions } from "@smartrep/shared";
 import { useAuth } from "../../lib/auth";
 import { FormModal } from "../../components/ui/form-modal";
@@ -14,7 +14,9 @@ import { Skeleton, stagger } from "../../components/ui/motion";
 import { askReason } from "../../components/ui/confirm";
 import { formatDateTime } from "../archive/archive-api";
 import { money } from "../catalog/catalog-api";
+import { useWorkspace } from "../../workspace/workspace";
 import { DocLinesTable, LinesEditor, type EditLine } from "./lines-editor";
+import { ReceiveModal } from "./receive-modal";
 import { countInfo, inventoryApi, kindLabels, qty, requestInfo, transferInfo, type StockCount, type StockRequest, type Transfer } from "./inventory-api";
 
 const toLines = (lines: EditLine[]) => lines.filter((l) => l.quantity > 0).map((l) => ({ productId: l.productId, quantity: l.quantity }));
@@ -145,7 +147,7 @@ function LoadModal({ request, onClose }: { request: StockRequest | null; onClose
 }
 
 // ============================================================================
-// التحويلات: «في الطريق» ← استلام مطابق، أو بفروق تنتظر الاعتماد.
+// التحويلات: «في الطريق» ← استلام مطابق، أو بفرق له حالة مستقلة (F5.5) تُتابَع في «فروق الاستلام».
 // ============================================================================
 
 export function TransfersScreen() {
@@ -154,12 +156,7 @@ export function TransfersScreen() {
   const [creating, setCreating] = useState(false);
   const [receiving, setReceiving] = useState<Transfer | null>(null);
   const transfers = useQuery({ queryKey: ["inventory", "transfers", status], queryFn: () => inventoryApi.transfers(status) });
-  const settle = useAction({
-    run: (id: string) => inventoryApi.settle(id),
-    success: () => ["اعتُمدت الفروق", "أُغلق التحويل بفروقه الموثقة."],
-    failure: "تعذر الاعتماد",
-    invalidate: [["inventory"]],
-  });
+  const { open } = useWorkspace();
 
   return (
     <section className="space-y-5">
@@ -172,7 +169,7 @@ export function TransfersScreen() {
       {transfers.data?.length === 0 && <Card><EmptyState icon={<Truck className="size-6" />} title="لا تحويلات" /></Card>}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {transfers.data?.map((t, i) => (
-          <DocCard key={t.id} index={i} accent={t.status === "InTransit" ? "var(--sr-warning)" : t.status === "PendingVariance" ? "var(--sr-danger)" : "var(--sr-success)"}>
+          <DocCard key={t.id} index={i} accent={t.status === "InTransit" ? "var(--sr-warning)" : t.status === "PendingVariance" ? "var(--sr-danger)" : t.status === "Recount" ? "var(--sr-warning)" : "var(--sr-success)"}>
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-bold">{kindLabels[t.kind]} <span dir="ltr" className="whitespace-nowrap font-mono text-xs font-normal text-faint">{t.number}</span></p>
@@ -183,11 +180,18 @@ export function TransfersScreen() {
             <DocLinesTable lines={t.lines} mode="transfer" />
             <div className="flex flex-wrap justify-between gap-2 text-xs text-muted">
               <span>أرسله {t.dispatchedByName} · {formatDateTime(t.dispatchedAtUtc)}</span>
-              <span>{t.value !== undefined && `قيمة ${money(t.value)}`}{t.variance > 0 && <b className="ms-1 text-danger">· نقص {qty(t.variance)}</b>}</span>
+              <span>{t.value !== undefined && `قيمة ${money(t.value)}`}{t.variance > 0 && <b className="ms-1 text-danger">· فرق {qty(t.variance)}</b>}</span>
             </div>
             {t.receiveNote && <p className="rounded-lg bg-surface-alt px-3 py-2 text-xs">ملاحظة الاستلام: «{t.receiveNote}» — {t.receivedByName}</p>}
-            {t.canReceive && <Button size="sm" variant="primary" icon={<PackageCheck className="size-3.5" />} onClick={() => setReceiving(t)}>تأكيد الاستلام</Button>}
-            {t.canSettle && <Button size="sm" variant="primary" icon={<Check className="size-3.5" />} loading={settle.isPending} onClick={() => settle.mutate(t.id)}>اعتماد الفروق</Button>}
+            <div className="flex flex-wrap gap-2">
+              {t.canReceive && <Button size="sm" variant="primary" icon={<PackageCheck className="size-3.5" />} onClick={() => setReceiving(t)}>{t.status === "Recount" ? "إعادة العدّ" : "تأكيد الاستلام"}</Button>}
+              {t.varianceId && (
+                <Button size="sm" variant="secondary" icon={<Scale className="size-3.5" />}
+                  onClick={() => open({ key: "inventory.variances", screen: "inventory.variances", title: "فروق الاستلام", params: { id: t.varianceId! } })}>
+                  حالة الفرق{t.round > 1 ? ` (الجولة ${t.round})` : ""}
+                </Button>
+              )}
+            </div>
           </DocCard>
         ))}
       </div>
@@ -226,35 +230,6 @@ function TransferModal({ open, onClose }: { open: boolean; onClose: () => void }
           <Field label="إلى"><SelectInput value={to} onChange={(e) => setTo(e.target.value)} placeholder="الوجهة" options={options.filter((o) => o.value !== from)} /></Field>
         </div>
         {from && <LinesEditor lines={lines} onChange={setLines} available={available} restrictTo={Object.keys(available)} />}
-      </div>
-    </FormModal>
-  );
-}
-
-function ReceiveModal({ transfer, onClose }: { transfer: Transfer | null; onClose: () => void }) {
-  const [lines, setLines] = useState<EditLine[]>([]);
-  const [note, setNote] = useState("");
-  useEffect(() => {
-    if (transfer) { setLines(transfer.lines.map((l) => ({ productId: l.productId, code: l.productCode, name: l.productName, unit: "", quantity: l.quantity }))); setNote(""); }
-  }, [transfer]);
-  const sent = Object.fromEntries((transfer?.lines ?? []).map((l) => [l.productId, l.quantity]));
-  const short = lines.some((l) => l.quantity < (sent[l.productId] ?? 0));
-
-  const save = useAction({
-    run: () => inventoryApi.receive(transfer!.id, lines.map((l) => ({ productId: l.productId, quantity: l.quantity })), note || null),
-    success: (status) => [status === "Received" ? "استُلم مطابقاً ✓" : "استُلم بنقص", status === "Received" ? "دخلت الكميات رصيدك." : "دخل المستلم رصيدك، والفرق بانتظار اعتماد مشرف."],
-    failure: "تعذر الاستلام",
-    invalidate: [["inventory"]],
-    onSuccess: () => { onClose(); },
-  });
-
-  return (
-    <FormModal open={!!transfer} onClose={onClose} size="lg" title={`استلام ${transfer?.number ?? ""}`}
-      submitLabel="تأكيد الاستلام" submitIcon={<PackageCheck className="size-4" />} submitting={save.isPending} canSubmit={!(short && !note.trim())} onSubmit={() => save.mutate()} submitOnEnter={false}>
-      <div className="space-y-4">
-        <p className="text-sm text-muted">عدّ ما وصلك فعلاً. «المتاح» هنا هو المرسل؛ إن كان المستلم أقل اذكر السبب.</p>
-        <LinesEditor lines={lines} onChange={setLines} available={sent} restrictTo={Object.keys(sent)} />
-        {short && <Field label="سبب النقص" required><TextArea value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثل: كرتون تالف، نقص في التحميل…" /></Field>}
       </div>
     </FormModal>
   );

@@ -160,6 +160,7 @@ export const navigation: NavNode[] = [
       { id: "inventory.movements", title: "دفتر الحركات", icon: History, permission: Permissions.inventory.read, screen: "inventory.movements" },
       { id: "inventory.requests", title: "طلبات المخزون", icon: PackageOpen, permission: Permissions.inventory.read, screen: "inventory.requests" },
       { id: "inventory.transfers", title: "التحويلات والاستلام", icon: Truck, permission: Permissions.inventory.read, screen: "inventory.transfers" },
+      { id: "inventory.variances", title: "فروق الاستلام", icon: Scale, permission: Permissions.inventory.read, screen: "inventory.variances" },
       { id: "inventory.counts", title: "الجرد والتسويات", icon: ClipboardCheck, permission: Permissions.inventory.read, screen: "inventory.counts" },
     ],
   },
