@@ -74,6 +74,8 @@ public static class GovernanceErrors
 
     public static readonly Error ApprovalSelfDecision = Error.BusinessRule("BR-02.SelfApproval", "لا يقرر المستخدم في طلب أنشأه بنفسه.");
 
+    public static readonly Error ApprovalPartyDecision = Error.BusinessRule("BR-02.PartyApproval", "لا يقرر المستخدم في واقعة هو طرف فيها.");
+
     public static Error ApprovalLevelTooLow(string level) => Error.Forbidden(
         "Approval.LevelTooLow", $"الطلب الآن لدى مستوى «{level}»، وصلاحيتك أدنى منه.");
 

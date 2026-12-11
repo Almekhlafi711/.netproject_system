@@ -18,7 +18,7 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("gov")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -93,6 +93,21 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
                     b.HasIndex("RootEntityType", "RootEntityId");
 
                     b.ToTable("AuditLogs", "gov");
+                });
+
+            modelBuilder.Entity("SmartRep.Governance.Domain.Approvals.ApprovalParty", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("RequestId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ApprovalRequestParties", "gov");
                 });
 
             modelBuilder.Entity("SmartRep.Governance.Domain.Approvals.ApprovalRequest", b =>
@@ -705,6 +720,15 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxMessages", "gov");
                 });
 
+            modelBuilder.Entity("SmartRep.Governance.Domain.Approvals.ApprovalParty", b =>
+                {
+                    b.HasOne("SmartRep.Governance.Domain.Approvals.ApprovalRequest", null)
+                        .WithMany("Parties")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SmartRep.Governance.Domain.Approvals.ApprovalStep", b =>
                 {
                     b.HasOne("SmartRep.Governance.Domain.Approvals.ApprovalRequest", null)
@@ -743,6 +767,8 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("SmartRep.Governance.Domain.Approvals.ApprovalRequest", b =>
                 {
+                    b.Navigation("Parties");
+
                     b.Navigation("Steps");
                 });
 

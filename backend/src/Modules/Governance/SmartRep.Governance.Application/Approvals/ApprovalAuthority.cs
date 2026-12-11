@@ -51,17 +51,23 @@ public static class ApprovalAuthority
 
     /// <summary>
     /// صلاحية إضافية يشترطها القرار في نوع بعينه فوق «البت في طلبات الاعتماد»:
-    /// فروق الإغلاق اليومي نقد في يد المندوب، فيعتمدها من مُنح «اعتماد فروق الإغلاق» وحده؛ والتوصيات لمن مُنح البت فيها.
+    /// فروق الإغلاق اليومي نقد في يد المندوب، فيعتمدها من مُنح «اعتماد فروق الإغلاق» وحده؛ والتوصيات لمن مُنح البت فيها؛
+    /// وفروق استلام التحويل لمن مُنح «اعتماد تسوية فروق الاستلام» (D5.8: مدير المبيعات والمدير العام، والمشرف بتفويض).
     /// </summary>
     public static string? DecisionPermission(string type) => type switch
     {
         ApprovalTypes.DailyClosing => Permissions.Field.ClosingApprove,
         ApprovalTypes.Recommendation => Permissions.Profitability.RecommendationsDecide,
+        ApprovalTypes.TransferVariance => Permissions.Inventory.VarianceApprove,
         _ => null,
     };
 
-    /// <summary>هل يملك هذا المستخدم (من الدليل) صلاحية مستوى معيّن على الطلب؟ لتحديد من يُشعَر.</summary>
-    public static bool Covers(DirectoryUser user, int level, ApprovalRequest request) => Permitted(user.Has, request.Type) && level switch
+    /// <summary>
+    /// هل يملك هذا المستخدم (من الدليل) صلاحية مستوى معيّن على الطلب؟ لتحديد من يُشعَر، ومن أين يبدأ الطلب.
+    /// أطراف الواقعة لا يغطّون شيئاً منها (D5.8).
+    /// </summary>
+    public static bool Covers(DirectoryUser user, int level, ApprovalRequest request) =>
+        user.IsActive && !request.IsParty(user.Id) && Permitted(user.Has, request.Type) && level switch
     {
         ApprovalLevels.Executive => user.Roles.Contains(Roles.FinanceManager) || user.Roles.Contains(Roles.GeneralManager),
         ApprovalLevels.SalesManager => user.Roles.Contains(Roles.SalesManager) && user.BranchId == request.BranchId,

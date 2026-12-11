@@ -9,7 +9,7 @@ namespace SmartRep.Governance.Application.Approvals;
 public sealed record ApprovalViewer(Guid UserId, Guid? CompanyId, Guid? BranchId, Guid? TeamId, int Level, bool CanDecide, IReadOnlyList<string> BlockedTypes)
 {
     /// <summary>الأنواع التي يشترط القرار فيها صلاحية فوق «البت في الاعتمادات» (<see cref="ApprovalAuthority.DecisionPermission"/>).</summary>
-    private static readonly string[] TypesWithOwnPermission = [ApprovalTypes.DailyClosing, ApprovalTypes.Recommendation];
+    private static readonly string[] TypesWithOwnPermission = [ApprovalTypes.DailyClosing, ApprovalTypes.Recommendation, ApprovalTypes.TransferVariance];
 
     public static ApprovalViewer Of(ICurrentUser user) => new(
         user.UserId, user.Scope.CompanyId, user.Scope.BranchId, user.Scope.TeamId, ApprovalAuthority.LevelOf(user.Roles),
@@ -36,8 +36,8 @@ public static class ApprovalVisibility
     }
 
     /// <summary>
-    /// ما ينتظر قراره هو: معلّق، في نطاق اعتماده، بمستوى لا يتجاوز مستواه، ليس من طلباته (BR-02)، ومن نوع يملك صلاحية
-    /// القرار فيه.
+    /// ما ينتظر قراره هو: معلّق، في نطاق اعتماده، بمستوى لا يتجاوز مستواه، ليس من طلباته ولا هو طرف في واقعته (BR-02،
+    /// D5.8)، ومن نوع يملك صلاحية القرار فيه.
     /// </summary>
     public static Expression<Func<ApprovalRequest, bool>> Decidable(ApprovalViewer v)
     {
@@ -46,6 +46,7 @@ public static class ApprovalVisibility
                     && r.CompanyId == company
                     && r.Status == ApprovalStatus.Pending
                     && r.RequestedById != me
+                    && !r.Parties.Any(p => p.UserId == me)
                     && r.CurrentLevel <= level
                     && (level == ApprovalLevels.Executive
                         || (level == ApprovalLevels.SalesManager && r.BranchId == branch)

@@ -8,7 +8,7 @@
 الجذر بأبنائه: `GET /api/v1/gov/audit-logs?rootEntityType=PriceList&rootEntityId=…`. وما تكتبه المزامنة يُنسب إلى
 `system:erp-sync`، وما يكتبه النظام بلا مستخدم إلى `system`.
 
-## الكيانات (67 مدقق، 21 غير مدقق)
+## الكيانات (68 مدقق، 21 غير مدقق)
 
 | الوحدة | الكيان | التدقيق | الجذر | السبب، أو ما لا يُكتب منه |
 |---|---|---|---|---|
@@ -46,6 +46,7 @@
 | field | `GpsPoint` | ⛔ غير مدقق |  | قراءات تتبع كثيفة للإضافة فقط لا تُعدَّل، تُؤرشف بسياسة الاحتفاظ (NFR-11) |
 | field | `Trip` | ✅ | جذر |  |
 | field | `Visit` | ✅ | جذر |  |
+| gov | `ApprovalParty` | ✅ | `ApprovalRequest` |  |
 | gov | `ApprovalRequest` | ✅ | جذر |  |
 | gov | `ApprovalStep` | ✅ | `ApprovalRequest` |  |
 | gov | `ArchiveAttachment` | ✅ | `ArchiveRecord` |  |

@@ -26,12 +26,13 @@ public sealed class ApprovalVisibilityTests
         [], [Permissions.Governance.ApprovalsDecide], [Permissions.Governance.ApprovalsDecide, Permissions.Field.ClosingApprove],
         [Permissions.Governance.ApprovalsDecide, Permissions.Profitability.RecommendationsDecide],
         [Permissions.Governance.ApprovalsDecide, Permissions.Field.ClosingApprove, Permissions.Profitability.RecommendationsDecide],
+        [Permissions.Governance.ApprovalsDecide, Permissions.Inventory.VarianceApprove],
     ];
 
     private static readonly string[] Types =
     [
         ApprovalTypes.SalesInvoice, ApprovalTypes.SalesReturn, ApprovalTypes.Expense, ApprovalTypes.DailyClosing, ApprovalTypes.Custody,
-        ApprovalTypes.PartnerOrder, ApprovalTypes.Recommendation,
+        ApprovalTypes.PartnerOrder, ApprovalTypes.Recommendation, ApprovalTypes.TransferVariance,
     ];
 
     [Fact]
@@ -50,7 +51,7 @@ public sealed class ApprovalVisibilityTests
                 foreach (var r in requests)
                 {
                     var authority = ApprovalAuthority.For(roles, Company, Branch, Team, r);
-                    var canDecide = r.Status == ApprovalStatus.Pending && r.RequestedById != Me && authority >= r.CurrentLevel
+                    var canDecide = r.Status == ApprovalStatus.Pending && !r.IsParty(Me) && authority >= r.CurrentLevel
                                     && ApprovalAuthority.Permitted(user.HasPermission, r.Type);
                     var where = $"[{string.Join("+", roles)}] بصلاحيات [{string.Join("+", permissions)}] على {r.Type} م{r.CurrentLevel} {r.Status}";
                     decidable(r).ShouldBe(canDecide, $"القرار: {where}");
@@ -60,23 +61,24 @@ public sealed class ApprovalVisibilityTests
             }
         }
 
-        checks.ShouldBeGreaterThan(30_000);
+        checks.ShouldBeGreaterThan(80_000);
     }
 
-    /// <summary>كل تركيبة: الشركة والفرع والفريق (أو بلا فريق)، ومنشئه أنا أو غيري، والمستوى الحالي، والنوع، ومعلّق أو محسوم.</summary>
+    /// <summary>كل تركيبة: الشركة والفرع والفريق (أو بلا فريق)، ومنشئه أنا أو غيري، وأنا طرف فيه أو لا، والمستوى الحالي، والنوع، ومعلّق أو محسوم.</summary>
     private static IEnumerable<ApprovalRequest> Requests()
     {
         foreach (var company in new[] { Company, Guid.NewGuid() })
         foreach (var branch in new[] { Branch, Guid.NewGuid() })
         foreach (var team in new Guid?[] { Team, Guid.NewGuid(), null })
         foreach (var requester in new[] { Me, Guid.NewGuid() })
+        foreach (var parties in new[] { Array.Empty<Guid>(), [Me] })
         foreach (var level in new[] { 1, 2, 3 })
         foreach (var type in Types)
         foreach (var decided in new[] { false, true })
         {
             var request = ApprovalRequest.Submit(
                 Guid.NewGuid(), type, Guid.NewGuid(), "طلب", null, "سبب", 1000, 1000, company, branch, team, requester, "المنشئ", 3, level, Now,
-                TimeSpan.FromHours(24));
+                TimeSpan.FromHours(24), parties);
             if (decided)
             {
                 request.Decide(new Approver(Guid.NewGuid(), "الإدارة", ApprovalLevels.Executive), Decision.Reject, "سبب", Now, TimeSpan.FromHours(24));

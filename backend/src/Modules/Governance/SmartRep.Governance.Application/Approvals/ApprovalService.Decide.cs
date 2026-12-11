@@ -11,13 +11,13 @@ public sealed partial class ApprovalService
 {
     public async Task<Result<DecisionResult>> DecideAsync(Guid requestId, ApprovalDecision decision, string? note, CancellationToken cancellationToken)
     {
-        var request = await db.ApprovalRequests.Include(r => r.Steps).FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
+        var request = await db.ApprovalRequests.Include(r => r.Steps).Include(r => r.Parties).FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
         return request is null ? GovernanceErrors.ApprovalNotFound : await DecideAsync(request, decision, note, cancellationToken);
     }
 
     public async Task<Result<DecisionResult>> DecideBySourceAsync(string type, Guid sourceId, ApprovalDecision decision, string? note, CancellationToken cancellationToken)
     {
-        var request = await db.ApprovalRequests.Include(r => r.Steps)
+        var request = await db.ApprovalRequests.Include(r => r.Steps).Include(r => r.Parties)
             .Where(r => r.Type == type && r.SourceId == sourceId && r.Status == ApprovalStatus.Pending)
             .FirstOrDefaultAsync(cancellationToken);
         return request is null ? GovernanceErrors.SourceApprovalNotOpen : await DecideAsync(request, decision, note, cancellationToken);

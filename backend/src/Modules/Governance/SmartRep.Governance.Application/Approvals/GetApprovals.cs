@@ -68,7 +68,7 @@ internal sealed class GetApprovalsHandler(IGovernanceDbContext db, ICurrentUser 
             ? filtered.OrderByDescending(r => r.DecidedAtUtc).ThenByDescending(r => r.Id)
             : filtered.OrderBy(r => r.DueAtUtc).ThenBy(r => r.Id);
         var ids = await ordered.Skip(query.Page.Skip).Take(query.Page.SafePageSize).Select(r => r.Id).ToListAsync(cancellationToken);
-        var rows = (await db.ApprovalRequests.AsNoTracking().Include(r => r.Steps).Where(r => ids.Contains(r.Id)).ToListAsync(cancellationToken))
+        var rows = (await db.ApprovalRequests.AsNoTracking().Include(r => r.Steps).Include(r => r.Parties).Where(r => ids.Contains(r.Id)).ToListAsync(cancellationToken))
             .ToDictionary(r => r.Id);
 
         var now = time.GetUtcNow().UtcDateTime;
@@ -80,7 +80,7 @@ internal sealed class GetApprovalsHandler(IGovernanceDbContext db, ICurrentUser 
     {
         var me = user.UserId;
         var authority = ApprovalAuthority.For(user.Roles, user.Scope.CompanyId, user.Scope.BranchId, user.Scope.TeamId, r);
-        var canDecide = r.Status == ApprovalStatus.Pending && r.RequestedById != me && authority >= r.CurrentLevel
+        var canDecide = r.Status == ApprovalStatus.Pending && !r.IsParty(me) && authority >= r.CurrentLevel
                         && ApprovalAuthority.Permitted(user.HasPermission, r.Type);
         return new ApprovalCard(
             r.Id, r.Type, r.SourceId, r.Title, r.Reference, r.Reason, r.Amount, r.DocumentValue, r.RequestedByName, r.RequestedAtUtc,

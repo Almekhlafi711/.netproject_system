@@ -13,7 +13,7 @@ public sealed partial class ApprovalService
     {
         var now = time.GetUtcNow().UtcDateTime;
         var window = await WindowAsync(cancellationToken);
-        var overdue = await db.ApprovalRequests.Include(r => r.Steps)
+        var overdue = await db.ApprovalRequests.Include(r => r.Steps).Include(r => r.Parties)
             .Where(r => r.Status == ApprovalStatus.Pending && r.DueAtUtc <= now)
             .Take(200)
             .ToListAsync(cancellationToken);

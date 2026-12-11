@@ -45,5 +45,9 @@ internal sealed class ApprovalRequestConfiguration : IEntityTypeConfiguration<Ap
 
         builder.HasMany(r => r.Steps).WithOne().HasForeignKey(s => s.RequestId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(r => r.Steps).HasField("_steps").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // D5.8: أطراف الواقعة لا يقررون فيها؛ «بانتظار قراري» يستبعد ما المستخدم طرف فيه بالفهرس على المستخدم
+        builder.HasMany(r => r.Parties).WithOne().HasForeignKey(p => p.RequestId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(r => r.Parties).HasField("_parties").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

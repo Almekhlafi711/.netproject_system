@@ -61,6 +61,7 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
     public const int MaxNoteLength = 500;
 
     private readonly List<ApprovalStep> _steps = [];
+    private readonly List<ApprovalParty> _parties = [];
 
     private ApprovalRequest(Guid id)
         : base(id)
@@ -143,6 +144,12 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
 
     public IReadOnlyCollection<ApprovalStep> Steps => _steps.AsReadOnly();
 
+    /// <summary>أطراف الواقعة غير المنشئ (D5.8): لا يقررون فيها. المنشئ طرف دائماً ولا يُخزَّن هنا.</summary>
+    public IReadOnlyCollection<ApprovalParty> Parties => _parties.AsReadOnly();
+
+    /// <summary>هل المستخدم طرف في الواقعة (المنشئ أو من سمّاه المستند)؟ الطرف لا يقرر فيها.</summary>
+    public bool IsParty(Guid userId) => userId == RequestedById || _parties.Any(p => p.UserId == userId);
+
     /// <summary>
     /// يفتح الطلب. <paramref name="id"/> معرّف حدث طلب المستند (F2.2b): فالحدث إن أُعيد لا يفتح طلباً ثانياً، والقاعدة
     /// تضمن ذلك بالمفتاح الأساسي حتى لو عولج الحدث مرتين معاً.
@@ -150,7 +157,7 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
     public static ApprovalRequest Submit(
         Guid id, string type, Guid sourceId, string title, string? reference, string reason, decimal amount, decimal documentValue,
         Guid companyId, Guid branchId, Guid? teamId, Guid requestedById, string requestedByName,
-        int requiredLevel, int startLevel, DateTime nowUtc, TimeSpan decisionWindow)
+        int requiredLevel, int startLevel, DateTime nowUtc, TimeSpan decisionWindow, IReadOnlyCollection<Guid>? parties = null)
     {
         var request = new ApprovalRequest(id)
         {
@@ -174,6 +181,11 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
 
         // المنشئ لا يعتمد طلبه: إن كان هو نفسه في مستوى المطلوب، يبدأ الطلب من المستوى الذي فوقه
         request.RequiredLevel = Math.Clamp(Math.Max(requiredLevel, request.CurrentLevel), ApprovalLevels.Supervisor, ApprovalLevels.Executive);
+        foreach (var party in (parties ?? []).Where(p => p != Guid.Empty && p != requestedById).Distinct())
+        {
+            request._parties.Add(new ApprovalParty(id, party));
+        }
+
         request.AddStep(ApprovalAction.Submitted, request.CurrentLevel, requestedById, requestedByName, reason, nowUtc);
         return request;
     }
@@ -192,6 +204,11 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
         if (approver.Id == RequestedById)
         {
             return GovernanceErrors.ApprovalSelfDecision;
+        }
+
+        if (IsParty(approver.Id))
+        {
+            return GovernanceErrors.ApprovalPartyDecision;
         }
 
         if (approver.Level < CurrentLevel)
@@ -226,6 +243,24 @@ public sealed class ApprovalRequest : AuditableAggregateRoot
         CurrentLevel = approver.Level + 1;
         DueAtUtc = nowUtc + decisionWindow;
         return false;
+    }
+
+    /// <summary>
+    /// لا معتمد مستقل في المستوى الذي بدأ منه الطلب (كلهم أطراف، أو لا أحد يملك صلاحية النوع في النطاق): يبدأ من
+    /// <paramref name="level"/> بخطوة ظاهرة بسببها. لا ينزل الطلب، ولا يُعد ذلك تصعيداً لتجاوز المهلة.
+    /// </summary>
+    public bool StartAtIndependentLevel(int level, string note, DateTime nowUtc)
+    {
+        level = Math.Clamp(level, ApprovalLevels.Supervisor, ApprovalLevels.Executive);
+        if (Status != ApprovalStatus.Pending || level <= CurrentLevel)
+        {
+            return false;
+        }
+
+        CurrentLevel = level;
+        RequiredLevel = Math.Max(RequiredLevel, level);
+        AddStep(ApprovalAction.Escalated, level, null, "النظام", Truncate(note, MaxNoteLength), nowUtc);
+        return true;
     }
 
     /// <summary>التصعيد الآلي عند انتهاء المهلة (يستدعيه المجدول): للمستوى الأعلى، أو تجديد المهلة في الأعلى.</summary>

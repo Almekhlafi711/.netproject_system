@@ -17,12 +17,16 @@ public static class ApprovalTypes
 
     /// <summary>توصية وقائية مقبولة من مدير المبيعات تنتظر اعتماد المدير العام قبل تطبيقها (FR-31 / UC-35).</summary>
     public const string Recommendation = "Recommendation";
+
+    /// <summary>فرق استلام تحويل مخزون بعد سماع الطرف المنسوب إليه (F5.5، D5.7): يعتمده مستقل بصلاحية اعتماد الفروق (D5.8).</summary>
+    public const string TransferVariance = "TransferVariance";
 }
 
 /// <summary>
 /// طلب مستندٌ الاعتماد (F2.2b، NFR-07): يرفعه المستند نفسه حين يدخل «بانتظار الاعتماد»، فيُحفظ معه في معاملة وحدته (الـ Outbox)،
 /// ثم يفتح محرك الاعتماد الطلب منه في الخلفية. فلا مستند معلّق بلا طلب، ولا طلب لمستند لم يُحفظ.
 /// ماذا (النوع والمستند)، وكم (المبلغ الذي تُحدَّد به درجة الاعتماد)، ومن (المنشئ ونطاقه، لتحديد المعتمِدين ومنع اعتماده لطلبه).
+/// <paramref name="Parties"/>: أطراف الواقعة غير المنشئ (D5.8)، فلا يقررون فيها ولا يُبدأ بمستوى ليس فيه غيرهم.
 /// </summary>
 public sealed record ApprovalRequestedEvent(
     string Type,
@@ -36,7 +40,8 @@ public sealed record ApprovalRequestedEvent(
     Guid BranchId,
     Guid? TeamId,
     Guid RequestedById,
-    string RequestedByName) : DomainEvent
+    string RequestedByName,
+    IReadOnlyList<Guid>? Parties = null) : DomainEvent
 {
     /// <summary>هل الطلب لهذا المستند ومن نوعه؟ يتحقق به المستند قبل رفعه.</summary>
     public bool IsFor(string type, Guid sourceId) => Type == type && SourceId == sourceId;

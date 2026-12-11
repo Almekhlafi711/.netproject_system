@@ -50,6 +50,7 @@
 | `inventory.receipts.confirm` | تأكيد استلام المخزون | ✓ |  |  |  | ✓ |  |  |  |
 | `inventory.counts.perform` | جرد مخزون السيارة | ✓ |  |  |  |  |  |  |  |
 | `inventory.adjustments.approve` | اعتماد تسويات الجرد |  | ✓ |  |  |  |  |  |  |
+| `inventory.variance.approve` | اعتماد تسوية فروق الاستلام |  |  | ✓ |  |  | ✓ |  |  |
 | **sales** | | | | | | | | | |
 | `sales.invoices.create` | إصدار فواتير البيع | ✓ |  |  |  |  |  |  |  |
 | `sales.documents.read` | عرض المستندات | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |
@@ -84,7 +85,7 @@
 | `integration.connectors.manage` | إدارة موصّلات التكامل |  |  |  |  |  |  |  | ✓ |
 | `integration.clients.manage` | إدارة عملاء الـ API الخارجيين |  |  |  |  |  |  |  | ✓ |
 | `integration.sync.read` | متابعة المزامنة مع أنظمة الشركة وطابور الإرسال |  |  |  |  |  |  |  | ✓ |
-| **المجموع** | | 17 | 24 | 35 | 16 | 9 | 26 | 7 | 5 |
+| **المجموع** | | 17 | 24 | 36 | 16 | 9 | 27 | 7 | 5 |
 
 ## 2. فصل المهام
 
@@ -95,6 +96,9 @@
 | `inventory.counts.perform` (جرد مخزون السيارة) | `inventory.adjustments.approve` (اعتماد تسويات الجرد) |
 | `field.trips.execute` (تنفيذ الرحلة والزيارات) | `field.closing.approve` (اعتماد فروق الإغلاق اليومي) |
 | `field.custody.request` (طلب عهدة (سلفة نقدية أو أصل)) | `field.custody.manage` (تسليم العهد وتسويتها بمحاضر موثقة) |
+| `inventory.receipts.confirm` (تأكيد استلام المخزون) | `inventory.variance.approve` (اعتماد تسوية فروق الاستلام) |
+| `inventory.transfers.execute` (تحويل المخزون) | `inventory.variance.approve` (اعتماد تسوية فروق الاستلام) |
+| `inventory.loading.execute` (تنفيذ أوامر التحميل) | `inventory.variance.approve` (اعتماد تسوية فروق الاستلام) |
 | `sales.invoices.create` (إصدار فواتير البيع) | `governance.approvals.decide` (البت في طلبات الاعتماد) |
 | `sales.invoices.create` (إصدار فواتير البيع) | `sales.creditnotes.issue` (إصدار إشعار دائن على فاتورة مرحّلة) |
 
