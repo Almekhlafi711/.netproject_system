@@ -15,9 +15,14 @@ namespace SmartRep.Inventory.Application;
 public sealed record ReviewCountCommand(Guid Id, bool Approve, string? Note) : ICommand;
 
 /// <summary>اعتماد الجرد: كل فرق يصبح حركة تسوية مستقلة مرتبطة بمستند الجرد (BR-09).</summary>
-internal sealed class ReviewCountHandler(IInventoryDbContext db, InventoryAccess access, StockPoster poster, TimeProvider time) : ICommandHandler<ReviewCountCommand>
+internal sealed class ReviewCountHandler(
+    IInventoryDbContext db, InventoryAccess access, StockPoster poster, IStockWrites writes, TimeProvider time) : ICommandHandler<ReviewCountCommand>
 {
-    public async Task<Result> Handle(ReviewCountCommand command, CancellationToken cancellationToken)
+    /// <summary>الرصيد يُكتب في معاملة واحدة تُعاد كاملة عند تعارض متزامن على السطر نفسه (F5.4).</summary>
+    public Task<Result> Handle(ReviewCountCommand command, CancellationToken cancellationToken) =>
+        writes.RunAsync(() => HandleOnceAsync(command, cancellationToken), cancellationToken);
+
+    private async Task<Result> HandleOnceAsync(ReviewCountCommand command, CancellationToken cancellationToken)
     {
         var count = await db.Counts.Include(c => c.Lines).FirstOrDefaultAsync(c => c.Id == command.Id, cancellationToken);
         if (count is null)

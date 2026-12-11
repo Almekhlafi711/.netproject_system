@@ -11,31 +11,20 @@ namespace SmartRep.Sales.Infrastructure.Persistence;
 
 /// <summary>
 /// تنفيذ <see cref="ISalesUnitOfWork"/>: معاملة واحدة داخل استراتيجية إعادة المحاولة (EnableRetryOnFailure لا يقبل
-/// معاملة يبدأها المستخدم إلا داخلها). الرقم الرسمي يُحجز في المعاملة نفسها، فإن فشل أي شيء أُلغي الرقم معه (FR-09).
+/// معاملة يبدأها المستخدم إلا داخلها)، وتُعاد عند تعارض كتابة متزامنة (<see cref="ConflictRetry"/>). الرقم الرسمي يُحجز
+/// في المعاملة نفسها، فإن فشل أي شيء أُلغي الرقم معه (FR-09).
 /// </summary>
 internal sealed class SalesUnitOfWork(SalesDbContext db, IOrganizationDirectory organization, SalesClock clock) : ISalesUnitOfWork
 {
+    /// <summary>فهرس «رصيد واحد لكل صنف في كل موقع» في وحدة المخزون: تكراره يعني أن طلباً آخر أنشأ السطر في اللحظة نفسها.</summary>
+    private const string StockBalanceIndex = "IX_Balances_LocationId_ProductId";
+
     private readonly Dictionary<Guid, string> _branchCodes = [];
 
-    public Task<Result<T>> InTransactionAsync<T>(Func<DbTransaction, Task<Result<T>>> work, CancellationToken cancellationToken)
-    {
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
-        {
-            db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            var result = await work(transaction.GetDbTransaction());
-            if (result.IsFailure)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                db.ChangeTracker.Clear();
-                return result;
-            }
-
-            await transaction.CommitAsync(cancellationToken);
-            return result;
-        });
-    }
+    public Task<Result<T>> InTransactionAsync<T>(Func<DbTransaction, Task<Result<T>>> work, CancellationToken cancellationToken) =>
+        // البيع والمرتجع يكتبان رصيد السيارة في المعاملة نفسها (IVanStock)، والسند يكتب رصيد الفاتورة: تعارض متزامن على
+        // أي منهما يعيد العملية كاملة بآخر نسخة مثبتة، ولا يصل المستخدم 409 (F5.4)
+        ConflictRetry.InTransactionAsync(db, transaction => work(transaction.GetDbTransaction()), cancellationToken, StockBalanceIndex);
 
     public async Task<string> NextNumberAsync(string documentType, Guid branchId, CancellationToken cancellationToken)
     {

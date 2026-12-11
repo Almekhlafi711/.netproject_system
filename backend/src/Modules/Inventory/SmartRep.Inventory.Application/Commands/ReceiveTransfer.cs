@@ -20,10 +20,15 @@ internal sealed class ReceiveTransferValidator : AbstractValidator<ReceiveTransf
 }
 
 /// <summary>تأكيد الاستلام في الوجهة: يُدخل المستلم فعلاً، والنقص يبقى فرقاً بانتظار اعتماد شخص آخر.</summary>
-internal sealed class ReceiveTransferHandler(IInventoryDbContext db, InventoryAccess access, StockPoster poster, TimeProvider time)
+internal sealed class ReceiveTransferHandler(
+    IInventoryDbContext db, InventoryAccess access, StockPoster poster, IStockWrites writes, TimeProvider time)
     : ICommandHandler<ReceiveTransferCommand, TransferStatus>
 {
-    public async Task<Result<TransferStatus>> Handle(ReceiveTransferCommand command, CancellationToken cancellationToken)
+    /// <summary>الرصيد يُكتب في معاملة واحدة تُعاد كاملة عند تعارض متزامن على السطر نفسه (F5.4).</summary>
+    public Task<Result<TransferStatus>> Handle(ReceiveTransferCommand command, CancellationToken cancellationToken) =>
+        writes.RunAsync(() => HandleOnceAsync(command, cancellationToken), cancellationToken);
+
+    private async Task<Result<TransferStatus>> HandleOnceAsync(ReceiveTransferCommand command, CancellationToken cancellationToken)
     {
         var transfer = await db.Transfers.Include(t => t.Lines).FirstOrDefaultAsync(t => t.Id == command.Id, cancellationToken);
         if (transfer is null)

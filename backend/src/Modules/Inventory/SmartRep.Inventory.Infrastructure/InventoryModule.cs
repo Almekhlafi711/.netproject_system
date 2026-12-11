@@ -25,6 +25,7 @@ public sealed class InventoryModule : IModule
         services.AddScoped<IDocumentNumbers, SqlDocumentNumbers>();
         services.AddScoped<InventoryAccess>();
         services.AddScoped<StockPoster>();
+        services.AddScoped<IStockWrites, StockWrites>();
         services.AddScoped<ProductResolver>();
         services.AddScoped<InventorySeeder>();
         services.AddScoped<SmartRep.Application.Abstractions.Directory.IVanStock, VanStock>();

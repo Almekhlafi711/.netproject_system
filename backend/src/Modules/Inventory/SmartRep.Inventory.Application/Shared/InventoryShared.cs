@@ -35,6 +35,9 @@ public sealed class StockPoster(IInventoryDbContext db)
 {
     private readonly Dictionary<(Guid, Guid), StockBalance> _cache = [];
 
+    /// <summary>ينسى الأرصدة المقروءة: تُستدعى قبل كل محاولة، فلا تبني الإعادة على رصيد قديم (F5.4).</summary>
+    public void Reset() => _cache.Clear();
+
     public async Task<StockBalance> BalanceAsync(StockLocation location, Guid productId, CancellationToken cancellationToken)
     {
         if (_cache.TryGetValue((location.Id, productId), out var cached))

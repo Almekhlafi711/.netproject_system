@@ -19,10 +19,14 @@ namespace SmartRep.Inventory.Application;
 public sealed record LoadRequestCommand(Guid RequestId, IReadOnlyList<QtyLine>? Lines, string? Notes) : ICommand<Guid>;
 
 internal sealed class LoadRequestHandler(
-    IInventoryDbContext db, InventoryAccess access, StockPoster poster, IDocumentNumbers numbers, TimeProvider time)
+    IInventoryDbContext db, InventoryAccess access, StockPoster poster, IDocumentNumbers numbers, IStockWrites writes, TimeProvider time)
     : ICommandHandler<LoadRequestCommand, Guid>
 {
-    public async Task<Result<Guid>> Handle(LoadRequestCommand command, CancellationToken cancellationToken)
+    /// <summary>الرصيد يُكتب في معاملة واحدة تُعاد كاملة عند تعارض متزامن على السطر نفسه (F5.4).</summary>
+    public Task<Result<Guid>> Handle(LoadRequestCommand command, CancellationToken cancellationToken) =>
+        writes.RunAsync(() => HandleOnceAsync(command, cancellationToken), cancellationToken);
+
+    private async Task<Result<Guid>> HandleOnceAsync(LoadRequestCommand command, CancellationToken cancellationToken)
     {
         var request = await db.Requests.Include(r => r.Lines).FirstOrDefaultAsync(r => r.Id == command.RequestId, cancellationToken);
         if (request is null)

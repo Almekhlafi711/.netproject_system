@@ -25,10 +25,15 @@ internal sealed class CreateTransferValidator : AbstractValidator<CreateTransfer
 
 /// <summary>تحويل يدوي بين موقعين (أو إرجاع من سيارة للمستودع): يخرج من المصدر فوراً ويبقى «في الطريق».</summary>
 internal sealed class CreateTransferHandler(
-    IInventoryDbContext db, InventoryAccess access, ProductResolver products, StockPoster poster, IDocumentNumbers numbers, TimeProvider time)
+    IInventoryDbContext db, InventoryAccess access, ProductResolver products, StockPoster poster, IDocumentNumbers numbers, IStockWrites writes,
+    TimeProvider time)
     : ICommandHandler<CreateTransferCommand, Guid>
 {
-    public async Task<Result<Guid>> Handle(CreateTransferCommand command, CancellationToken cancellationToken)
+    /// <summary>الرصيد يُكتب في معاملة واحدة تُعاد كاملة عند تعارض متزامن على السطر نفسه (F5.4).</summary>
+    public Task<Result<Guid>> Handle(CreateTransferCommand command, CancellationToken cancellationToken) =>
+        writes.RunAsync(() => HandleOnceAsync(command, cancellationToken), cancellationToken);
+
+    private async Task<Result<Guid>> HandleOnceAsync(CreateTransferCommand command, CancellationToken cancellationToken)
     {
         if (command.FromLocationId == command.ToLocationId)
         {
