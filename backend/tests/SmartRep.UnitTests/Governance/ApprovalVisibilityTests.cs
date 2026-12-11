@@ -26,12 +26,13 @@ public sealed class ApprovalVisibilityTests
         [], [Permissions.Governance.ApprovalsDecide], [Permissions.Governance.ApprovalsDecide, Permissions.Field.ClosingApprove],
         [Permissions.Governance.ApprovalsDecide, Permissions.Profitability.RecommendationsDecide],
         [Permissions.Governance.ApprovalsDecide, Permissions.Field.ClosingApprove, Permissions.Profitability.RecommendationsDecide],
+        [Permissions.Governance.ApprovalsDecide, Permissions.Inventory.AdjustmentApprove],
     ];
 
     private static readonly string[] Types =
     [
         ApprovalTypes.SalesInvoice, ApprovalTypes.SalesReturn, ApprovalTypes.Expense, ApprovalTypes.DailyClosing, ApprovalTypes.Custody,
-        ApprovalTypes.PartnerOrder, ApprovalTypes.Recommendation,
+        ApprovalTypes.PartnerOrder, ApprovalTypes.Recommendation, ApprovalTypes.TransferVariance,
     ];
 
     [Fact]

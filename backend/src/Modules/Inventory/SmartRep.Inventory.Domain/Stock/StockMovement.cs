@@ -65,7 +65,15 @@ public sealed class StockMovement : Entity
     /// <summary>الرصيد بعد الحركة: يجعل كشف الحركة مقروءاً كدفتر أستاذ دون إعادة حساب.</summary>
     public decimal BalanceAfter { get; private set; }
 
-    internal static StockMovement Create(StockLocation location, ProductRef product, decimal quantity, MovementType type, DocumentRef doc, DateTime nowUtc, Guid? byId, string byName, decimal balanceAfter) =>
+    /// <summary>المسؤول عن الكمية في حركة فرق الاستلام (المرسل أو المستلم حسب السبب، F5.5).</summary>
+    public Guid? ResponsibleId { get; private set; }
+
+    /// <summary>اسم المسؤول عن فرق الاستلام.</summary>
+    public string? ResponsibleName { get; private set; }
+
+    internal static StockMovement Create(
+        StockLocation location, ProductRef product, decimal quantity, MovementType type, DocumentRef doc, DateTime nowUtc, Guid? byId, string byName,
+        decimal balanceAfter, Guid? responsibleId, string? responsibleName) =>
         new(SequentialGuid.New())
         {
             CompanyId = location.CompanyId,
@@ -86,5 +94,7 @@ public sealed class StockMovement : Entity
             ByUserId = byId,
             ByName = byName,
             BalanceAfter = balanceAfter,
+            ResponsibleId = responsibleId,
+            ResponsibleName = responsibleName,
         };
 }

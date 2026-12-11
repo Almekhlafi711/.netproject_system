@@ -17,6 +17,7 @@ export const policyCategoryNames: Record<string, string> = {
   field: "الميدان: المصروفات والإغلاق اليومي",
   planning: "التخطيط",
   sales: "المبيعات",
+  inventory: "المخزون: فروق الاستلام",
   security: "الأمان",
   tracking: "التتبع",
   forecast: "التنبؤ",

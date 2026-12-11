@@ -51,12 +51,14 @@ public static class ApprovalAuthority
 
     /// <summary>
     /// صلاحية إضافية يشترطها القرار في نوع بعينه فوق «البت في طلبات الاعتماد»:
-    /// فروق الإغلاق اليومي نقد في يد المندوب، فيعتمدها من مُنح «اعتماد فروق الإغلاق» وحده؛ والتوصيات لمن مُنح البت فيها.
+    /// فروق الإغلاق اليومي نقد في يد المندوب، فيعتمدها من مُنح «اعتماد فروق الإغلاق» وحده؛ والتوصيات لمن مُنح البت فيها؛
+    /// وفروق استلام المخزون لمن مُنح «اعتماد تسويات المخزون» (F5.5).
     /// </summary>
     public static string? DecisionPermission(string type) => type switch
     {
         ApprovalTypes.DailyClosing => Permissions.Field.ClosingApprove,
         ApprovalTypes.Recommendation => Permissions.Profitability.RecommendationsDecide,
+        ApprovalTypes.TransferVariance => Permissions.Inventory.AdjustmentApprove,
         _ => null,
     };
 

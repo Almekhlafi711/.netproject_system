@@ -4,12 +4,6 @@ using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Inventory.Domain.Stock;
 
-public enum LocationKind
-{
-    Warehouse = 0,
-    Van = 1,
-}
-
 /// <summary>
 /// موقع مخزني: مستودع فرع أو سيارة مندوب (مخزون متحرك). السيارة مربوطة بمندوبها وفريقه،
 /// فيرى المندوب سيارته فقط والمشرف سيارات فريقه.
@@ -60,42 +54,17 @@ public sealed class StockLocation : AuditableAggregateRoot
         RepId = repId, RepName = repName, TeamId = teamId, PlateNumber = plate?.Trim(), IsActive = true,
     };
 
-    public void SetActive(bool active) => IsActive = active;
-}
-
-public enum MovementType
-{
-    Opening = 0,
-    TransferOut = 1,
-    TransferIn = 2,
-    Sale = 3,
-    Return = 4,
-    Adjustment = 5,
-}
-
-/// <summary>مرجع المستند الذي سبّب الحركة (BR-09: كل رصيد يُتتبع إلى مستنداته).</summary>
-public sealed record DocumentRef(string Kind, Guid Id, string Number);
-
-/// <summary>صنف كما يُثبَّت على الحركة (لقطة الاسم والتكلفة لحظة الحركة).</summary>
-public sealed record ProductRef(Guid Id, string Code, string Name, decimal UnitCost);
-
-/// <summary>
-/// دفتر المخزون: الطريق الوحيد لتغيير الأرصدة. يُنشئ الحركة ويحدّث الرصيد معاً، ولا يقبل حركة تجعل الرصيد سالباً أياً كان
-/// نوعها (والقاعدة نفسها ترفض السالب، F5.3).
-/// </summary>
-public static class StockLedger
-{
-    public static Result<StockMovement> Post(
-        StockLocation location, StockBalance balance, ProductRef product, decimal quantity, MovementType type,
-        DocumentRef doc, DateTime nowUtc, Guid? byId, string byName)
+    /// <summary>
+    /// موقع «فروق التحويل» في الفرع: ما خرج من المصدر ولم يدخل الوجهة يُسجَّل عليه باسم المسؤول (F5.5، D5.7)؛
+    /// فمجموع حركات التحويل صفر دائماً: الخارج = المستلم + الفرق.
+    /// </summary>
+    public static StockLocation TransferVariance(Guid companyId, Guid branchId) => new(SequentialGuid.New())
     {
-        if (quantity < 0 && balance.Quantity + quantity < 0)
-        {
-            return InventoryErrors.InsufficientStock(product.Name, balance.Quantity, -quantity);
-        }
+        CompanyId = companyId, BranchId = branchId, Code = TransferVarianceCode(branchId), Name = "فروق التحويل", Kind = LocationKind.Variance, IsActive = true,
+    };
 
-        var movement = StockMovement.Create(location, product, quantity, type, doc, nowUtc, byId, byName, balance.Quantity + quantity);
-        balance.Apply(movement);
-        return movement;
-    }
+    /// <summary>رمز موقع «فروق التحويل» في الفرع: ثابت يُعرف به، فلا يُنشأ للفرع إلا واحد.</summary>
+    public static string TransferVarianceCode(Guid branchId) => "VAR-" + branchId.ToString("N")[..8].ToUpperInvariant();
+
+    public void SetActive(bool active) => IsActive = active;
 }

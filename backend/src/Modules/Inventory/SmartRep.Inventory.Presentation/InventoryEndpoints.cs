@@ -21,7 +21,7 @@ public sealed record LoadRequestBody(IReadOnlyList<QtyLine>? Lines, string? Note
 
 public sealed record ReasonBody(string Reason);
 
-public sealed record ReceiveBody(IReadOnlyList<QtyLine>? Lines, string? Note);
+public sealed record ReceiveBody(IReadOnlyList<QtyLine>? Lines, VarianceReason? VarianceReason, string? Note);
 
 public sealed record CountReviewBody(bool Approve, string? Note);
 
@@ -79,11 +79,8 @@ public static class InventoryEndpoints
                 (await h.Handle(c, ct)).ToCreated(id => $"/api/v1/inventory/transfers/{id}"))
             .RequirePermission(Permissions.Inventory.TransferExecute).WithSummary("تحويل بين موقعين أو إرجاع للمستودع");
         transfers.MapPost("{id:guid}/receive", async (Guid id, ReceiveBody b, ICommandHandler<ReceiveTransferCommand, TransferStatus> h, CancellationToken ct) =>
-                (await h.Handle(new ReceiveTransferCommand(id, b.Lines, b.Note), ct)).ToOk())
-            .RequirePermission(Permissions.Inventory.ReceiptConfirm).WithSummary("تأكيد الاستلام (النقص يبقى فرقاً بانتظار الاعتماد)");
-        transfers.MapPost("{id:guid}/settle", async (Guid id, ICommandHandler<SettleVarianceCommand> h, CancellationToken ct) =>
-                (await h.Handle(new SettleVarianceCommand(id), ct)).ToNoContent())
-            .RequirePermission(Permissions.Inventory.AdjustmentApprove).WithSummary("اعتماد فروق الاستلام (BR-02)");
+                (await h.Handle(new ReceiveTransferCommand(id, b.Lines, b.VarianceReason, b.Note), ct)).ToOk())
+            .RequirePermission(Permissions.Inventory.ReceiptConfirm).WithSummary("تأكيد الاستلام أو إعادة العدّ: الفرق بسببه، ضمن حد التسامح يُسوّى وفوقه يُرفع لمركز الاعتمادات");
 
         // ---------- الجرد ----------
         var counts = inv.MapGroup("counts");

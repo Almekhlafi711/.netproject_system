@@ -68,6 +68,38 @@ public sealed class StockPoster(IInventoryDbContext db)
         db.Movements.Add(posted.Value);
         return Result.Success();
     }
+
+    /// <summary>
+    /// تسوية فرق الاستلام (F5.5، D5.7): ما صُرف ولم يُستلم يُرحَّل على موقع «فروق التحويل» في فرع التحويل باسم المسؤول عنه،
+    /// فمجموع حركات التحويل صفر (الخارج = المستلم + الفرق)، ولا كمية بلا مالك. الموقع يُنشأ للفرع عند أول فرق.
+    /// </summary>
+    public async Task<Result> PostVarianceAsync(StockTransfer transfer, Actor by, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var code = StockLocation.TransferVarianceCode(transfer.BranchId);
+        var location = await db.Locations.IgnoreQueryFilters([SmartRep.Application.Abstractions.Data.QueryFilters.DataScope])
+            .FirstOrDefaultAsync(l => l.CompanyId == transfer.CompanyId && l.Code == code, cancellationToken);
+        if (location is null)
+        {
+            location = StockLocation.TransferVariance(transfer.CompanyId, transfer.BranchId);
+            db.Locations.Add(location);
+        }
+
+        var doc = new DocumentRef(transfer.Kind.ToString(), transfer.Id, transfer.Number);
+        foreach (var (product, qty) in transfer.VarianceLines)
+        {
+            var balance = await BalanceAsync(location, product.Id, cancellationToken);
+            var posted = StockLedger.Post(
+                location, balance, product, qty, MovementType.Variance, doc, nowUtc, by.Id, by.Name, transfer.ResponsibleId, transfer.ResponsibleName);
+            if (posted.IsFailure)
+            {
+                return Result.Failure(posted.Error);
+            }
+
+            db.Movements.Add(posted.Value);
+        }
+
+        return Result.Success();
+    }
 }
 
 /// <summary>تحويل أسطر الإدخال إلى أصناف بتكلفتها المعيارية الحالية من دليل المنتجات.</summary>

@@ -115,6 +115,7 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.Property(m => m.DocumentKind).HasMaxLength(20).IsRequired();
         builder.Property(m => m.DocumentNumber).HasMaxLength(40).IsRequired();
         builder.Property(m => m.ByName).HasMaxLength(200).IsRequired();
+        builder.Property(m => m.ResponsibleName).HasMaxLength(200);
         builder.Property(m => m.Type).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(m => new { m.LocationId, m.ProductId, m.OccurredAtUtc });
         builder.HasIndex(m => new { m.DocumentId });
@@ -148,10 +149,14 @@ internal sealed class StockTransferConfiguration : IEntityTypeConfiguration<Stoc
         builder.Property(t => t.ReceivedByName).HasMaxLength(200);
         builder.Property(t => t.SettledByName).HasMaxLength(200);
         builder.Property(t => t.ReceiveNote).HasMaxLength(500);
+        builder.Property(t => t.VarianceReason).HasConversion<string>().HasMaxLength(20);
+        builder.Property(t => t.ResponsibleName).HasMaxLength(200);
+        builder.Property(t => t.RecountNote).HasMaxLength(800);
         builder.Property(t => t.Notes).HasMaxLength(500);
         builder.Property(t => t.Kind).HasConversion<string>().HasMaxLength(20);
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
         builder.Ignore(t => t.VarianceQuantity);
+        builder.Ignore(t => t.VarianceLines);
         builder.HasIndex(t => new { t.CompanyId, t.Number }).IsUnique();
         builder.HasIndex(t => new { t.ToLocationId, t.Status });
         builder.HasMany(t => t.Lines).WithOne().HasForeignKey(l => l.StockTransferId).OnDelete(DeleteBehavior.Cascade);

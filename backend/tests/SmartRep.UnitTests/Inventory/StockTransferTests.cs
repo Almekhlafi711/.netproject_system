@@ -40,7 +40,7 @@ public sealed class StockTransferTests
     {
         var transfer = Loading();
 
-        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now.AddHours(1), null).IsSuccess.ShouldBeTrue();
+        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now.AddHours(1), null, null, 0).IsSuccess.ShouldBeTrue();
 
         transfer.Status.ShouldBe(TransferStatus.Received);
         transfer.Lines.ShouldAllBe(l => l.Received == l.Dispatched);
@@ -52,7 +52,7 @@ public sealed class StockTransferTests
     {
         var transfer = Loading(water: 10, juice: 4);
 
-        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, " كرتون تالف ").IsSuccess.ShouldBeTrue();
+        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, VarianceReason.DamagedOrLost, " كرتون تالف ", 0).IsSuccess.ShouldBeTrue();
 
         transfer.Status.ShouldBe(TransferStatus.PendingVariance);
         transfer.VarianceQuantity.ShouldBe(3);
@@ -66,7 +66,7 @@ public sealed class StockTransferTests
     {
         var transfer = Loading(water: 10);
 
-        var result = transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = received }, Rep, Now, null);
+        var result = transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = received }, Rep, Now, VarianceReason.DamagedOrLost, null, 0);
 
         result.Error.Code.ShouldBe("Inventory.ReceiveExceedsDispatched");
         transfer.Status.ShouldBe(TransferStatus.InTransit);
@@ -76,16 +76,16 @@ public sealed class StockTransferTests
     public void Receive_Twice_IsRejected()
     {
         var transfer = Loading();
-        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now, null);
+        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now, null, null, 0);
 
-        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now, null).Error.Code.ShouldBe("Inventory.InvalidStatus");
+        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now, null, null, 0).Error.Code.ShouldBe("Inventory.InvalidStatus");
     }
 
     [Fact]
     public void SettleVariance_ByTheReceiverOrTheDispatcher_IsRejected_BR02()
     {
         var transfer = Loading();
-        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, "ناقص");
+        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, VarianceReason.DamagedOrLost, "ناقص", 0);
 
         transfer.SettleVariance(Rep, Now).Error.Code.ShouldBe("BR-02.SelfApproval");
         transfer.SettleVariance(Keeper, Now).Error.Code.ShouldBe("BR-02.SelfApproval");
@@ -96,7 +96,7 @@ public sealed class StockTransferTests
     public void SettleVariance_ByAnotherPerson_SettlesIt()
     {
         var transfer = Loading();
-        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, "ناقص");
+        transfer.Receive(new Dictionary<Guid, decimal> { [Water.Id] = 7 }, Rep, Now, VarianceReason.DamagedOrLost, "ناقص", 0);
 
         transfer.SettleVariance(Supervisor, Now.AddHours(2)).IsSuccess.ShouldBeTrue();
 
@@ -108,7 +108,7 @@ public sealed class StockTransferTests
     public void SettleVariance_WithoutAVariance_IsRejected()
     {
         var transfer = Loading();
-        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now, null);
+        transfer.Receive(new Dictionary<Guid, decimal>(), Rep, Now, null, null, 0);
 
         transfer.SettleVariance(Supervisor, Now).Error.Code.ShouldBe("Inventory.InvalidStatus");
     }

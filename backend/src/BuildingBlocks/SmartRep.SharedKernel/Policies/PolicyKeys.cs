@@ -34,12 +34,13 @@ public static class PolicyCategories
     public const string Field = "field";
     public const string Planning = "planning";
     public const string Sales = "sales";
+    public const string Inventory = "inventory";
 
     /// <summary>إعدادات تشغيل النظام (UC-30، السيناريو 3.4.1.6: «السياسات التقنية كتكرار التتبع وفترات التنبؤ»).</summary>
     public static readonly IReadOnlySet<string> Technical = new HashSet<string>(StringComparer.Ordinal) { Security, Tracking, Forecast };
 
-    /// <summary>ضوابط العمل: حدود الاعتماد، والمصروف وتسامح الإغلاق، والخطط، والخصم والمرتجع.</summary>
-    public static readonly IReadOnlySet<string> Business = new HashSet<string>(StringComparer.Ordinal) { Approval, Field, Planning, Sales };
+    /// <summary>ضوابط العمل: حدود الاعتماد، والمصروف وتسامح الإغلاق، والخطط، والخصم والمرتجع، وتسامح فروق الاستلام.</summary>
+    public static readonly IReadOnlySet<string> Business = new HashSet<string>(StringComparer.Ordinal) { Approval, Field, Planning, Sales, Inventory };
 }
 
 /// <summary>
@@ -66,6 +67,9 @@ public static class PolicyKeys
     public const string ApprovalLevel2MaxAmount = "approval.level2.max_amount";
 
     public const string ExpenseAutoApproveMax = "field.expense.auto_approve_max";
+
+    /// <summary>حد التسامح في فرق الاستلام (% من الكمية المرسلة): ما دونه يُسوّى دون اعتماد، وصفر = كل فرق يُعتمد (F5.5، D5.4).</summary>
+    public const string InventoryReceiptTolerancePercent = "inventory.receipt.tolerance_percent";
     public const string ClosingCashTolerance = "field.closing.cash_tolerance";
 
     public const string RoutePlanRequiresApproval = "planning.route.require_approval";
@@ -99,6 +103,8 @@ public static class PolicyKeys
         new(ApprovalLevel2MaxAmount, "2000000", PolicyValueType.FractionalNumber, PolicyCategories.Approval, "أعلى مبلغ يعتمده مدير المبيعات؛ ما فوقه للمدير المالي أو العام (ريال)", 0, 1_000_000_000),
 
         // ----- المصروفات والإغلاق اليومي (FR-14) -----
+        new(InventoryReceiptTolerancePercent, "0", PolicyValueType.FractionalNumber, PolicyCategories.Inventory,
+            "حد التسامح في فرق استلام التحويل (% من المرسل): ما دونه يُسوّى دون اعتماد، وصفر يعني أن كل فرق يُعتمد", 0, 100),
         new(ExpenseAutoApproveMax, "10000", PolicyValueType.FractionalNumber, PolicyCategories.Field, "أعلى مصروف ميداني يُقبل دون اعتماد (ريال)", 0, 10_000_000),
         new(ClosingCashTolerance, "1000", PolicyValueType.FractionalNumber, PolicyCategories.Field, "فرق النقدية المسموح عند الإغلاق اليومي دون اعتماد المشرف (ريال)", 0, 10_000_000),
 

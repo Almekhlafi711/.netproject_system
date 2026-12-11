@@ -508,11 +508,25 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTime?>("RecountAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RecountNote")
+                        .HasMaxLength(800)
+                        .HasColumnType("nvarchar(800)");
+
                     b.Property<Guid?>("RepId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("RequestId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ResponsibleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ResponsibleName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -545,6 +559,10 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("VarianceReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId", "Number")
@@ -556,7 +574,9 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Transfers_Kind", "[Kind] IN (N'Loading', N'Transfer', N'Return')");
 
-                            t.HasCheckConstraint("CK_Transfers_Status", "[Status] IN (N'InTransit', N'Received', N'PendingVariance', N'Settled')");
+                            t.HasCheckConstraint("CK_Transfers_Status", "[Status] IN (N'InTransit', N'Received', N'PendingVariance', N'Settled', N'Recount')");
+
+                            t.HasCheckConstraint("CK_Transfers_VarianceReason", "[VarianceReason] IN (N'ShortDispatched', N'DamagedOrLost')");
                         });
                 });
 
@@ -730,7 +750,7 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Locations", "inv", t =>
                         {
-                            t.HasCheckConstraint("CK_Locations_Kind", "[Kind] IN (N'Warehouse', N'Van')");
+                            t.HasCheckConstraint("CK_Locations_Kind", "[Kind] IN (N'Warehouse', N'Van', N'Variance')");
                         });
                 });
 
@@ -796,6 +816,13 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RepId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("ResponsibleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ResponsibleName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<Guid?>("TeamId")
                         .HasColumnType("uniqueidentifier");
 
@@ -820,7 +847,7 @@ namespace SmartRep.Inventory.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Movements_Quantity", "[Quantity] <> 0");
 
-                            t.HasCheckConstraint("CK_Movements_Type", "[Type] IN (N'Opening', N'TransferOut', N'TransferIn', N'Sale', N'Return', N'Adjustment')");
+                            t.HasCheckConstraint("CK_Movements_Type", "[Type] IN (N'Opening', N'TransferOut', N'TransferIn', N'Sale', N'Return', N'Adjustment', N'Variance')");
                         });
                 });
 

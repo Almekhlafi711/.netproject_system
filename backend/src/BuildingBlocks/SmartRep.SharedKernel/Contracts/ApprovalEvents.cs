@@ -15,6 +15,9 @@ public static class ApprovalTypes
     public const string Custody = "Custody";
     public const string PartnerOrder = "PartnerOrder";
 
+    /// <summary>فرق استلام تحويل فوق حد التسامح: يُعتمد فيُسجَّل باسم المسؤول، أو يُرفض فيعود للعدّ (F5.5 / UC-16).</summary>
+    public const string TransferVariance = "TransferVariance";
+
     /// <summary>توصية وقائية مقبولة من مدير المبيعات تنتظر اعتماد المدير العام قبل تطبيقها (FR-31 / UC-35).</summary>
     public const string Recommendation = "Recommendation";
 }

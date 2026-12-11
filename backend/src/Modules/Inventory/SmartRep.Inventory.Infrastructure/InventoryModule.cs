@@ -26,6 +26,7 @@ public sealed class InventoryModule : IModule
         services.AddScoped<InventoryAccess>();
         services.AddScoped<StockPoster>();
         services.AddScoped<ProductResolver>();
+        services.AddScoped<SmartRep.Application.Abstractions.Approvals.IApprovalEffect, SmartRep.Inventory.Application.TransferVarianceApprovalEffect>();
         services.AddScoped<InventorySeeder>();
         services.AddScoped<SmartRep.Application.Abstractions.Directory.IVanStock, VanStock>();
         services.AddScoped<SmartRep.Application.Abstractions.Directory.IInventoryDirectory, InventoryDirectory>();

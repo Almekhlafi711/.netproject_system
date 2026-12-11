@@ -18,7 +18,7 @@ public sealed class InventoryTests(SmartRepApiFactory factory)
 
     private sealed record Line(Guid ProductId, decimal Quantity, decimal? Received, decimal? SystemQuantity, decimal? Difference);
 
-    private sealed record Transfer(Guid Id, string Status, decimal Variance, bool CanReceive, bool CanSettle, List<Line> Lines);
+    
 
     private sealed record Count(Guid Id, string Status, bool CanReview, List<Line> Lines);
 
@@ -59,16 +59,16 @@ public sealed class InventoryTests(SmartRepApiFactory factory)
         // 3) المندوب يستلم 7 فقط: يدخل سيارته 7، والفرق ينتظر الاعتماد
         var vanBefore = (await rep.GetFromJsonAsync<MyVan>("/api/v1/inventory/my-van", ct))!.Stock.SingleOrDefault(b => b.ProductId == item.ProductId)?.Quantity ?? 0;
         var received = await rep.PostAsJsonAsync($"/api/v1/inventory/transfers/{transferId}/receive",
-            new { lines = new[] { new { productId = item.ProductId, quantity = 7 } }, note = "كرتون تالف" }, ct);
+            new { lines = new[] { new { productId = item.ProductId, quantity = 7 } }, varianceReason = "DamagedOrLost", note = "كرتون تالف" }, ct);
         received.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await received.Content.ReadFromJsonAsync<string>(ct)).ShouldBe("PendingVariance");
         var van = await rep.GetFromJsonAsync<MyVan>("/api/v1/inventory/my-van", ct);
         van!.Stock.Single(b => b.ProductId == item.ProductId).Quantity.ShouldBe(vanBefore + 7);
 
-        // 4) المشرف يعتمد الفرق (BR-02: ليس المستلم)
-        var transfers = await supervisor.GetFromJsonAsync<List<Transfer>>("/api/v1/inventory/transfers?status=PendingVariance", ct);
-        transfers!.Single(t => t.Id == transferId).CanSettle.ShouldBeTrue();
-        (await supervisor.PostAsync($"/api/v1/inventory/transfers/{transferId}/settle", null, ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        // 4) المشرف يعتمد الفرق من مركز الاعتمادات (F5.5؛ BR-02: ليس المستلم)
+        var request = await ApprovalExecution.OpenedAsync(supervisor, transferId, ct);
+        (await supervisor.PostAsJsonAsync($"/api/v1/gov/approvals/{request.Id}/decide", new { decision = "Approve" }, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ApprovalExecution.WaitAsync(supervisor, transferId, ct)).Execution.ShouldBe("Executed");
 
         // 5) جرد أعمى: المندوب يعدّ أقل بـ 2، ولا يرى رصيد النظام
         var counted = vanBefore + 7 - 2;

@@ -49,7 +49,7 @@
 | `inventory.transfers.execute` | تحويل المخزون |  |  |  |  | ✓ |  |  |  |
 | `inventory.receipts.confirm` | تأكيد استلام المخزون | ✓ |  |  |  | ✓ |  |  |  |
 | `inventory.counts.perform` | جرد مخزون السيارة | ✓ |  |  |  |  |  |  |  |
-| `inventory.adjustments.approve` | اعتماد تسويات الجرد |  | ✓ |  |  |  |  |  |  |
+| `inventory.adjustments.approve` | اعتماد تسويات الجرد |  | ✓ | ✓ |  |  | ✓ |  |  |
 | **sales** | | | | | | | | | |
 | `sales.invoices.create` | إصدار فواتير البيع | ✓ |  |  |  |  |  |  |  |
 | `sales.documents.read` | عرض المستندات | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |
@@ -84,7 +84,7 @@
 | `integration.connectors.manage` | إدارة موصّلات التكامل |  |  |  |  |  |  |  | ✓ |
 | `integration.clients.manage` | إدارة عملاء الـ API الخارجيين |  |  |  |  |  |  |  | ✓ |
 | `integration.sync.read` | متابعة المزامنة مع أنظمة الشركة وطابور الإرسال |  |  |  |  |  |  |  | ✓ |
-| **المجموع** | | 17 | 24 | 35 | 16 | 9 | 26 | 7 | 5 |
+| **المجموع** | | 17 | 24 | 36 | 16 | 9 | 27 | 7 | 5 |
 
 ## 2. فصل المهام
 
@@ -115,7 +115,7 @@
 
 ## 4. نقاط الـ API المحمية بصلاحية
 
-205 نقطة من 224. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
+204 نقطة من 223. «أو» = تكفي إحدى الصلاحيات؛ وتعدد السطور في الخانة = يلزم الجميع.
 
 ### `archive`
 
@@ -277,7 +277,7 @@
 | GET | `/api/v1/inventory/balances` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
 | GET | `/api/v1/inventory/counts` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
 | POST | `/api/v1/inventory/counts` | `inventory.counts.perform` | مندوب المبيعات |
-| POST | `/api/v1/inventory/counts/{id:guid}/review` | `inventory.adjustments.approve` | المشرف الميداني |
+| POST | `/api/v1/inventory/counts/{id:guid}/review` | `inventory.adjustments.approve` | المشرف الميداني، مدير المبيعات، المدير العام |
 | GET | `/api/v1/inventory/locations` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
 | POST | `/api/v1/inventory/locations` | `inventory.transfers.execute` | أمين المستودع |
 | GET | `/api/v1/inventory/movements` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
@@ -291,7 +291,6 @@
 | GET | `/api/v1/inventory/transfers` | `inventory.stock.read` | مندوب المبيعات، المشرف الميداني، مدير المبيعات، أمين المستودع، المدير العام |
 | POST | `/api/v1/inventory/transfers` | `inventory.transfers.execute` | أمين المستودع |
 | POST | `/api/v1/inventory/transfers/{id:guid}/receive` | `inventory.receipts.confirm` | مندوب المبيعات، أمين المستودع |
-| POST | `/api/v1/inventory/transfers/{id:guid}/settle` | `inventory.adjustments.approve` | المشرف الميداني |
 
 ### `notify`
 

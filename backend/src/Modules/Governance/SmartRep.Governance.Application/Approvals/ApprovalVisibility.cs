@@ -9,7 +9,7 @@ namespace SmartRep.Governance.Application.Approvals;
 public sealed record ApprovalViewer(Guid UserId, Guid? CompanyId, Guid? BranchId, Guid? TeamId, int Level, bool CanDecide, IReadOnlyList<string> BlockedTypes)
 {
     /// <summary>الأنواع التي يشترط القرار فيها صلاحية فوق «البت في الاعتمادات» (<see cref="ApprovalAuthority.DecisionPermission"/>).</summary>
-    private static readonly string[] TypesWithOwnPermission = [ApprovalTypes.DailyClosing, ApprovalTypes.Recommendation];
+    private static readonly string[] TypesWithOwnPermission = [ApprovalTypes.DailyClosing, ApprovalTypes.Recommendation, ApprovalTypes.TransferVariance];
 
     public static ApprovalViewer Of(ICurrentUser user) => new(
         user.UserId, user.Scope.CompanyId, user.Scope.BranchId, user.Scope.TeamId, ApprovalAuthority.LevelOf(user.Roles),

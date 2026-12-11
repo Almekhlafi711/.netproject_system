@@ -258,7 +258,8 @@ public static class Permissions
                 Organization.Read, Organization.Manage, Catalog.Read, Catalog.CostRead, Catalog.PricesManage,
                 Customers.Read, Customers.Manage, Customers.Assign, Customers.ProspectReview, Customers.PartnersManage,
                 Planning.Read, Planning.Manage, Planning.Approve, Planning.TargetsManage,
-                Field.TrackingRead, Field.CustodyManage, Field.ClosingApprove, Inventory.Read, Sales.Read, Sales.ReceivablesRead, Sales.CreditNoteIssue,
+                Field.TrackingRead, Field.CustodyManage, Field.ClosingApprove, Inventory.Read, Inventory.AdjustmentApprove, Sales.Read, Sales.ReceivablesRead,
+                Sales.CreditNoteIssue,
                 Governance.ApprovalsDecide, Profitability.Read, Profitability.AlertsReceive,
                 Profitability.RecommendationsDecide, Organization.TeamsAssign, Distribution.Read, Distribution.Manage,
                 Notifications.Messages, Notifications.Broadcast, Notifications.NotesWrite, Notifications.NotesRead, Archive.Read, Archive.Manage, Archive.Review,
@@ -278,7 +279,7 @@ public static class Permissions
             [Roles.GeneralManager] =
             [
                 Organization.Read, Catalog.Read, Catalog.CostRead, Customers.Read, Planning.Read, Planning.Approve,
-                Field.TrackingRead, Field.ClosingApprove, Inventory.Read, Sales.Read, Sales.ReceivablesRead,
+                Field.TrackingRead, Field.ClosingApprove, Inventory.Read, Inventory.AdjustmentApprove, Sales.Read, Sales.ReceivablesRead,
                 Governance.ApprovalsDecide, Governance.PoliciesBusiness, Profitability.Read, Profitability.AlertsReceive,
                 Profitability.RecommendationsDecide, Organization.TeamsAssign, Distribution.Read,
                 Notifications.Messages, Notifications.Broadcast, Notifications.NotesRead, Archive.Read, Archive.Review, Archive.Override,

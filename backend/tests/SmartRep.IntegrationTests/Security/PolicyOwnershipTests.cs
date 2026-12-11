@@ -14,7 +14,7 @@ namespace SmartRep.IntegrationTests.Security;
 [Collection(ApiCollection.Name)]
 public sealed class PolicyOwnershipTests(SmartRepApiFactory factory)
 {
-    private static readonly string[] Business = ["approval", "field", "planning", "sales"];
+    private static readonly string[] Business = ["approval", "field", "inventory", "planning", "sales"];
     private static readonly string[] Technical = ["forecast", "security", "tracking"];
 
     private sealed record Policy(string Key, string Value, string Category);

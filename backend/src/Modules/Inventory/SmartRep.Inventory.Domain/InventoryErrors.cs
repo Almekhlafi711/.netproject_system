@@ -33,6 +33,15 @@ public static class InventoryErrors
     public static readonly Error SelfApproval = Error.BusinessRule(
         "BR-02.SelfApproval", "لا يعتمد المستخدم فروق جرد أو استلام سجّلها بنفسه، ولا يعتمد المندوب تسوية فروق عهدته.");
 
+    public static readonly Error VarianceReasonRequired = Error.Validation(
+        "Inventory.VarianceReasonRequired", "حدد سبب فرق الاستلام (نقص في الصرف، أو تلف/فقد في الطريق): به يُعرف المسؤول عن الكمية.");
+
+    public static readonly Error RecountBelowReceived = Error.Validation(
+        "Inventory.RecountBelowReceived", "إعادة العدّ لا تقل عما استُلم من قبل: ما دخل الموقع لا يخرج إلا بحركة.");
+
+    public static readonly Error VarianceLocationLocked = Error.BusinessRule(
+        "Inventory.VarianceLocationLocked", "موقع «فروق التحويل» تُرحَّل عليه فروق الاستلام المعتمدة وحدها: لا يُحوَّل منه أو إليه ولا يُجرد.");
+
     public static readonly Error ReasonRequired = Error.Validation("Inventory.ReasonRequired", "السبب مطلوب.");
 
     public static readonly Error NotYourVan = Error.Forbidden("Inventory.NotYourVan", "تطلب وتجرد سيارتك فقط.");

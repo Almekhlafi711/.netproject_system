@@ -5741,7 +5741,7 @@
         "tags": [
           "Inventory"
         ],
-        "summary": "تأكيد الاستلام (النقص يبقى فرقاً بانتظار الاعتماد)",
+        "summary": "تأكيد الاستلام أو إعادة العدّ: الفرق بسببه، ضمن حد التسامح يُسوّى وفوقه يُرفع لمركز الاعتمادات",
         "parameters": [
           {
             "name": "id",
@@ -5774,31 +5774,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/v1/inventory/transfers/{id}/settle": {
-      "post": {
-        "tags": [
-          "Inventory"
-        ],
-        "summary": "اعتماد فروق الاستلام (BR-02)",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
           }
         }
       }
@@ -17114,7 +17089,8 @@
       "LocationKind": {
         "enum": [
           "Warehouse",
-          "Van"
+          "Van",
+          "Variance"
         ]
       },
       "LocationSummary": {
@@ -17620,7 +17596,8 @@
           "TransferIn",
           "Sale",
           "Return",
-          "Adjustment"
+          "Adjustment",
+          "Variance"
         ]
       },
       "MoveRepRequest": {
@@ -24043,6 +24020,7 @@
       "ReceiveBody": {
         "required": [
           "lines",
+          "varianceReason",
           "note"
         ],
         "type": "object",
@@ -24055,6 +24033,16 @@
             "items": {
               "$ref": "#/components/schemas/QtyLine"
             }
+          },
+          "varianceReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VarianceReason"
+              }
+            ]
           },
           "note": {
             "type": [
@@ -27998,9 +27986,11 @@
           "receiveNote",
           "settledByName",
           "variance",
+          "varianceReason",
+          "responsibleName",
+          "recountNote",
           "notes",
           "canReceive",
-          "canSettle",
           "lines"
         ],
         "type": "object",
@@ -28081,6 +28071,28 @@
             ],
             "format": "double"
           },
+          "varianceReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VarianceReason"
+              }
+            ]
+          },
+          "responsibleName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recountNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "notes": {
             "type": [
               "null",
@@ -28088,9 +28100,6 @@
             ]
           },
           "canReceive": {
-            "type": "boolean"
-          },
-          "canSettle": {
             "type": "boolean"
           },
           "lines": {
@@ -28106,7 +28115,8 @@
           "InTransit",
           "Received",
           "PendingVariance",
-          "Settled"
+          "Settled",
+          "Recount"
         ]
       },
       "TripDetail": {
@@ -28646,6 +28656,13 @@
             "type": "boolean"
           }
         }
+      },
+      "VarianceReason": {
+        "enum": [
+          "ShortDispatched",
+          "DamagedOrLost",
+          null
+        ]
       },
       "VisitOutcome": {
         "enum": [
