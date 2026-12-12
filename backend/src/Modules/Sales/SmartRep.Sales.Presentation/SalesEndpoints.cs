@@ -69,7 +69,7 @@ public static class SalesEndpoints
             .RequirePermission(Permissions.Sales.Read).WithSummary("الفاتورة كاملة مع سجل التسديد والمرتجعات");
         invoices.MapPost("", async (CreateInvoiceCommand c, ICommandHandler<CreateInvoiceCommand, InvoiceResult> h, CancellationToken ct) =>
                 (await h.Handle(c, ct)).ToCreated(r => $"/api/v1/sales/invoices/{r.Id}"))
-            .RequirePermission(Permissions.Sales.InvoiceCreate).AddEndpointFilter<IdempotencyFilter>()
+            .RequirePermission(Permissions.Sales.InvoiceCreate).AddEndpointFilter<IdempotencyFilter>().WithMetadata(DocumentIdentityMetadata.Instance)
             .WithSummary("البيع الميداني: ترحيل فوري برقم رسمي، أو إيقاف بانتظار الاعتماد (BR-06)");
         invoices.MapPost("{id:guid}/approve", async (Guid id, DecisionBody b, ICommandHandler<ApproveInvoiceCommand, DecisionResult> h, CancellationToken ct) =>
                 (await h.Handle(new ApproveInvoiceCommand(id, b.Note), ct)).ToOk())
@@ -100,7 +100,7 @@ public static class SalesEndpoints
             .RequirePermission(Permissions.Sales.Read).WithSummary("سند القبض مع توزيعه على الفواتير");
         receipts.MapPost("", async (CreateReceiptCommand c, ICommandHandler<CreateReceiptCommand, ReceiptResult> h, CancellationToken ct) =>
                 (await h.Handle(c, ct)).ToCreated(r => $"/api/v1/sales/receipts/{r.Id}"))
-            .RequirePermission(Permissions.Sales.CollectionCreate).AddEndpointFilter<IdempotencyFilter>()
+            .RequirePermission(Permissions.Sales.CollectionCreate).AddEndpointFilter<IdempotencyFilter>().WithMetadata(DocumentIdentityMetadata.Instance)
             .WithSummary("سند قبض موزع على الفواتير بمطابقة كاملة (BR-08)");
 
         sales.MapGet("customers/{id:guid}/open-invoices", async (Guid id, IQueryHandler<GetOpenInvoicesQuery, CustomerOpenItems> h, CancellationToken ct) =>
@@ -120,7 +120,7 @@ public static class SalesEndpoints
             .RequirePermission(Permissions.Sales.Read).WithSummary("المرتجعات");
         returns.MapPost("", async (CreateReturnCommand c, ICommandHandler<CreateReturnCommand, Guid> h, CancellationToken ct) =>
                 (await h.Handle(c, ct)).ToCreated(id => $"/api/v1/sales/returns/{id}"))
-            .RequirePermission(Permissions.Sales.ReturnCreate).AddEndpointFilter<IdempotencyFilter>()
+            .RequirePermission(Permissions.Sales.ReturnCreate).AddEndpointFilter<IdempotencyFilter>().WithMetadata(DocumentIdentityMetadata.Instance)
             .WithSummary("طلب مرتجع مرتبط بالفاتورة الأصلية (FR-12)");
         returns.MapPost("{id:guid}/approve", async (Guid id, DecisionBody b, ICommandHandler<ApproveReturnCommand, DecisionResult> h, CancellationToken ct) =>
                 (await h.Handle(new ApproveReturnCommand(id, b.Note), ct)).ToOk())

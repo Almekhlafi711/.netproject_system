@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAction } from "../../lib/use-action";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, FileMinus2, FileText, Printer, ReceiptText, RotateCcw, ShieldAlert, TrendingUp, Undo2, X } from "lucide-react";
@@ -15,7 +15,7 @@ import { Skeleton } from "../../components/ui/motion";
 import { toast } from "../../components/ui/toast";
 import { useCollect, useOpenInvoice, useOpenReceipt } from "./sales-nav";
 import {
-  decisionText, invoiceStatusInfo, methodInfo, money, newIdempotencyKey, paymentInfo, pct, qty, reasonsOf, returnStatusInfo, salesApi, type InvoiceDetail,
+  decisionText, invoiceStatusInfo, methodInfo, money, newDocumentId, newIdempotencyKey, paymentInfo, pct, qty, reasonsOf, returnStatusInfo, salesApi, type InvoiceDetail,
   type ItemCondition,
 } from "./sales-api";
 
@@ -422,19 +422,23 @@ export function ReasonModal({ open, title, onClose, onSubmit }: { open: boolean;
 function ReturnModal({ invoice, onClose }: { invoice: InvoiceDetail | null; onClose: () => void }) {
   const [lines, setLines] = useState<Record<string, { quantity: number; condition: ItemCondition }>>({});
   const [reason, setReason] = useState("");
-  const key = useMemo(() => newIdempotencyKey(), [invoice?.id, JSON.stringify(lines), reason]); // eslint-disable-line react-hooks/exhaustive-deps
+  // هوية طلب المرتجع ثابتة حتى ينجح أو تُفتح فاتورة أخرى (F7.1)
+  const [documentId, setDocumentId] = useState(newDocumentId);
+  useEffect(() => setDocumentId(newDocumentId()), [invoice?.id]);
+  const key = useMemo(() => newIdempotencyKey(), [documentId, invoice?.id, JSON.stringify(lines), reason]); // eslint-disable-line react-hooks/exhaustive-deps
   const presets = ["تلف في العبوات", "قرب انتهاء الصلاحية", "خطأ في الطلب", "بضاعة لم تُبع (اتفاق)"];
   const selected = Object.entries(lines).filter(([, l]) => l.quantity > 0);
   const total = invoice ? selected.reduce((s, [id, l]) => s + l.quantity * (invoice.lines.find((x) => x.productId === id)?.unitGross ?? 0), 0) : 0;
 
   const save = useAction({
-    run: () => salesApi.createReturn({ invoiceId: invoice!.id, reason, lines: selected.map(([productId, l]) => ({ productId, ...l })) }, key),
+    run: () => salesApi.createReturn({ documentId, invoiceId: invoice!.id, reason, lines: selected.map(([productId, l]) => ({ productId, ...l })) }, key),
     success: () => ["أُرسل المرتجع للاعتماد", "عند اعتماده يعود السليم لسيارتك ويُعدَّل رصيد العميل."],
     failure: "تعذر تسجيل المرتجع",
     invalidate: [["sales"]],
     onSuccess: () => {
       setLines({});
       setReason("");
+      setDocumentId(newDocumentId());
       onClose();
     },
   });

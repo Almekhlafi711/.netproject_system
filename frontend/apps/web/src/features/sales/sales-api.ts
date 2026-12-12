@@ -50,6 +50,12 @@ export const pct = (n: number | null | undefined) => (n == null ? "—" : `${fmt
 
 /** مفتاح عدم التكرار (NFR-12): واحد لكل محاولة ترحيل، ويبقى نفسه عند إعادة الإرسال. */
 export const newIdempotencyKey = () => crypto.randomUUID();
+
+/**
+ * هوية المستند (F7.1): تُولَّد مرة لكل فاتورة أو سند أو مرتجع، وتبقى ثابتة مع كل إعادة إرسال وإن تغيّر مفتاح الطلب، فلا يُنشأ
+ * المستند مرتين. تتجدد فقط بعد نجاحه أو بدء مستند آخر؛ وإن عُدّل المحتوى بعد إرسال غامض النتيجة رفضه الخادم بدل تكراره.
+ */
+export const newDocumentId = () => crypto.randomUUID();
 const keyed = (key: string) => ({ "Idempotency-Key": key });
 
 // ---------- البيع ----------
@@ -201,7 +207,7 @@ export const salesApi = {
     api.get<InvoiceList>(`/api/v1/sales/invoices?${qs({ pageSize: 20, ...q })}`),
   pendingInvoices: () => api.get<PendingInvoice[]>("/api/v1/sales/invoices/pending"),
   invoice: (id: string) => api.get<InvoiceDetail>(`/api/v1/sales/invoices/${id}`),
-  createInvoice: (body: { customerId: string; paymentType: PaymentType; lines: SaleLine[]; notes?: string | null }, key: string) =>
+  createInvoice: (body: { documentId: string; customerId: string; paymentType: PaymentType; lines: SaleLine[]; notes?: string | null }, key: string) =>
     api.post<InvoiceResult>("/api/v1/sales/invoices", body, keyed(key)),
   approveInvoice: (id: string, note?: string | null) => api.post<EngineDecision>(`/api/v1/sales/invoices/${id}/approve`, { note }),
   rejectInvoice: (id: string, reason: string) => api.post<EngineDecision>(`/api/v1/sales/invoices/${id}/reject`, { reason }),
@@ -211,14 +217,14 @@ export const salesApi = {
   receipts: (q: { page: number; search?: string; method?: string; customerId?: string; includeAutomatic?: boolean; from?: string; to?: string }) =>
     api.get<ReceiptList>(`/api/v1/sales/receipts?${qs({ pageSize: 20, ...q })}`),
   receipt: (id: string) => api.get<ReceiptDetail>(`/api/v1/sales/receipts/${id}`),
-  createReceipt: (body: { customerId: string; amount: number; method: PaymentMethod; reference?: string | null; allocations?: { invoiceId: string; amount: number }[]; notes?: string | null }, key: string) =>
+  createReceipt: (body: { documentId: string; customerId: string; amount: number; method: PaymentMethod; reference?: string | null; allocations?: { invoiceId: string; amount: number }[]; notes?: string | null }, key: string) =>
     api.post<{ id: string; number: string }>("/api/v1/sales/receipts", body, keyed(key)),
   openInvoices: (customerId: string) => api.get<CustomerOpenItems>(`/api/v1/sales/customers/${customerId}/open-invoices`),
   statement: (customerId: string, from?: string, to?: string) => api.get<CustomerStatement>(`/api/v1/sales/customers/${customerId}/statement?${qs({ from, to })}`),
   receivables: (search?: string, onlyOverdue?: boolean) => api.get<ReceivablesReport>(`/api/v1/sales/receivables?${qs({ search, onlyOverdue })}`),
 
   returns: (status?: string, invoiceId?: string) => api.get<ReturnRow[]>(`/api/v1/sales/returns?${qs({ status, invoiceId })}`),
-  createReturn: (body: { invoiceId: string; reason: string; lines: { productId: string; quantity: number; condition: ItemCondition }[] }, key: string) =>
+  createReturn: (body: { documentId: string; invoiceId: string; reason: string; lines: { productId: string; quantity: number; condition: ItemCondition }[] }, key: string) =>
     api.post<string>("/api/v1/sales/returns", body, keyed(key)),
   approveReturn: (id: string, note?: string | null) => api.post<EngineDecision>(`/api/v1/sales/returns/${id}/approve`, { note }),
   rejectReturn: (id: string, reason: string) => api.post<EngineDecision>(`/api/v1/sales/returns/${id}/reject`, { reason }),

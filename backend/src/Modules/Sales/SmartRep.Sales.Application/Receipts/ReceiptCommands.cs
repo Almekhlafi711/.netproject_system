@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Sales.Application.Abstractions;
@@ -20,14 +21,17 @@ public sealed record AllocationInput(Guid InvoiceId, decimal Amount);
 
 public sealed record ReceiptResult(Guid Id, string Number);
 
+/// <summary>DocumentId: هوية السند يولّدها الجهاز مرة لكل تحصيل ويعيدها مع كل إعادة إرسال (F7.1).</summary>
 public sealed record CreateReceiptCommand(
-    Guid CustomerId, decimal Amount, PaymentMethod Method, string? Reference, IReadOnlyList<AllocationInput>? Allocations, string? Notes) : ICommand<ReceiptResult>;
+    Guid CustomerId, decimal Amount, PaymentMethod Method, string? Reference, IReadOnlyList<AllocationInput>? Allocations, string? Notes,
+    Guid DocumentId) : ICommand<ReceiptResult>;
 
 internal sealed class CreateReceiptValidator : AbstractValidator<CreateReceiptCommand>
 {
     public CreateReceiptValidator()
     {
         RuleFor(c => c.CustomerId).NotEmpty();
+        RuleFor(c => c.DocumentId).NotEmpty().WithMessage("معرّف المستند مطلوب: يولّده الجهاز لكل سند ويعيده مع كل إعادة.");
         RuleFor(c => c.Amount).GreaterThan(0).WithMessage("المبلغ أكبر من صفر.").LessThanOrEqualTo(1_000_000_000);
         RuleFor(c => c.Method).IsInEnum();
         RuleFor(c => c.Reference).NotEmpty().When(c => c.Method != PaymentMethod.Cash).WithMessage("أدخل رقم الشيك أو مرجع الحوالة.").MaximumLength(60);
@@ -42,6 +46,13 @@ internal sealed class CreateReceiptHandler(
 {
     public async Task<Result<ReceiptResult>> Handle(CreateReceiptCommand command, CancellationToken cancellationToken)
     {
+        // F7.1: السند نفسه أُرسل من قبل ← يُعاد كما هو، فلا يُخفَّض الدين مرتين
+        var identity = SalesDocuments.Identity(command.DocumentId, command with { DocumentId = Guid.Empty });
+        if (await ExistingAsync(identity, cancellationToken) is { } existing)
+        {
+            return existing;
+        }
+
         // BR-10: لا تحصيل ميداني خارج رحلة مفتوحة
         if (access.IsRep && !await field.HasOpenTripAsync(access.UserId, cancellationToken))
         {
@@ -59,6 +70,11 @@ internal sealed class CreateReceiptHandler(
 
         return await uow.InTransactionAsync(async _ =>
         {
+            if (await ExistingAsync(identity, cancellationToken) is { } raced)
+            {
+                return raced;
+            }
+
             var open = await Receivables.OpenInvoices(db, snapshot.Id).ToListAsync(cancellationToken);
             var debt = open.Sum(i => i.Balance);
             if (debt <= 0)
@@ -90,7 +106,7 @@ internal sealed class CreateReceiptHandler(
             var number = await uow.NextNumberAsync("RCP", snapshot.BranchId, cancellationToken);
             var created = Receipt.Create(
                 number, snapshot, access.Seller, command.Amount, command.Method, command.Reference, allocations, clock.Today, clock.UtcNow,
-                visit?.CustomerId == snapshot.Id ? visit.VisitId : null, command.Notes);
+                visit?.CustomerId == snapshot.Id ? visit.VisitId : null, command.Notes, document: identity);
             if (created.IsFailure)
             {
                 return created.Error;
@@ -100,5 +116,21 @@ internal sealed class CreateReceiptHandler(
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success(new ReceiptResult(created.Value.Id, created.Value.Number));
         }, cancellationToken);
+    }
+
+    private async Task<Result<ReceiptResult>?> ExistingAsync(DocumentIdentity identity, CancellationToken cancellationToken)
+    {
+        var found = await db.Receipts.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(r => r.DocumentId == identity.Id)
+            .Select(r => new { r.Id, r.RepId, r.SourceHash, r.Number })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return null;
+        }
+
+        return SalesDocuments.IsSame(found.RepId, found.SourceHash, access.UserId, identity)
+            ? new ReceiptResult(found.Id, found.Number)
+            : SalesErrors.DocumentIdReused;
     }
 }

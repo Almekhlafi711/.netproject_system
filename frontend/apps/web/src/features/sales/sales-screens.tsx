@@ -23,7 +23,7 @@ import { toast } from "../../components/ui/toast";
 import { ReasonModal } from "./documents";
 import { collectRequest, useCollect, useOpenInvoice, useOpenPos, useOpenReceipt, useOpenStatement } from "./sales-nav";
 import {
-  decisionText, invoiceStatusInfo, methodInfo, money, sum, newIdempotencyKey, paymentInfo, pct, qty, reasonsOf, returnStatusInfo, salesApi, type InvoiceRow,
+  decisionText, invoiceStatusInfo, methodInfo, money, sum, newDocumentId, newIdempotencyKey, paymentInfo, pct, qty, reasonsOf, returnStatusInfo, salesApi, type InvoiceRow,
   type OpenInvoice, type PaymentMethod, type ReceiptRow, type ReceivableRow,
 } from "./sales-api";
 
@@ -209,11 +209,13 @@ function ReceiptModal({ target, onClose }: { target: { customerId?: string; cust
   const [method, setMethod] = useState<PaymentMethod>("Cash");
   const [reference, setReference] = useState("");
   const [manual, setManual] = useState<Record<string, number> | null>(null);
+  // هوية السند ثابتة طوال هذا السند وإعاداته، وتتجدد مع كل سند جديد (F7.1)
+  const [documentId, setDocumentId] = useState(newDocumentId);
 
   useEffect(() => {
     if (!target) return;
     setCustomer(target.customerId ? { id: target.customerId, name: target.customerName ?? "" } : null);
-    setSearch(""); setMethod("Cash"); setReference(""); setManual(null); setAmount(0);
+    setSearch(""); setMethod("Cash"); setReference(""); setManual(null); setAmount(0); setDocumentId(newDocumentId());
   }, [target]);
 
   const debtors = useQuery({ queryKey: ["sales", "receivables", "picker"], queryFn: () => salesApi.receivables(), enabled: !!target && !customer });
@@ -233,11 +235,11 @@ function ReceiptModal({ target, onClose }: { target: { customerId?: string; cust
   const allocation = manual ?? auto;
   const allocated = Object.values(allocation).reduce((s, v) => s + v, 0);
   const matches = Math.round(allocated * 100) === Math.round(amount * 100) && amount > 0;
-  const key = useMemo(() => newIdempotencyKey(), [customer?.id, amount, method, reference, JSON.stringify(allocation)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = useMemo(() => newIdempotencyKey(), [documentId, customer?.id, amount, method, reference, JSON.stringify(allocation)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = useAction({
     run: () => salesApi.createReceipt({
-      customerId: customer!.id, amount, method, reference: reference || null,
+      documentId, customerId: customer!.id, amount, method, reference: reference || null,
       allocations: Object.entries(allocation).filter(([, v]) => v > 0).map(([invoiceId, v]) => ({ invoiceId, amount: v })),
     }, key),
     success: (r) => [`رُحّل سند القبض ${r.number}`, "خُفّضت ذمة العميل وحُدّثت حالة فواتيره."],

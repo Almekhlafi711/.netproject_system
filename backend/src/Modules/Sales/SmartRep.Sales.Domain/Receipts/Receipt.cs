@@ -31,6 +31,15 @@ public sealed class Receipt : AuditableAggregateRoot
     {
     }
 
+    /// <summary>
+    /// هوية المستند التجاري (F7.1): يولّدها الجهاز للسند وتبقى ثابتة مع كل إعادة، بقيد فريد (الشركة، المعرّف). السند
+    /// التلقائي للفاتورة النقدية يأخذ معرّفه هو.
+    /// </summary>
+    public Guid DocumentId { get; private set; }
+
+    /// <summary>بصمة محتوى السند كما أُرسل أول مرة. فارغة للسند التلقائي.</summary>
+    public string? SourceHash { get; private set; }
+
     public string Number { get; private set; } = null!;
 
     public Guid CompanyId { get; private set; }
@@ -85,7 +94,8 @@ public sealed class Receipt : AuditableAggregateRoot
         DateTime nowUtc,
         Guid? visitId,
         string? notes,
-        bool automatic = false)
+        bool automatic = false,
+        DocumentIdentity? document = null)
     {
         amount = Money.Round(amount, Money.DisplayScale);
         if (amount <= 0)
@@ -115,6 +125,7 @@ public sealed class Receipt : AuditableAggregateRoot
         var receipt = new Receipt(SequentialGuid.New())
         {
             Number = number,
+            SourceHash = document?.SourceHash,
             CompanyId = customer.CompanyId,
             BranchId = customer.BranchId,
             TeamId = collector.TeamId,
@@ -132,6 +143,7 @@ public sealed class Receipt : AuditableAggregateRoot
             IsAutomatic = automatic,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };
+        receipt.DocumentId = document?.Id ?? receipt.Id;
 
         foreach (var (invoice, allocated) in lines)
         {

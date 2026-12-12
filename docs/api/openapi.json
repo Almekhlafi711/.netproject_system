@@ -12601,7 +12601,8 @@
           "customerId",
           "paymentType",
           "lines",
-          "notes"
+          "notes",
+          "documentId"
         ],
         "type": "object",
         "properties": {
@@ -12623,6 +12624,10 @@
               "null",
               "string"
             ]
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -12844,7 +12849,8 @@
           "method",
           "reference",
           "allocations",
-          "notes"
+          "notes",
+          "documentId"
         ],
         "type": "object",
         "properties": {
@@ -12883,6 +12889,10 @@
               "null",
               "string"
             ]
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -12890,7 +12900,8 @@
         "required": [
           "invoiceId",
           "lines",
-          "reason"
+          "reason",
+          "documentId"
         ],
         "type": "object",
         "properties": {
@@ -12906,6 +12917,10 @@
           },
           "reason": {
             "type": "string"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

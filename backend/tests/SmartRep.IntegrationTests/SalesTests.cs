@@ -72,7 +72,7 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         var at = new { latitude = customer.Latitude!.Value, longitude = customer.Longitude!.Value, accuracyMeters = 8.0, isMocked = false };
 
         // BR-10: لا بيع بلا رحلة وزيارة مفتوحة للعميل
-        var noVisit = await PostKeyed(rep, "/api/v1/sales/invoices", new { customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = Guid.NewGuid(), quantity = 1, discountPercent = 0 } } }, ct);
+        var noVisit = await PostKeyed(rep, "/api/v1/sales/invoices", new { documentId = Guid.NewGuid(), customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = Guid.NewGuid(), quantity = 1, discountPercent = 0 } } }, ct);
         noVisit.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
 
         (await rep.PostAsJsonAsync("/api/v1/field/me/trip/start", new { position = at }, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -86,7 +86,7 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         var vanBefore = item.VanQuantity;
 
         // 1) بيع نقدي: رقم رسمي + سند قبض تلقائي + خصم المخزون في المعاملة نفسها
-        var cashBody = new { customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = item.ProductId, quantity = 2, discountPercent = 0 } } };
+        var cashBody = new { documentId = Guid.NewGuid(), customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = item.ProductId, quantity = 2, discountPercent = 0 } } };
         (await rep.PostAsJsonAsync("/api/v1/sales/invoices", cashBody, ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest); // بلا مفتاح عدم التكرار
         var key = Guid.NewGuid().ToString();
         var cash = await PostKeyed(rep, "/api/v1/sales/invoices", cashBody, ct, key);
@@ -105,7 +105,7 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         paid!.Balance.ShouldBe(0);
 
         // 2) BR-05: سعر دون الحد الأدنى مرفوض نهائياً
-        var below = await PostKeyed(rep, "/api/v1/sales/invoices", new { customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = item.ProductId, quantity = 1, discountPercent = 15 } } }, ct);
+        var below = await PostKeyed(rep, "/api/v1/sales/invoices", new { documentId = Guid.NewGuid(), customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = item.ProductId, quantity = 1, discountPercent = 15 } } }, ct);
         below.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
 
         // 3) BR-06: خصم يتجاوز صلاحية المندوب ← بانتظار الاعتماد، بلا رقم ولا أثر مخزني
@@ -121,7 +121,7 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         Created? pending;
         try
         {
-            pending = await (await PostKeyed(rep, "/api/v1/sales/invoices", new { customerId = customer.Id, paymentType = "Credit", lines = new[] { new { productId = item.ProductId, quantity = 1, discountPercent = discount } } }, ct))
+            pending = await (await PostKeyed(rep, "/api/v1/sales/invoices", new { documentId = Guid.NewGuid(), customerId = customer.Id, paymentType = "Credit", lines = new[] { new { productId = item.ProductId, quantity = 1, discountPercent = discount } } }, ct))
                 .Content.ReadFromJsonAsync<Created>(ct);
             var early = await supervisor.PostAsJsonAsync($"/api/v1/sales/invoices/{pending!.Id}/approve", new { note = (string?)null }, ct);
             early.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -150,17 +150,17 @@ public sealed class SalesTests(SmartRepApiFactory factory)
         // 4) BR-08: توزيع لا يساوي المبلغ مرفوض، والمطابق يُرحَّل ويخفّض رصيد الفاتورة
         var credit = await rep.GetFromJsonAsync<Invoice>($"/api/v1/sales/invoices/{pending.Id}", ct);
         var part = Math.Floor(credit!.Balance / 2);
-        var mismatch = await PostKeyed(rep, "/api/v1/sales/receipts", new { customerId = customer.Id, amount = part, method = "Cash", allocations = new[] { new { invoiceId = credit.Id, amount = part - 1 } } }, ct);
+        var mismatch = await PostKeyed(rep, "/api/v1/sales/receipts", new { documentId = Guid.NewGuid(), customerId = customer.Id, amount = part, method = "Cash", allocations = new[] { new { invoiceId = credit.Id, amount = part - 1 } } }, ct);
         mismatch.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        var receipt = await PostKeyed(rep, "/api/v1/sales/receipts", new { customerId = customer.Id, amount = part, method = "Cash", allocations = new[] { new { invoiceId = credit.Id, amount = part } } }, ct);
+        var receipt = await PostKeyed(rep, "/api/v1/sales/receipts", new { documentId = Guid.NewGuid(), customerId = customer.Id, amount = part, method = "Cash", allocations = new[] { new { invoiceId = credit.Id, amount = part } } }, ct);
         receipt.StatusCode.ShouldBe(HttpStatusCode.Created);
         (await receipt.Content.ReadFromJsonAsync<Receipt>(ct))!.Number.ShouldStartWith("RCP-");
         (await rep.GetFromJsonAsync<Invoice>($"/api/v1/sales/invoices/{credit.Id}", ct))!.Balance.ShouldBe(credit.Balance - part);
 
         // 5) مرتجع وحدة سليمة من الفاتورة النقدية (المسددة): يعود للسيارة ويصدر إشعار دائن
-        var ret = await PostKeyed(rep, "/api/v1/sales/returns", new { invoiceId = cashInvoice.Id, reason = "طلب العميل", lines = new[] { new { productId = item.ProductId, quantity = 3, condition = "Sound" } } }, ct);
+        var ret = await PostKeyed(rep, "/api/v1/sales/returns", new { documentId = Guid.NewGuid(), invoiceId = cashInvoice.Id, reason = "طلب العميل", lines = new[] { new { productId = item.ProductId, quantity = 3, condition = "Sound" } } }, ct);
         ret.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity); // أكثر من المباع
-        var created = await PostKeyed(rep, "/api/v1/sales/returns", new { invoiceId = cashInvoice.Id, reason = "طلب العميل", lines = new[] { new { productId = item.ProductId, quantity = 1, condition = "Sound" } } }, ct);
+        var created = await PostKeyed(rep, "/api/v1/sales/returns", new { documentId = Guid.NewGuid(), invoiceId = cashInvoice.Id, reason = "طلب العميل", lines = new[] { new { productId = item.ProductId, quantity = 1, condition = "Sound" } } }, ct);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var returnId = await created.Content.ReadFromJsonAsync<Guid>(ct);
         await ApprovalExecution.OpenedAsync(supervisor, returnId, ct);

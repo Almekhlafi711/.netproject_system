@@ -107,7 +107,7 @@ public sealed class ProfitabilityTests(SmartRepApiFactory factory)
         var item = catalog!.Items.Where(i => i.VanQuantity >= 1).OrderBy(i => i.Price).First();
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sales/invoices")
         {
-            Content = JsonContent.Create(new { customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = item.ProductId, quantity = 1, discountPercent = 0 } } }),
+            Content = JsonContent.Create(new { documentId = Guid.NewGuid(), customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = item.ProductId, quantity = 1, discountPercent = 0 } } }),
         };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         var created = await (await rep.SendAsync(request, ct)).Content.ReadFromJsonAsync<Created>(ct);

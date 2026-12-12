@@ -9,6 +9,7 @@ using SmartRep.Distribution.Application.Abstractions;
 using SmartRep.Distribution.Domain.Operations;
 using SmartRep.Distribution.Domain.Orders;
 using SmartRep.Infrastructure.Common.Persistence;
+using SmartRep.Infrastructure.Common.Web;
 using SmartRep.SharedKernel.Results;
 
 namespace SmartRep.Distribution.Infrastructure.Persistence;
@@ -246,7 +247,7 @@ internal sealed class PromoCampaignConfiguration : IEntityTypeConfiguration<Prom
 /// اعتمادها تكتب رصيد المستودع في المعاملة نفسها (<see cref="IWarehouseStock"/>)، وهو السطر الذي يكتبه التحميل لسيارات
 /// المندوبين أيضاً: تعارض متزامن عليه يعيد العملية كاملة بآخر نسخة مثبتة (<see cref="ConflictRetry"/>)، ولا يصل المستخدم 409 (F5.4).
 /// </summary>
-internal sealed class DistributionUnitOfWork(DistributionDbContext db, IOrganizationDirectory organization, DistributionClock clock) : IDistributionUnitOfWork
+internal sealed class DistributionUnitOfWork(DistributionDbContext db, IOrganizationDirectory organization, DistributionClock clock, IdempotencyScope idempotency) : IDistributionUnitOfWork
 {
     /// <summary>فهرس «رصيد واحد لكل صنف في كل موقع» في وحدة المخزون: تكراره يعني أن طلباً آخر أنشأ السطر في اللحظة نفسها.</summary>
     private const string StockBalanceIndex = "IX_Balances_LocationId_ProductId";
@@ -254,7 +255,22 @@ internal sealed class DistributionUnitOfWork(DistributionDbContext db, IOrganiza
     private readonly Dictionary<Guid, string> _branchCodes = [];
 
     public Task<Result<T>> InTransactionAsync<T>(Func<DbTransaction, Task<Result<T>>> work, CancellationToken cancellationToken) =>
-        ConflictRetry.InTransactionAsync(db, transaction => work(transaction.GetDbTransaction()), cancellationToken, StockBalanceIndex);
+        ConflictRetry.InTransactionAsync(
+            db,
+            async transaction =>
+            {
+                var result = await work(transaction.GetDbTransaction());
+
+                // F7.1: الطلب المفتاحي يدّعي حجزه في المعاملة نفسها قبل التزامها؛ إن استولى عليه طلب آخر أُلغي كل شيء
+                if (result.IsSuccess)
+                {
+                    await idempotency.ClaimAsync(transaction.GetDbTransaction(), cancellationToken);
+                }
+
+                return result;
+            },
+            cancellationToken,
+            StockBalanceIndex);
 
     public async Task<string> NextNumberAsync(string documentType, Guid branchId, CancellationToken cancellationToken)
     {

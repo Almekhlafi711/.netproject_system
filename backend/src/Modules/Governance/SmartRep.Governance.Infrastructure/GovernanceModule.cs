@@ -30,6 +30,7 @@ public sealed class GovernanceModule : IModule
         services.AddSingleton<IPolicyCacheInvalidator>(sp => sp.GetRequiredService<PolicyProvider>());
 
         services.AddScoped<IdempotencyStore>();
+        services.AddScoped<IdempotencyScope>();
         services.AddScoped<IIdempotencyStore>(sp => sp.GetRequiredService<IdempotencyStore>());
 
         services.AddApplicationHandlers(Application.AssemblyReference.Assembly);

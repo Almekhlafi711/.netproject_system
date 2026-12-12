@@ -162,8 +162,12 @@ internal sealed class IdempotentRequestConfiguration : IEntityTypeConfiguration<
     {
         builder.ToTable("IdempotentRequests");
         builder.HasKey(r => r.Id);
-        builder.Property(r => r.Key).HasMaxLength(100).IsRequired();
-        builder.Property(r => r.RequestPath).HasMaxLength(300).IsRequired();
+        builder.Property(r => r.Key).HasMaxLength(IdempotentRequest.KeyMaxLength).IsRequired();
+        builder.Property(r => r.RequestPath).HasMaxLength(IdempotentRequest.PathMaxLength).IsRequired();
+        builder.Property(r => r.RequestHash).HasMaxLength(IdempotentRequest.HashLength).IsFixedLength().IsUnicode(false).IsRequired();
+        builder.Property(r => r.State).HasConversion<string>().HasMaxLength(20);
+        builder.ToTable(t => t.HasCheckConstraint(
+            "CK_IdempotentRequests_Completed", "[State] <> 'Completed' OR ([StatusCode] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL)"));
 
         // الفهرس الفريد هو الضمانة الحقيقية: حتى لو وصل طلبان متطابقان في نفس اللحظة لن يُحفظ إلا واحد
         builder.HasIndex(r => new { r.UserId, r.Key }).IsUnique();

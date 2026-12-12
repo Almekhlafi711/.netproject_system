@@ -43,6 +43,12 @@ public sealed class SalesReturn : AuditableAggregateRoot
 
     public string? Number { get; private set; }
 
+    /// <summary>هوية المستند التجاري (F7.1): ثابتة مع كل إعادة لطلب المرتجع نفسه، بقيد فريد (الشركة، المعرّف).</summary>
+    public Guid DocumentId { get; private set; }
+
+    /// <summary>بصمة محتوى الطلب كما أُرسل أول مرة.</summary>
+    public string? SourceHash { get; private set; }
+
     public Guid CompanyId { get; private set; }
 
     public Guid BranchId { get; private set; }
@@ -103,7 +109,8 @@ public sealed class SalesReturn : AuditableAggregateRoot
         IReadOnlyDictionary<Guid, decimal> pendingByProduct,
         int windowDays,
         DateOnly today,
-        DateTime nowUtc)
+        DateTime nowUtc,
+        DocumentIdentity? document = null)
     {
         if (invoice.Status != InvoiceStatus.Posted)
         {
@@ -128,6 +135,7 @@ public sealed class SalesReturn : AuditableAggregateRoot
 
         var ret = new SalesReturn(SequentialGuid.New())
         {
+            SourceHash = document?.SourceHash,
             CompanyId = invoice.CompanyId,
             BranchId = invoice.BranchId,
             TeamId = requester.TeamId,
@@ -142,6 +150,7 @@ public sealed class SalesReturn : AuditableAggregateRoot
             Reason = reason.Trim(),
             RequestedAtUtc = nowUtc,
         };
+        ret.DocumentId = document?.Id ?? ret.Id;
 
         // نفس الصنف قد يأتي بسطرين (سليم وتالف)، فنقارن مجموع كمياته بالمتبقي
         foreach (var group in valid.GroupBy(l => l.ProductId))

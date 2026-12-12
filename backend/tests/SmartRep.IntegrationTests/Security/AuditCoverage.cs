@@ -58,7 +58,8 @@ public static partial class AuditCoverage
         ["backend/src/Modules/Notifications/SmartRep.Notifications.Application/Messaging/MessagingCommands.cs"] = new(
             1, BulkWriteKind.NotAuditedEntity, typeof(ConversationParticipant), "وقت آخر قراءة للمشارك في المراسلة"),
         ["backend/src/Modules/Governance/SmartRep.Governance.Infrastructure/Services/IdempotencyStore.cs"] = new(
-            1, BulkWriteKind.NotAuditedEntity, typeof(IdempotentRequest), "حذف ردود الطلبات المكررة المنتهية"),
+            3, BulkWriteKind.NotAuditedEntity, typeof(IdempotentRequest),
+            "حجز مفتاح الطلب وإيجاره وادعاؤه في معاملة العملية وحفظ رده وتحريره (F7.1)، وحذف المنتهي: سجل تقني غير مدقق"),
         ["backend/src/Modules/Sales/SmartRep.Sales.Infrastructure/SalesSeeder.cs"] = new(
             2, BulkWriteKind.NotAuditedEntity, typeof(DocumentSequence), "بيانات العرض: تحريك عدّاد الترقيم بعد آخر رقم مزروع، وقراءته"),
         ["backend/src/BuildingBlocks/SmartRep.Infrastructure.Common/Persistence/DocumentNumbering.cs"] = new(

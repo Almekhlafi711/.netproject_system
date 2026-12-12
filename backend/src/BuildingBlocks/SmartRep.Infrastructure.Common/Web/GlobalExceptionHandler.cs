@@ -27,6 +27,10 @@ public sealed partial class GlobalExceptionHandler(
             // انتهاك فهرس فريد (2601/2627): سجل مكرر وصل في نفس اللحظة أو خارج نطاق رؤية المستخدم
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } => (StatusCodes.Status409Conflict,
                 "بيانات مكررة", "يوجد سجل آخر بنفس الرمز أو المفتاح."),
+            // F7.1: طلب آخر بالمفتاح نفسه استولى على الحجز بعد انتهاء إيجار هذا الطلب، فأُلغيت معاملته دون أثر؛ نتيجة الطلب
+            // الآخر تصل بإعادة الطلب بالمفتاح نفسه
+            IdempotencyLeaseLostException => (StatusCodes.Status409Conflict, "العملية قيد التنفيذ",
+                "نُفِّذ هذا الطلب بمحاولة أخرى بالمفتاح نفسه. أعد المحاولة بالمفتاح نفسه لتصلك نتيجته."),
             BadHttpRequestException => (StatusCodes.Status400BadRequest, "طلب غير صالح", "صيغة الطلب غير صحيحة."),
             OperationCanceledException => (499, "أُلغي الطلب", "ألغى العميل الطلب قبل اكتماله."),
             _ => (StatusCodes.Status500InternalServerError, "خطأ في الخادم",

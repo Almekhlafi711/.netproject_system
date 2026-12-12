@@ -261,7 +261,7 @@ public sealed class StockConcurrencyTests(SmartRepApiFactory factory)
     }
 
     private static object Sale(Guid customerId, Guid productId, decimal quantity) =>
-        new { customerId, paymentType = "Cash", lines = new[] { new { productId, quantity, discountPercent = 0 } } };
+        new { documentId = Guid.NewGuid(), customerId, paymentType = "Cash", lines = new[] { new { productId, quantity, discountPercent = 0 } } };
 
     /// <summary>رحلة وزيارة مفتوحة لعميل في خطة اليوم، ثم إغلاق الرحلة بالنقد المتوقع، فلا تبقى رحلة مفتوحة لاختبار آخر.</summary>
     private static async Task InVisitAsync(HttpClient rep, Func<Guid, Guid, Task> work, CancellationToken ct)

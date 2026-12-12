@@ -20,13 +20,15 @@ namespace SmartRep.Sales.Application.Returns;
 // ← اعتماد من غير الطالب (BR-02) ← ترحيل: السليم للسيارة، التالف معزول، تعديل الذمة أو إشعار دائن.
 // ============================================================================
 
-public sealed record CreateReturnCommand(Guid InvoiceId, IReadOnlyList<ReturnRequestLine> Lines, string Reason) : ICommand<Guid>;
+/// <summary>DocumentId: هوية طلب المرتجع يولّدها الجهاز ويعيدها مع كل إعادة إرسال (F7.1).</summary>
+public sealed record CreateReturnCommand(Guid InvoiceId, IReadOnlyList<ReturnRequestLine> Lines, string Reason, Guid DocumentId) : ICommand<Guid>;
 
 internal sealed class CreateReturnValidator : AbstractValidator<CreateReturnCommand>
 {
     public CreateReturnValidator()
     {
         RuleFor(c => c.InvoiceId).NotEmpty();
+        RuleFor(c => c.DocumentId).NotEmpty().WithMessage("معرّف المستند مطلوب: يولّده الجهاز لكل طلب ويعيده مع كل إعادة.");
         RuleFor(c => c.Reason).NotEmpty().WithMessage("سبب المرتجع مطلوب.").MaximumLength(300);
         RuleFor(c => c.Lines).NotEmpty().WithMessage("حدد صنفاً واحداً على الأقل.");
         RuleForEach(c => c.Lines).ChildRules(l =>
@@ -38,11 +40,18 @@ internal sealed class CreateReturnValidator : AbstractValidator<CreateReturnComm
 }
 
 internal sealed class CreateReturnHandler(
-    ISalesDbContext db, SalesAccess access, SalesClock clock, IFieldDirectory field, IPolicyProvider policies)
+    ISalesDbContext db, ISalesUnitOfWork uow, SalesAccess access, SalesClock clock, IFieldDirectory field, IPolicyProvider policies)
     : ICommandHandler<CreateReturnCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(CreateReturnCommand command, CancellationToken cancellationToken)
     {
+        // F7.1: الطلب نفسه أُرسل من قبل ← يُعاد كما هو ولا يُطلب اعتماده مرتين
+        var identity = SalesDocuments.Identity(command.DocumentId, command with { DocumentId = Guid.Empty });
+        if (await ExistingAsync(identity, cancellationToken) is { } existing)
+        {
+            return existing;
+        }
+
         var invoice = await db.Invoices.Include(i => i.Lines).FirstOrDefaultAsync(i => i.Id == command.InvoiceId, cancellationToken);
         if (invoice is null)
         {
@@ -59,6 +68,20 @@ internal sealed class CreateReturnHandler(
             }
         }
 
+        // في معاملة الوحدة: الطلب المفتاحي يدّعي حجزه معها (F7.1)، والمتزامن بالمعرّف نفسه يعاد فيجد الأول
+        return await uow.InTransactionAsync(_ => CreateAsync(command, identity, cancellationToken), cancellationToken);
+    }
+
+    private async Task<Result<Guid>> CreateAsync(CreateReturnCommand command, DocumentIdentity identity, CancellationToken cancellationToken)
+    {
+        if (await ExistingAsync(identity, cancellationToken) is { } raced)
+        {
+            return raced;
+        }
+
+        // تُقرأ الفاتورة داخل المعاملة: كل محاولة تبدأ بمتتبع نظيف وآخر نسخة مثبتة
+        var invoice = await db.Invoices.Include(i => i.Lines).FirstAsync(i => i.Id == command.InvoiceId, cancellationToken);
+
         var pending = await db.Returns.IgnoreQueryFilters([QueryFilters.DataScope])
             .Where(r => r.InvoiceId == invoice.Id && r.Status == ReturnStatus.PendingApproval)
             .SelectMany(r => r.Lines)
@@ -67,7 +90,7 @@ internal sealed class CreateReturnHandler(
             .ToDictionaryAsync(x => x.Key, x => x.Quantity, cancellationToken);
 
         var window = await policies.GetIntAsync(PolicyKeys.ReturnWindowDays, 30, cancellationToken);
-        var created = SalesReturn.Request(invoice, access.Seller, command.Lines, command.Reason, pending, window, clock.Today, clock.UtcNow);
+        var created = SalesReturn.Request(invoice, access.Seller, command.Lines, command.Reason, pending, window, clock.Today, clock.UtcNow, identity);
         if (created.IsFailure)
         {
             return created.Error;
@@ -82,6 +105,20 @@ internal sealed class CreateReturnHandler(
         db.Returns.Add(ret);
         await db.SaveChangesAsync(cancellationToken);
         return ret.Id;
+    }
+
+    private async Task<Result<Guid>?> ExistingAsync(DocumentIdentity identity, CancellationToken cancellationToken)
+    {
+        var found = await db.Returns.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(r => r.DocumentId == identity.Id)
+            .Select(r => new { r.Id, r.RepId, r.SourceHash })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return null;
+        }
+
+        return SalesDocuments.IsSame(found.RepId, found.SourceHash, access.UserId, identity) ? found.Id : SalesErrors.DocumentIdReused;
     }
 }
 

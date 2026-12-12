@@ -3,6 +3,7 @@ using System.Globalization;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Approvals;
+using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Application.Abstractions.Messaging;
 using SmartRep.Application.Abstractions.Policies;
@@ -91,13 +92,16 @@ internal static class InvoicePosting
 
 // ---------------------------------------------------------------------------
 
-public sealed record CreateInvoiceCommand(Guid CustomerId, PaymentType PaymentType, IReadOnlyList<SaleLineInput> Lines, string? Notes) : ICommand<InvoiceResult>;
+/// <summary>DocumentId: هوية الفاتورة يولّدها الجهاز مرة لكل بيع ويعيدها مع كل إعادة إرسال (F7.1).</summary>
+public sealed record CreateInvoiceCommand(
+    Guid CustomerId, PaymentType PaymentType, IReadOnlyList<SaleLineInput> Lines, string? Notes, Guid DocumentId) : ICommand<InvoiceResult>;
 
 internal sealed class CreateInvoiceValidator : AbstractValidator<CreateInvoiceCommand>
 {
     public CreateInvoiceValidator()
     {
         RuleFor(c => c.CustomerId).NotEmpty();
+        RuleFor(c => c.DocumentId).NotEmpty().WithMessage("معرّف المستند مطلوب: يولّده الجهاز لكل فاتورة ويعيده مع كل إعادة.");
         RuleFor(c => c.PaymentType).IsInEnum();
         RuleFor(c => c.Lines).SetValidator(new SaleLinesValidator());
         RuleFor(c => c.Notes).MaximumLength(500);
@@ -117,6 +121,13 @@ internal sealed class CreateInvoiceHandler(
 {
     public async Task<Result<InvoiceResult>> Handle(CreateInvoiceCommand command, CancellationToken cancellationToken)
     {
+        // F7.1: الفاتورة نفسها أُرسلت من قبل (بمفتاح طلب آخر، أو بعد إغلاق الزيارة) ← تُعاد كما هي ولا تُنشأ ثانية
+        var identity = SalesDocuments.Identity(command.DocumentId, command with { DocumentId = Guid.Empty });
+        if (await ExistingAsync(identity, cancellationToken) is { } existing)
+        {
+            return existing;
+        }
+
         // BR-10 وشرط UC-10: رحلة مفتوحة وزيارة مفتوحة للعميل نفسه
         if (!await field.HasOpenTripAsync(access.UserId, cancellationToken))
         {
@@ -169,10 +180,16 @@ internal sealed class CreateInvoiceHandler(
 
         return await uow.InTransactionAsync(async transaction =>
         {
+            // طلبان متزامنان بالمعرّف نفسه: الثاني يصطدم بالقيد الفريد فتُعاد معاملته وتجد الأولى هنا
+            if (await ExistingAsync(identity, cancellationToken) is { } raced)
+            {
+                return raced;
+            }
+
             var openBalance = await Receivables.BalanceAsync(db, snapshot.Id, cancellationToken);
             var created = Invoice.Create(
                 snapshot, access.Seller, command.PaymentType, priced.Value.Lines, (list.Id, list.Name), openBalance, maxDiscount,
-                visit.VisitId, visit.TripId, clock.Today, command.Notes);
+                visit.VisitId, visit.TripId, clock.Today, command.Notes, identity);
             if (created.IsFailure)
             {
                 return created.Error;
@@ -201,6 +218,29 @@ internal sealed class CreateInvoiceHandler(
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success(new InvoiceResult(invoice.Id, invoice.Number, invoice.Status, invoice.ApprovalReasons, receiptId));
         }, cancellationToken);
+    }
+
+    private async Task<Result<InvoiceResult>?> ExistingAsync(DocumentIdentity identity, CancellationToken cancellationToken)
+    {
+        var found = await db.Invoices.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(i => i.DocumentId == identity.Id)
+            .Select(i => new { i.Id, i.RepId, i.SourceHash, i.Number, i.Status, i.ApprovalReasons })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return null;
+        }
+
+        if (!SalesDocuments.IsSame(found.RepId, found.SourceHash, access.UserId, identity))
+        {
+            return SalesErrors.DocumentIdReused;
+        }
+
+        var receiptId = await db.Receipts.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(r => r.IsAutomatic && r.Allocations.Any(a => a.InvoiceId == found.Id))
+            .Select(r => (Guid?)r.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        return new InvoiceResult(found.Id, found.Number, found.Status, found.ApprovalReasons, receiptId);
     }
 }
 

@@ -54,7 +54,7 @@
 | gov | `ArchiveRecord` | ✅ | جذر |  |
 | gov | `ArchiveVersion` | ⛔ غير مدقق |  | نسخ السجل المؤرشف هي تاريخه نفسه: جدول Ledger للإضافة فقط لا يُعدَّل ولا يُحذف |
 | gov | `DocumentSequence` | ⛔ غير مدقق |  | عدّاد الترقيم: كل رقم مسجل على مستنده المدقق |
-| gov | `IdempotentRequest` | ⛔ غير مدقق |  | ذاكرة تقنية لردود الطلبات المكررة، تُحذف بعد انتهائها |
+| gov | `IdempotentRequest` | ⛔ غير مدقق |  | ذاكرة تقنية لحجز الطلبات وردودها، تُحذف بعد انتهائها |
 | gov | `SystemPolicy` | ✅ | جذر |  |
 | identity | `AppRole` | ✅ | جذر |  |
 | identity | `AppRoleClaim` | ✅ | `AppRole` |  |
@@ -115,7 +115,7 @@
 | `src/BuildingBlocks/SmartRep.Infrastructure.Common/Persistence/Interceptors/SessionContextInterceptor.cs` | 1 | لا صفوف بيانات | — | سياق الجلسة لعزل الصفوف (sp_set_session_context) عند فتح الاتصال |
 | `src/Modules/Customers/SmartRep.Customers.Infrastructure/Persistence/SqlCodeGenerator.cs` | 1 | كيان غير مدقق | `DocumentSequence` | رمز العميل المحلي التالي |
 | `src/Modules/Field/SmartRep.Field.Infrastructure/Persistence/SqlFieldNumbers.cs` | 1 | كيان غير مدقق | `DocumentSequence` | رقم مستند الميدان التالي |
-| `src/Modules/Governance/SmartRep.Governance.Infrastructure/Services/IdempotencyStore.cs` | 1 | كيان غير مدقق | `IdempotentRequest` | حذف ردود الطلبات المكررة المنتهية |
+| `src/Modules/Governance/SmartRep.Governance.Infrastructure/Services/IdempotencyStore.cs` | 3 | كيان غير مدقق | `IdempotentRequest` | حجز مفتاح الطلب وإيجاره وادعاؤه في معاملة العملية وحفظ رده وتحريره (F7.1)، وحذف المنتهي: سجل تقني غير مدقق |
 | `src/Modules/Identity/SmartRep.Identity.Application/Auth/PurgeSignInEvents.cs` | 1 | يكتب سطره صراحة | `SignInEvent` | حذف ما تجاوز مدة الاحتفاظ: كل دفعة تكتب سطرها (العدد والحد) في معاملتها |
 | `src/Modules/Integration/SmartRep.Integration.Infrastructure/Security/ApiKeyAuthenticationHandler.cs` | 1 | خصائص غير مدققة: `LastUsedAtUtc`، `LastUsedIp`، `UsageCount` | `ApiClient` | آخر استخدام للمفتاح وعدّاده مع كل طلب |
 | `src/Modules/Inventory/SmartRep.Inventory.Infrastructure/Persistence/SqlDocumentNumbers.cs` | 1 | كيان غير مدقق | `DocumentSequence` | رقم مستند المخزون التالي |

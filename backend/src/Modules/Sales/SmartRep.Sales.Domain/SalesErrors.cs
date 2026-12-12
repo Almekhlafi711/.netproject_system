@@ -48,6 +48,10 @@ public static class SalesErrors
 
     public static readonly Error SelfApproval = Error.BusinessRule("BR-02.SelfApproval", "لا يعتمد المستخدم مستنداً أنشأه بنفسه.");
 
+    /// <summary>F7.1: هوية المستند نفسها وصلت بمحتوى آخر أو من مستخدم آخر: لا يُعاد المستند الأول ولا يُنشأ ثانٍ.</summary>
+    public static readonly Error DocumentIdReused = Error.BusinessRule(
+        "Sales.DocumentIdReused", "معرّف المستند هذا استُعمل لمستند بمحتوى مختلف. ابدأ مستنداً جديداً بدل تعديل المرسَل.");
+
     public static readonly Error InvalidStatus = Error.Conflict("Sales.InvalidStatus", "لا يمكن تنفيذ العملية في حالة المستند الحالية.");
 
     public static readonly Error PostedImmutable = Error.BusinessRule(

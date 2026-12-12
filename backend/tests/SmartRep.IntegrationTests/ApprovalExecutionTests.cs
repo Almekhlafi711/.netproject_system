@@ -173,7 +173,7 @@ public sealed class ApprovalExecutionTests(SmartRepApiFactory factory)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sales/invoices")
         {
-            Content = JsonContent.Create(new { customerId, paymentType = "Cash", lines = new[] { new { productId, quantity, discountPercent = discount } } }),
+            Content = JsonContent.Create(new { documentId = Guid.NewGuid(), customerId, paymentType = "Cash", lines = new[] { new { productId, quantity, discountPercent = discount } } }),
         };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         var response = await rep.SendAsync(request, ct);

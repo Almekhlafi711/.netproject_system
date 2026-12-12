@@ -16,7 +16,7 @@ import { fmtTime } from "../../lib/format";
 import { segmentOf, type Segment } from "../customers/customers-api";
 import { useCollect, useOpenInvoice, useOpenStatement } from "./sales-nav";
 import {
-  money, sum, newIdempotencyKey, pct, qty, reasonsOf, salesApi, type InvoiceQuote, type InvoiceResult, type MySalesDay, type PaymentType, type QuoteLine, type SaleLine,
+  money, sum, newDocumentId, newIdempotencyKey, pct, qty, reasonsOf, salesApi, type InvoiceQuote, type InvoiceResult, type MySalesDay, type PaymentType, type QuoteLine, type SaleLine,
   type SellCatalog, type SellItem,
 } from "./sales-api";
 
@@ -99,15 +99,18 @@ function PosBoard({ customerId }: { customerId: string }) {
     enabled: debounced.length > 0,
     placeholderData: keepPreviousData,
   });
-  // مفتاح واحد لكل سلة: إعادة الإرسال بعد انقطاع الشبكة تعيد نفس الفاتورة ولا تكررها (NFR-12)
-  const idempotencyKey = useMemo(() => newIdempotencyKey(), [signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  // هوية الفاتورة ثابتة حتى تنجح أو تُبدأ سلة جديدة (F7.1)، ومفتاح الطلب لكل محتوى: إعادة الإرسال بعد انقطاع الشبكة
+  // تعيد الفاتورة نفسها ولا تكررها، وإن تغيّر المحتوى بعد إرسال غامض رفضه الخادم ولم يُنشئ فاتورة ثانية (NFR-12)
+  const [documentId, setDocumentId] = useState(newDocumentId);
+  const idempotencyKey = useMemo(() => newIdempotencyKey(), [signature, notes, documentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const post = useAction({
-    run: () => salesApi.createInvoice({ customerId, paymentType: payment, lines, notes: notes || null }, idempotencyKey),
+    run: () => salesApi.createInvoice({ documentId, customerId, paymentType: payment, lines, notes: notes || null }, idempotencyKey),
     failure: "تعذر ترحيل الفاتورة",
     invalidate: [["sales"], ["inventory"]],
     onSuccess: (r) => {
       setResult(r);
+      setDocumentId(newDocumentId());
       if (r.status === "Posted") toast.success(`رُحّلت الفاتورة ${r.number}`, "خُصمت الكميات من سيارتك وقُيدت على العميل.");
       else toast.info("أُرسلت الفاتورة للاعتماد", "ستتحول إلى مرحّلة فور اعتماد المشرف.");
     },
@@ -119,7 +122,7 @@ function PosBoard({ customerId }: { customerId: string }) {
     setLines((ls) => (ls.some((l) => l.productId === item.productId)
       ? ls.map((l) => (l.productId === item.productId ? { ...l, quantity: Math.min(item.vanQuantity, l.quantity + by) } : l))
       : [...ls, { productId: item.productId, quantity: Math.min(item.vanQuantity, by), discountPercent: 0 }]));
-  const reset = () => { setLines([]); setNotes(""); setResult(null); setPayment("Cash"); };
+  const reset = () => { setLines([]); setNotes(""); setResult(null); setPayment("Cash"); setDocumentId(newDocumentId()); };
 
   if (catalog.isPending) return <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_400px]"><Skeleton className="h-96 !rounded-xl" /><Skeleton className="h-96 !rounded-xl" /></div>;
   if (!catalog.data) return null;

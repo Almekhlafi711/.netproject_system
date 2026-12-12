@@ -650,6 +650,9 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -661,6 +664,19 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTime>("LeaseExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("LeaseToken")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
                     b.Property<string>("RequestPath")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -669,7 +685,12 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
                     b.Property<string>("ResponseBody")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("StatusCode")
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("StatusCode")
                         .HasColumnType("int");
 
                     b.Property<Guid>("UserId")
@@ -682,7 +703,12 @@ namespace SmartRep.Governance.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "Key")
                         .IsUnique();
 
-                    b.ToTable("IdempotentRequests", "gov");
+                    b.ToTable("IdempotentRequests", "gov", t =>
+                        {
+                            t.HasCheckConstraint("CK_IdempotentRequests_Completed", "[State] <> 'Completed' OR ([StatusCode] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_IdempotentRequests_State", "[State] IN (N'InProgress', N'Committed', N'Completed')");
+                        });
                 });
 
             modelBuilder.Entity("SmartRep.Infrastructure.Common.Persistence.Outbox.OutboxMessage", b =>

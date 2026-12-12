@@ -39,6 +39,9 @@ internal static class PipelineExtensions
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
+
+        // F7.1: جسم الطلب المفتاحي يُحفظ قبل ربطه لتُحسب بصمته
+        app.UseIdempotencyBuffering();
         return app;
     }
 

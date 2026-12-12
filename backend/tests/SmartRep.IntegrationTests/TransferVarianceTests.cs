@@ -781,7 +781,7 @@ public sealed class TransferVarianceTests(SmartRepApiFactory factory)
     }
 
     private static object Sale(Guid customerId, Guid productId, decimal quantity) =>
-        new { customerId, paymentType = "Cash", lines = new[] { new { productId, quantity, discountPercent = 0 } } };
+        new { documentId = Guid.NewGuid(), customerId, paymentType = "Cash", lines = new[] { new { productId, quantity, discountPercent = 0 } } };
 
     private static async Task<HttpResponseMessage> PostKeyedAsync(HttpClient client, string url, object body, CancellationToken ct)
     {

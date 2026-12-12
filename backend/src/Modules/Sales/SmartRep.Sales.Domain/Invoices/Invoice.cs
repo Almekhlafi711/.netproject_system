@@ -67,6 +67,15 @@ public sealed class Invoice : AuditableAggregateRoot
     {
     }
 
+    /// <summary>
+    /// هوية المستند التجاري (F7.1): يولّدها الجهاز لكل بيع ويبقيها ثابتة مع كل إعادة وإن تغيّر مفتاح الطلب، بقيد فريد
+    /// (الشركة، المعرّف). فالفاتورة نفسها لا تُنشأ مرتين، وفاتورتان متطابقتان بمعرّفين مختلفين بيعان مستقلان.
+    /// </summary>
+    public Guid DocumentId { get; private set; }
+
+    /// <summary>بصمة محتوى المستند كما أُرسل أول مرة: المعرّف نفسه بمحتوى آخر يُرفض ولا يعيد هذه الفاتورة. فارغة للمنقول.</summary>
+    public string? SourceHash { get; private set; }
+
     /// <summary>الرقم الرسمي (INV-HQ-2026-000123)؛ فارغ حتى الترحيل فلا تُستهلك أرقام لفواتير مرفوضة.</summary>
     public string? Number { get; private set; }
 
@@ -181,7 +190,8 @@ public sealed class Invoice : AuditableAggregateRoot
         Guid? visitId,
         Guid? tripId,
         DateOnly today,
-        string? notes)
+        string? notes,
+        DocumentIdentity? document = null)
     {
         var valid = lines.Where(l => l.Quantity > 0).ToList();
         if (valid.Count == 0)
@@ -201,6 +211,7 @@ public sealed class Invoice : AuditableAggregateRoot
 
         var invoice = new Invoice(SequentialGuid.New())
         {
+            SourceHash = document?.SourceHash,
             CompanyId = customer.CompanyId,
             BranchId = customer.BranchId,
             TeamId = seller.TeamId,
@@ -221,6 +232,7 @@ public sealed class Invoice : AuditableAggregateRoot
             RepMaxDiscountAtSale = repMaxDiscount,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };
+        invoice.DocumentId = document?.Id ?? invoice.Id;
 
         foreach (var line in valid)
         {
@@ -270,6 +282,7 @@ public sealed class Invoice : AuditableAggregateRoot
             CreditLimitAtSale = customer.CreditLimit,
             IsMigrated = true,
         };
+        invoice.DocumentId = invoice.Id;
 
         foreach (var line in lines)
         {

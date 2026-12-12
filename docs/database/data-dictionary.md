@@ -1,11 +1,11 @@
 # قاموس البيانات
 
-> مولَّد آلياً من قاعدة البيانات بالسكربت `scripts/database/generate-data-dictionary.ps1` بتاريخ 2026-12-11. لا يُعدَّل يدوياً:
+> مولَّد آلياً من قاعدة البيانات بالسكربت `scripts/database/generate-data-dictionary.ps1` بتاريخ 2026-12-12. لا يُعدَّل يدوياً:
 > الأوصاف تُكتب تعليقات `///` في الكود، وتنقلها مزامنة التوثيق إلى القاعدة بعد كل Migration، ثم يُعاد توليد هذا الملف.
 
 | الوحدات (schemas) | الجداول | الأعمدة | قيود CHECK | الفهارس | العلاقات |
 |---|---|---|---|---|---|
-| 13 | 118 | 1745 | 138 | 196 | 41 |
+| 13 | 118 | 1756 | 140 | 199 | 41 |
 
 ## الفهرس
 
@@ -710,19 +710,26 @@ erDiagram
 
 ### `gov.IdempotentRequests`
 
-نتيجة طلب سابق محفوظة بمفتاح عدم التكرار (NFR-12). تُحذف تلقائياً بعد انتهاء صلاحيتها. — عدد السطور الحالي: 0
+حجز مفتاح عدم التكرار (NFR-12، F7.1): يُكتب قبل تنفيذ العملية بإيجار، ويُدّعى داخل معاملة العملية نفسها، ثم يُحفظ رده. المفتاح للمستخدم (لا يقرأ أحد رد غيره)، والمسار والبصمة يمنعان استعماله لطلب آخر. يُحذف بعد انتهاء صلاحيته. — عدد السطور الحالي: 0
 
 | العمود | النوع | فارغ؟ | مفتاح | الوصف |
 |---|---|---|---|---|
 | `Id` | uniqueidentifier | لا | PK | المعرّف الفريد للسجل (GUID متسلسل يولَّد في الكود لتسريع الفهرسة). |
-| `UserId` | uniqueidentifier | لا |  | المستخدم المرتبط بالسجل. |
-| `Key` | nvarchar(100) | لا |  | المفتاح الفريد للإعداد. |
-| `RequestPath` | nvarchar(300) | لا |  | مسار الطلب الأصلي. |
-| `StatusCode` | int | لا |  | رمز حالة HTTP للرد الأصلي. |
-| `ResponseBody` | nvarchar(max) | نعم |  | جسم الرد الأصلي، يُعاد كما هو إن تكرر الطلب بالمفتاح نفسه (منع الازدواج عند ضعف الشبكة). |
+| `UserId` | uniqueidentifier | لا |  | صاحب المفتاح: لا يُعاد رد محفوظ لمستخدم آخر. |
+| `Key` | nvarchar(100) | لا |  | المفتاح كما أرسله العميل في ترويسة Idempotency-Key. |
+| `RequestPath` | nvarchar(300) | لا |  | مسار الطلب الأصلي: المفتاح نفسه على عملية أخرى يُرفض ولا يُعاد له رد هذه. |
+| `StatusCode` | int | نعم |  | رمز حالة HTTP للرد الأصلي، بعد اكتماله. |
+| `ResponseBody` | nvarchar(max) | نعم |  | جسم الرد الأصلي، يُعاد كما هو إن تكرر الطلب بالمفتاح نفسه والبصمة نفسها. |
 | `CreatedAtUtc` | datetime2(7) | لا |  | وقت إنشاء السجل (UTC)، يملؤه النظام آلياً. |
-| `ExpiresAtUtc` | datetime2(7) | لا |  | وقت انتهاء الصلاحية (UTC). |
+| `ExpiresAtUtc` | datetime2(7) | لا |  | نهاية صلاحية الحجز كله: بعدها يُحذف، والمفتاح نفسه يُعامل طلباً جديداً. |
+| `CompletedAtUtc` | datetime2(7) | نعم |  | وقت حفظ الرد (UTC). |
+| `LeaseExpiresAtUtc` | datetime2(7) | لا |  | نهاية الإيجار (UTC): قبلها يُطلب من المكرر الانتظار، وبعدها يُستأنف التنفيذ (توقف الخادم قبل الالتزام). |
+| `LeaseToken` | uniqueidentifier | لا |  | رمز صاحب الإيجار الحالي: من يستولي على حجز منتهي الإيجار يأخذ رمزاً جديداً، فيفشل ادعاء صاحبه القديم. |
+| `RequestHash` | char(64) | لا |  | بصمة SHA-256 للطريقة والمسار والجسم بصيغة موحدة: المفتاح نفسه بمحتوى آخر يُرفض. |
+| `State` | nvarchar(20) | لا |  | مرحلة الحجز: قيد التنفيذ، أو ملتزم بلا رد محفوظ، أو مكتمل برده. القيم المسموحة: InProgress = حُجز المفتاح والعملية تُنفَّذ الآن بإيجار محدود.، Committed = التزمت العملية وادّعت الحجز في معاملتها، ولم يُحفظ ردها بعد…، Completed = حُفظ الرد، ويُعاد كما هو لكل إعادة بالمفتاح نفسه والبصمة نفس…. |
 
+- قيد `CK_IdempotentRequests_Completed`: `([State]<>'Completed' OR [StatusCode] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL)`
+- قيد `CK_IdempotentRequests_State`: `([State]=N'Completed' OR [State]=N'Committed' OR [State]=N'InProgress')`
 - فهرس `IX_IdempotentRequests_ExpiresAtUtc` على (ExpiresAtUtc)
 - فهرس فريد `IX_IdempotentRequests_UserId_Key` على (UserId, Key)
 
@@ -2321,11 +2328,14 @@ erDiagram
 | `DeletedAtUtc` | datetime2(7) | نعم |  | وقت الحذف المنطقي (UTC). |
 | `DeletedBy` | uniqueidentifier | نعم |  | المستخدم الذي حذف السجل منطقياً. |
 | `CreditedAmount` | decimal(18,4) | لا |  | ما خُصم من رصيد الفاتورة بإشعارات دائنة (تصحيح مالي بعد الترحيل، BR-07). |
+| `DocumentId` | uniqueidentifier | لا |  | هوية المستند التجاري (F7.1): يولّدها الجهاز لكل بيع ويبقيها ثابتة مع كل إعادة وإن تغيّر مفتاح الطلب، بقيد فريد (الشركة، المعرّف). فالفاتورة نفسها لا تُنشأ مرتين، وفاتورتان متطابقتان بمعرّفين مختلفين بيعان مستقلان. |
+| `SourceHash` | char(64) | نعم |  | بصمة محتوى المستند كما أُرسل أول مرة: المعرّف نفسه بمحتوى آخر يُرفض ولا يعيد هذه الفاتورة. فارغة للمنقول. |
 
 - قيد `CK_Invoices_Amounts`: `([GrossAmount]>=(0) AND [DiscountAmount]>=(0) AND [NetAmount]>=(0) AND [TaxAmount]>=(0) AND [Total]>=(0))`
 - قيد `CK_Invoices_PaidAmount`: `([PaidAmount]>=(0))`
 - قيد `CK_Invoices_PaymentType`: `([PaymentType]=N'Credit' OR [PaymentType]=N'Cash')`
 - قيد `CK_Invoices_Status`: `([Status]=N'Cancelled' OR [Status]=N'Rejected' OR [Status]=N'Posted' OR [Status]=N'PendingApproval')`
+- فهرس فريد `IX_Invoices_CompanyId_DocumentId` على (CompanyId, DocumentId)
 - فهرس `IX_Invoices_CompanyId_InvoiceDate` على (CompanyId, InvoiceDate)
 - فهرس فريد `IX_Invoices_CompanyId_Number` على (CompanyId, Number) حيث `([Number] IS NOT NULL)`
 - فهرس `IX_Invoices_CustomerId_Status_Balance` على (CustomerId, Status, Balance)
@@ -2379,9 +2389,12 @@ erDiagram
 | `IsDeleted` | bit | لا |  | حذف منطقي: السجل المحذوف يُخفى من كل الاستعلامات ويبقى للتاريخ والتدقيق. |
 | `DeletedAtUtc` | datetime2(7) | نعم |  | وقت الحذف المنطقي (UTC). |
 | `DeletedBy` | uniqueidentifier | نعم |  | المستخدم الذي حذف السجل منطقياً. |
+| `DocumentId` | uniqueidentifier | لا |  | هوية المستند التجاري (F7.1): يولّدها الجهاز للسند وتبقى ثابتة مع كل إعادة، بقيد فريد (الشركة، المعرّف). السند التلقائي للفاتورة النقدية يأخذ معرّفه هو. |
+| `SourceHash` | char(64) | نعم |  | بصمة محتوى السند كما أُرسل أول مرة. فارغة للسند التلقائي. |
 
 - قيد `CK_Receipts_Amount`: `([Amount]>(0))`
 - قيد `CK_Receipts_Method`: `([Method]=N'BankTransfer' OR [Method]=N'Cheque' OR [Method]=N'Cash')`
+- فهرس فريد `IX_Receipts_CompanyId_DocumentId` على (CompanyId, DocumentId)
 - فهرس فريد `IX_Receipts_CompanyId_Number` على (CompanyId, Number)
 - فهرس `IX_Receipts_CustomerId` على (CustomerId)
 - فهرس `IX_Receipts_RepId_ReceiptDate` على (RepId, ReceiptDate)
@@ -2447,8 +2460,11 @@ erDiagram
 | `IsDeleted` | bit | لا |  | حذف منطقي: السجل المحذوف يُخفى من كل الاستعلامات ويبقى للتاريخ والتدقيق. |
 | `DeletedAtUtc` | datetime2(7) | نعم |  | وقت الحذف المنطقي (UTC). |
 | `DeletedBy` | uniqueidentifier | نعم |  | المستخدم الذي حذف السجل منطقياً. |
+| `DocumentId` | uniqueidentifier | لا |  | هوية المستند التجاري (F7.1): ثابتة مع كل إعادة لطلب المرتجع نفسه، بقيد فريد (الشركة، المعرّف). |
+| `SourceHash` | char(64) | نعم |  | بصمة محتوى الطلب كما أُرسل أول مرة. |
 
 - قيد `CK_Returns_Status`: `([Status]=N'Rejected' OR [Status]=N'Posted' OR [Status]=N'PendingApproval')`
+- فهرس فريد `IX_Returns_CompanyId_DocumentId` على (CompanyId, DocumentId)
 - فهرس فريد `IX_Returns_CompanyId_Number` على (CompanyId, Number) حيث `([Number] IS NOT NULL)`
 - فهرس `IX_Returns_InvoiceId_Status` على (InvoiceId, Status)
 

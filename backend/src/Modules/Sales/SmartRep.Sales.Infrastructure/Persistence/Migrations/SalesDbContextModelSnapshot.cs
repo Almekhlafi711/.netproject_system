@@ -18,7 +18,7 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("sales")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -66,6 +66,14 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                     b.Property<string>("OldValues")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("RootEntityId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RootEntityType")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTime>("TimestampUtc")
                         .HasColumnType("datetime2");
 
@@ -81,6 +89,8 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                     b.HasIndex("TimestampUtc");
 
                     b.HasIndex("EntityType", "EntityId");
+
+                    b.HasIndex("RootEntityType", "RootEntityId");
 
                     b.ToTable("AuditLogs", "gov", t =>
                         {
@@ -196,6 +206,9 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date");
 
@@ -274,6 +287,12 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("SourceHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -297,6 +316,9 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "DocumentId")
+                        .IsUnique();
 
                     b.HasIndex("CompanyId", "InvoiceDate");
 
@@ -479,6 +501,9 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsAutomatic")
                         .HasColumnType("bit");
 
@@ -528,6 +553,12 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("SourceHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
                     b.Property<Guid?>("TeamId")
                         .HasColumnType("uniqueidentifier");
 
@@ -537,6 +568,9 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("CompanyId", "DocumentId")
+                        .IsUnique();
 
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique();
@@ -821,6 +855,9 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("InvoiceId")
                         .HasColumnType("uniqueidentifier");
 
@@ -863,6 +900,12 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("SourceHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -876,6 +919,9 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,4)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "DocumentId")
+                        .IsUnique();
 
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique()

@@ -94,6 +94,10 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // FR-09: لا يتكرر رقم رسمي، والفواتير المعلّقة بلا رقم
         builder.HasIndex(i => new { i.CompanyId, i.Number }).IsUnique().HasFilter("[Number] IS NOT NULL");
 
+        // F7.1: الفاتورة نفسها لا تُنشأ مرتين وإن وصلت بمفتاح طلب آخر
+        builder.HasIndex(i => new { i.CompanyId, i.DocumentId }).IsUnique();
+        builder.Property(i => i.SourceHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
+
         // الذمم المفتوحة للعميل (التحصيل والفحص الائتماني) وقوائم المندوب اليومية
         builder.HasIndex(i => new { i.CustomerId, i.Status, i.Balance });
         builder.HasIndex(i => new { i.RepId, i.InvoiceDate });
@@ -141,6 +145,8 @@ internal sealed class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
         builder.Property(r => r.Notes).HasMaxLength(500);
         builder.Property(r => r.Method).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(r => new { r.CompanyId, r.Number }).IsUnique();
+        builder.HasIndex(r => new { r.CompanyId, r.DocumentId }).IsUnique();
+        builder.Property(r => r.SourceHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
         builder.HasIndex(r => r.CustomerId);
         builder.HasIndex(r => new { r.RepId, r.ReceiptDate });
         builder.HasMany(r => r.Allocations).WithOne().HasForeignKey(a => a.ReceiptId).OnDelete(DeleteBehavior.Cascade);
@@ -177,6 +183,8 @@ internal sealed class SalesReturnConfiguration : IEntityTypeConfiguration<SalesR
         builder.Property(r => r.DecisionNote).HasMaxLength(500);
         builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(r => new { r.CompanyId, r.Number }).IsUnique().HasFilter("[Number] IS NOT NULL");
+        builder.HasIndex(r => new { r.CompanyId, r.DocumentId }).IsUnique();
+        builder.Property(r => r.SourceHash).HasMaxLength(64).IsFixedLength().IsUnicode(false);
         builder.HasIndex(r => new { r.InvoiceId, r.Status });
         builder.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.SalesReturnId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(r => r.Lines).HasField("_lines").UsePropertyAccessMode(PropertyAccessMode.Field);
