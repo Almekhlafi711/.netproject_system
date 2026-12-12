@@ -26,6 +26,7 @@ builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 builder.Services.AddSingleton<Inbox>();
 builder.Services.AddSingleton<AccountingStore>();
+builder.Services.AddSingleton<ReceivablesStore>();
 builder.Services.AddSingleton<InventoryStore>();
 builder.Services.AddSingleton<SalesStore>();
 builder.Services.AddSingleton<CrmStore>();

@@ -39,13 +39,14 @@ public static class SyncFeedCatalog
         public const string PriceLists = "sales.pricelists";
         public const string Customers = "crm.customers";
         public const string Partners = "crm.partners";
+        public const string Receivables = "accounting.receivables";
     }
 
     /// <summary>
     /// الوحدة 1 (ADR-0007): ملف الشركة ثم الفروع من مجال المحاسبة في الـ ERP، يومياً (02:00 و02:10 UTC = 05:00 و05:10 بتوقيت
     /// اليمن). سبرنت 3 (ADR-0009): الفئات والأصناف من مجال المخزون، وقوائم الأسعار من المبيعات، والعملاء من مجال العملاء
-    /// (بعد الفروع والأسعار التي يُربطون بها برموزها)، كل 15 دقيقة بترتيب اعتمادياتها (دقيقة بين كل مسار والذي يليه). وكلها
-    /// عند الطلب من لوحة التكامل.
+    /// (بعد الفروع والأسعار التي يُربطون بها برموزها)، كل 15 دقيقة بترتيب اعتمادياتها (دقيقة بين كل مسار والذي يليه). سبرنت 7
+    /// (F7.5، D7.3): أرصدة ذمم العملاء من المحاسبة بعد العملاء، احتياطاً للرصيد اللحظي. وكلها عند الطلب من لوحة التكامل.
     /// </summary>
     public static IReadOnlyList<SyncFeedDefinition> All { get; } =
     [
@@ -55,6 +56,7 @@ public static class SyncFeedCatalog
         new SyncFeedDefinition<ProductRecord>(Names.Products, SourceSystems.Inventory, "products", Order.Products + 10, "1/15 * * * *"),
         new SyncFeedDefinition<PriceListRecord>(Names.PriceLists, SourceSystems.Sales, "price-lists", Order.Prices, "2/15 * * * *"),
         new SyncFeedDefinition<CustomerRecord>(Names.Customers, SourceSystems.Crm, "customers", Order.Parties, "3/15 * * * *"),
+        new SyncFeedDefinition<ReceivableRecord>(Names.Receivables, SourceSystems.Accounting, "receivables", Order.Receivables, "5/15 * * * *"),
     ];
 
     /// <summary>

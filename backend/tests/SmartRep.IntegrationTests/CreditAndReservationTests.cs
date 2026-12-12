@@ -15,7 +15,9 @@ public sealed class CreditAndReservationTests(SmartRepApiFactory factory)
 {
     private sealed record Item(Guid ProductId, string Name, decimal Price, decimal MinPrice, decimal VanQuantity, decimal ReservedQuantity);
 
-    private sealed record Catalog(List<Item> Items, decimal RepMaxDiscount);
+    private sealed record Credit(decimal Balance, decimal PendingCredit);
+
+    private sealed record Catalog(Credit Customer, List<Item> Items, decimal RepMaxDiscount);
 
     private sealed record Quote(decimal Total);
 
@@ -72,7 +74,7 @@ public sealed class CreditAndReservationTests(SmartRepApiFactory factory)
         {
             var item = await OneUnitAsync(rep, customer, 2, ct);
             var total = await TotalAsync(rep, customer, item.ProductId, "Credit", 0, ct);
-            var exposure = await ExposureAsync(customer, ct);
+            var exposure = await ExposureAsync(rep, customer, ct);
 
             // الحد يتسع لفاتورة واحدة لا لاثنتين
             await using var limit = await LimitAsync(customer, exposure + (total * 1.5m), ct);
@@ -85,7 +87,7 @@ public sealed class CreditAndReservationTests(SmartRepApiFactory factory)
             var results = new[] { await ReadAsync(await first, ct), await ReadAsync(await second, ct) };
             results.Select(r => r.Status).Order().ShouldBe(["PendingApproval", "Posted"]);
             results.Single(r => r.Status == "PendingApproval").Reasons.ShouldNotBeNull().ShouldContain("CreditLimit");
-            (await PostedCreditAsync(customer, ct)).ShouldBeLessThanOrEqualTo(exposure + (total * 1.5m));
+            (await PostedCreditAsync(rep, customer, ct)).ShouldBeLessThanOrEqualTo(exposure + (total * 1.5m));
             bothWaited.ShouldBeTrue("الطلبان ينتظران قفل ائتمان العميل نفسه");
 
             await CancelAsync(rep, results.Single(r => r.Status == "PendingApproval").Id, ct);
@@ -107,7 +109,7 @@ public sealed class CreditAndReservationTests(SmartRepApiFactory factory)
             item.ShouldNotBeNull();
             var discounted = await TotalAsync(rep, customer, item.ProductId, "Credit", discount, ct);
             var plain = await TotalAsync(rep, customer, item.ProductId, "Credit", 0, ct);
-            var exposure = await ExposureAsync(customer, ct);
+            var exposure = await ExposureAsync(rep, customer, ct);
             var cap = exposure + discounted + (plain / 2);
             await using var limit = await LimitAsync(customer, cap, ct);
 
@@ -131,7 +133,7 @@ public sealed class CreditAndReservationTests(SmartRepApiFactory factory)
             (await StatusAsync(a.Id, ct)).ShouldBe("Posted");
             created.Status.ShouldBe("PendingApproval");
             created.Reasons.ShouldNotBeNull().ShouldContain("CreditLimit");
-            (await PostedCreditAsync(customer, ct)).ShouldBeLessThanOrEqualTo(cap);
+            (await PostedCreditAsync(rep, customer, ct)).ShouldBeLessThanOrEqualTo(cap);
             waited.ShouldBeTrue("التنفيذ والإنشاء ينتظران قفل ائتمان العميل نفسه");
 
             await CancelAsync(rep, created.Id, ct);
@@ -153,8 +155,8 @@ public sealed class CreditAndReservationTests(SmartRepApiFactory factory)
             var item = catalog.Items.Where(i => i.VanQuantity >= 3 && i.Price * (1 - (discount / 100)) >= i.MinPrice).MinBy(i => i.VanQuantity);
             item.ShouldNotBeNull();
             var before = await QuantityAsync(van, item.ProductId, ct);
-            var exposure = await ExposureAsync(customer, ct);
-            var posted = await PostedCreditAsync(customer, ct);
+            var exposure = await ExposureAsync(rep, customer, ct);
+            var posted = await PostedCreditAsync(rep, customer, ct);
 
             // 1) الحد خُفّض بعد الطلب (مزامنة الـ ERP): الاعتماد كان للخصم لا لتجاوز الحد ← يتعذر التنفيذ بسببه.
             // الحد يتسع للفاتورة لحظة البيع، فسببها الخصم وحده (عميل البيانات التجريبية قد يكون فوق حده أصلاً)
@@ -197,7 +199,7 @@ public sealed class CreditAndReservationTests(SmartRepApiFactory factory)
             }
 
             (await QuantityAsync(van, item.ProductId, ct)).ShouldBe(before);
-            (await PostedCreditAsync(customer, ct)).ShouldBe(posted);
+            (await PostedCreditAsync(rep, customer, ct)).ShouldBe(posted);
             await ShouldMatchMovementsAsync(van, item.ProductId, ct);
 
             await CancelAsync(rep, credit.Id, ct);
@@ -239,21 +241,19 @@ public sealed class CreditAndReservationTests(SmartRepApiFactory factory)
         ScalarAsync<string>("SELECT Status FROM sales.Invoices WHERE Id = @i", ct, ("i", invoice));
 
     /// <summary>الذمة المرحّلة ناقص الأرصدة الدائنة، ومعها الآجل المعلّق: تعرّض العميل الائتماني.</summary>
-    private static Task<decimal> ExposureAsync(Guid customer, CancellationToken ct) =>
-        ScalarAsync<decimal>(
-            """
-            SELECT ISNULL((SELECT SUM(Balance) FROM sales.Invoices WHERE CustomerId = @c AND Status = N'Posted' AND Balance > 0), 0)
-                 - ISNULL((SELECT SUM(Amount - AppliedToInvoice) FROM sales.CreditNotes WHERE CustomerId = @c), 0)
-                 + ISNULL((SELECT SUM(Total) FROM sales.Invoices WHERE CustomerId = @c AND Status = N'PendingApproval' AND PaymentType = N'Credit'), 0)
-            """, ct, ("c", customer));
+    /// <summary>
+    /// التعرّض كما يقيسه الخادم: الرصيد (رصيد الـ ERP + غير المنعكس فيه منذ F7.5، أو الذمة المحلية) + الآجل المعلّق. يُقرأ من
+    /// كتالوج البيع لا بـ SQL محلي، لأن مصدر الرصيد قرار الخادم (D7.3).
+    /// </summary>
+    private static async Task<decimal> ExposureAsync(HttpClient rep, Guid customer, CancellationToken ct)
+    {
+        var credit = (await CatalogAsync(rep, customer, ct)).Customer;
+        return credit.Balance + credit.PendingCredit;
+    }
 
-    /// <summary>الذمة المرحّلة ناقص الأرصدة الدائنة.</summary>
-    private static Task<decimal> PostedCreditAsync(Guid customer, CancellationToken ct) =>
-        ScalarAsync<decimal>(
-            """
-            SELECT ISNULL((SELECT SUM(Balance) FROM sales.Invoices WHERE CustomerId = @c AND Status = N'Posted' AND Balance > 0), 0)
-                 - ISNULL((SELECT SUM(Amount - AppliedToInvoice) FROM sales.CreditNotes WHERE CustomerId = @c), 0)
-            """, ct, ("c", customer));
+    /// <summary>الرصيد المرحّل الذي يقيس عليه الخادم، دون المعلّق.</summary>
+    private static async Task<decimal> PostedCreditAsync(HttpClient rep, Guid customer, CancellationToken ct) =>
+        (await CatalogAsync(rep, customer, ct)).Customer.Balance;
 
     /// <summary>يضبط حد العميل الائتماني (كما تفعل مزامنة الـ ERP) ويعيده عند الانتهاء.</summary>
     private static async Task<IAsyncDisposable> LimitAsync(Guid customer, decimal limit, CancellationToken ct)

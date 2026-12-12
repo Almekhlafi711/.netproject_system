@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using SmartRep.Application.Abstractions.Data;
+using SmartRep.Sales.Domain.Credit;
 using SmartRep.Sales.Domain.Invoices;
 using SmartRep.Sales.Domain.Receipts;
 using SmartRep.Sales.Domain.Returns;
@@ -22,6 +23,12 @@ public interface ISalesDbContext : IUnitOfWork
     DbSet<SalesReturn> Returns { get; }
 
     DbSet<CreditNote> CreditNotes { get; }
+
+    /// <summary>آخر رصيد سُحب لكل عميل من الـ ERP (F7.5).</summary>
+    DbSet<CustomerErpBalance> CustomerErpBalances { get; }
+
+    /// <summary>يترك كياناً لم يُحفظ (فشل حفظه) فلا يُعاد حفظه مع ما بعده.</summary>
+    void Detach(object entity);
 }
 
 /// <summary>

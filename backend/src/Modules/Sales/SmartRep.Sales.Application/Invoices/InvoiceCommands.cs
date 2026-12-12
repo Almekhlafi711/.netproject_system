@@ -111,6 +111,7 @@ internal sealed class CreateInvoiceValidator : AbstractValidator<CreateInvoiceCo
 internal sealed class CreateInvoiceHandler(
     ISalesDbContext db,
     ISalesUnitOfWork uow,
+    CreditPositions credits,
     SalesAccess access,
     SalesClock clock,
     CustomerProfiles customers,
@@ -157,6 +158,19 @@ internal sealed class CreateInvoiceHandler(
             return SalesErrors.CreditHold(profile.Value.CreditHoldReason);
         }
 
+        // D7.3 (F7.5): مصدر رصيد الآجل يُحسم قبل المعاملة (قد يسأل الـ ERP). تعذّر اللحظي والمحفوظ ← يُمنع الآجل، والنقدي لا يسأل
+        var basis = CreditBase.Local;
+        if (command.PaymentType == PaymentType.Credit)
+        {
+            var found = await credits.GetBaseAsync(profile.Value, cancellationToken);
+            if (found.IsFailure)
+            {
+                return found.Error;
+            }
+
+            basis = found.Value;
+        }
+
         var priced = await pricer.PriceAsync(profile.Value.PriceListId, command.Lines, clock.Today, cancellationToken);
         if (priced.IsFailure)
         {
@@ -195,11 +209,12 @@ internal sealed class CreateInvoiceHandler(
                 return inStock.Error;
             }
 
-            // التعرّض = الذمة المرحّلة − الأرصدة الدائنة + الآجل المعلّق: الحد يُقاس على كل ما التُزم به لا على المرحّل وحده
-            var openBalance = await SalesCommitments.ExposureAsync(db, snapshot.Id, cancellationToken);
+            // التعرّض = الرصيد (رصيد الـ ERP + غير المنعكس فيه، أو الذمة المحلية) + الآجل المعلّق: الحد يُقاس على كل ما التُزم به
+            var openBalance = await credits.BalanceAsync(snapshot.Id, basis, cancellationToken)
+                + await SalesCommitments.PendingCreditAsync(db, snapshot.Id, cancellationToken);
             var created = Invoice.Create(
                 snapshot, access.Seller, command.PaymentType, priced.Value.Lines, (list.Id, list.Name), openBalance, maxDiscount,
-                visit.VisitId, visit.TripId, clock.Today, command.Notes, identity);
+                visit.VisitId, visit.TripId, clock.Today, command.Notes, identity, basis.Check);
             if (created.IsFailure)
             {
                 return created.Error;

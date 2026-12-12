@@ -20,7 +20,8 @@ namespace SmartRep.IntegrationTests.Conformance;
 /// </summary>
 public abstract class SimulatorTarget(string auth) : ConformanceTarget
 {
-    private readonly CompanySimulatorFactory _simulator = new();
+    // المحاكي يبدأ بلا ذمم (F7.5)؛ ومسار الأرصدة يحتاج سجلاً ليُختبر، كما تُدخل الشركة رصيد عميل في الـ ERP
+    private readonly CompanySimulatorFactory _simulator = WithReceivable(new CompanySimulatorFactory());
 
     public override string UnconfiguredSystem => SourceSystems.Hr;
 
@@ -49,6 +50,11 @@ public abstract class SimulatorTarget(string auth) : ConformanceTarget
         [SyncFeedCatalog.Names.Partners] = new(
             Control("crm/partners/D-0001", new { tradeDiscountPercent = 8m }),
             Control("crm/partners/A-0001", new { isActive = false })),
+
+        // الرصيد لا يُعطَّل: يتغيّر أو يصير صفراً
+        [SyncFeedCatalog.Names.Receivables] = new(
+            Control("accounting/receivables/5002", new { balance = 98_000m }),
+            Deactivate: null),
     };
 
     public override IReadOnlyDictionary<string, SendHooks> Sends => new Dictionary<string, SendHooks>(StringComparer.Ordinal)
@@ -60,6 +66,12 @@ public abstract class SimulatorTarget(string auth) : ConformanceTarget
     };
 
     private AccountingStore Accounting => _simulator.Accounting;
+
+    private static CompanySimulatorFactory WithReceivable(CompanySimulatorFactory simulator)
+    {
+        simulator.Receivables.Change("5001", new ReceivableChange(125_000m, Unavailable: null));
+        return simulator;
+    }
 
     /// <summary>تعديل عبر مسارات المحاكاة (<c>PUT /simulator/...</c>)، ويعيد المعرّف الخارجي للسجل المعدَّل.</summary>
     private Func<CancellationToken, Task<string>> Control(string path, object change) => async ct =>

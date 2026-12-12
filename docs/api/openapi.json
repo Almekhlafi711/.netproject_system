@@ -17021,6 +17021,17 @@
             ],
             "format": "double",
             "default": 0
+          },
+          "creditSource": {
+            "type": "string",
+            "default": "None"
+          },
+          "creditAsOfUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -25915,6 +25926,17 @@
             ],
             "format": "double",
             "default": 0
+          },
+          "creditSource": {
+            "type": "string",
+            "default": "Local"
+          },
+          "creditAsOfUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

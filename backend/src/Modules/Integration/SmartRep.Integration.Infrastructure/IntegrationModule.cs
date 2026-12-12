@@ -95,6 +95,7 @@ public sealed class IntegrationModule : IModule
         services.AddScoped<SyncOrchestrator>();
         services.AddScoped<OutboundDispatcher>();
         services.AddScoped<IOutboundQueue, OutboundQueue>();
+        services.AddScoped<IErpCustomerBalances, ErpCustomerBalances>();
         services.AddScoped<IntegrationJobs>();
         services.AddScoped<ISyncJobScheduler, HangfireSyncScheduler>();
         services.AddHostedService<FirstSyncOnStartup>();

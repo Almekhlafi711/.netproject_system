@@ -38,6 +38,13 @@ public static class SalesErrors
     public static Error BelowMinPrice(string product, decimal minPrice) => Error.BusinessRule(
         "BR-05.BelowMinPrice", $"سعر «{product}» بعد الخصم أقل من الحد الأدنى ({minPrice:N0}). خفّض الخصم.");
 
+    /// <summary>
+    /// D7.3: تعذّر الرصيد اللحظي من الـ ERP وآخر رصيد مسحوب أقدم من 24 ساعة (أو لا رصيد مسحوب): يُمنع الآجل ويبقى النقدي.
+    /// </summary>
+    public static Error CreditBalanceUnavailable(DateTime? lastPulledUtc) => Error.BusinessRule(
+        "D7.3.CreditBalanceUnavailable",
+        $"تعذّر الوصول إلى رصيد العميل في الـ ERP، و{(lastPulledUtc is { } at ? $"آخر رصيد سُحب له أقدم من 24 ساعة ({at:yyyy-MM-dd HH:mm} UTC)" : "لا رصيد مسحوب له")}: البيع الآجل موقوف لهذا العميل حتى يعود الاتصال، والبيع النقدي متاح.");
+
     /// <summary>F7.4: لحظة تنفيذ الاعتماد صار تعرّض العميل يتجاوز ما اعتُمد تجاوزه (حُدّث الحد أو رُحّلت عليه فواتير أخرى).</summary>
     public static Error CreditChangedSinceRequest(decimal excess, decimal approved) => Error.BusinessRule(
         "BR-06.CreditChangedSinceRequest",

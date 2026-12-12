@@ -4,6 +4,7 @@ using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Security;
 using SmartRep.Infrastructure.Common.Persistence;
 using SmartRep.Sales.Application.Abstractions;
+using SmartRep.Sales.Domain.Credit;
 using SmartRep.Sales.Domain.Invoices;
 using SmartRep.Sales.Domain.Receipts;
 using SmartRep.Sales.Domain.Returns;
@@ -32,6 +33,10 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options, ICu
     public DbSet<SalesReturn> Returns => Set<SalesReturn>();
 
     public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+
+    public DbSet<CustomerErpBalance> CustomerErpBalances => Set<CustomerErpBalance>();
+
+    public void Detach(object entity) => Entry(entity).State = EntityState.Detached;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -90,6 +95,7 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(i => i.Notes).HasMaxLength(500);
         builder.Property(i => i.PaymentType).HasConversion<string>().HasMaxLength(10);
         builder.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(i => i.CreditSource).HasConversion<string>().HasMaxLength(10);
 
         // FR-09: لا يتكرر رقم رسمي، والفواتير المعلّقة بلا رقم
         builder.HasIndex(i => new { i.CompanyId, i.Number }).IsUnique().HasFilter("[Number] IS NOT NULL");
@@ -224,5 +230,18 @@ internal sealed class CreditNoteConfiguration : IEntityTypeConfiguration<CreditN
         builder.HasIndex(c => c.InvoiceId);
         builder.HasIndex(c => new { c.CompanyId, c.Number }).IsUnique();
         builder.HasIndex(c => c.CustomerId);
+    }
+}
+
+internal sealed class CustomerErpBalanceConfiguration : IEntityTypeConfiguration<CustomerErpBalance>
+{
+    public void Configure(EntityTypeBuilder<CustomerErpBalance> builder)
+    {
+        builder.ToTable("CustomerErpBalances");
+        builder.HasKey(b => b.Id);
+
+        // سطر واحد لكل عميل: القراءتان المتزامنتان لا تنشئان سطرين
+        builder.HasIndex(b => b.CustomerId).IsUnique();
+        builder.HasIndex(b => b.CompanyId);
     }
 }

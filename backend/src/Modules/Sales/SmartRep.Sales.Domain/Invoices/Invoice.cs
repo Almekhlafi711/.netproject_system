@@ -1,3 +1,4 @@
+using SmartRep.Sales.Domain.Credit;
 using SmartRep.Sales.Domain.Pricing;
 using SmartRep.SharedKernel.Contracts;
 using SmartRep.SharedKernel.Domain;
@@ -158,6 +159,18 @@ public sealed class Invoice : AuditableAggregateRoot
     /// <summary>أقصى خصم مسموح للمندوب وقت البيع؛ ما تجاوزه يحتاج اعتماداً.</summary>
     public decimal RepMaxDiscountAtSale { get; private set; }
 
+    /// <summary>مصدر الرصيد الذي قيس عليه الحد (F7.5): لحظي، أو آخر مسحوب بعلامة، أو محلي؛ ولا شيء للنقدي.</summary>
+    public CreditSource CreditSource { get; private set; }
+
+    /// <summary>وقت الرصيد في الـ ERP الذي قيس عليه الحد (للحظي والمحفوظ).</summary>
+    public DateTime? CreditBalanceAsOfUtc { get; private set; }
+
+    /// <summary>
+    /// وقت ترحيل الفاتورة في الـ ERP بساعته (F7.7). الفاتورة المرحّلة هناك في هذا الوقت أو قبل وقت رصيد سُحب داخلة فيه، فلا تُضاف
+    /// إليه؛ وما سواها «غير منعكس» يُضاف (F7.5). فارغ = لم تُرحَّل هناك بعد.
+    /// </summary>
+    public DateTime? ErpPostedAtUtc { get; private set; }
+
     /// <summary>صاحب قرار الاعتماد أو الرفض.</summary>
     public Guid? DecidedById { get; private set; }
 
@@ -191,7 +204,8 @@ public sealed class Invoice : AuditableAggregateRoot
         Guid? tripId,
         DateOnly today,
         string? notes,
-        DocumentIdentity? document = null)
+        DocumentIdentity? document = null,
+        CreditCheck? credit = null)
     {
         var valid = lines.Where(l => l.Quantity > 0).ToList();
         if (valid.Count == 0)
@@ -230,6 +244,8 @@ public sealed class Invoice : AuditableAggregateRoot
             CreditLimitAtSale = customer.CreditLimit,
             OpenBalanceAtSale = openBalance,
             RepMaxDiscountAtSale = repMaxDiscount,
+            CreditSource = paymentType == PaymentType.Credit ? credit?.Source ?? CreditSource.Local : CreditSource.None,
+            CreditBalanceAsOfUtc = paymentType == PaymentType.Credit ? credit?.AsOfUtc : null,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
         };
         invoice.DocumentId = document?.Id ?? invoice.Id;

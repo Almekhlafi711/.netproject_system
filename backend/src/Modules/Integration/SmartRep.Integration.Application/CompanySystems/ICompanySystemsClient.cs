@@ -61,4 +61,12 @@ public interface ICompanySystemsClient
 
     /// <summary>فحص اتصال خفيف بمهلة قصيرة.</summary>
     Task<SystemHealth> CheckAsync(string system, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// قراءة سجل واحد (<c>GET {path}</c>) لا صفحة تغييرات، مثل الرصيد اللحظي لعميل (F7.5). يرمي <see cref="CompanySystemException"/>
+    /// عند تعذر الوصول أو رد غير ناجح. المحوّل الذي لا يدعمها يرفض صراحةً، فيعامل المستدعي ذلك كتعذّر.
+    /// </summary>
+    Task<TResponse> GetAsync<TResponse>(string system, string path, CancellationToken cancellationToken)
+        where TResponse : class =>
+        throw new CompanySystemException(system, "المحوّل لا يدعم قراءة سجل واحد");
 }

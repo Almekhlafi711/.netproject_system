@@ -19,11 +19,15 @@ public sealed record SellItem(
     Guid ProductId, string Code, string Name, string Category, string Unit, int PackSize, decimal Price, decimal MinPrice, decimal TaxRate,
     decimal VanQuantity, decimal MaxDiscountPercent, IReadOnlyList<SellRule> Rules, decimal ReservedQuantity = 0);
 
-/// <summary>Balance: الذمة المرحّلة؛ PendingCredit: الآجل المعلّق؛ Available: الحد − كليهما (F7.4).</summary>
+/// <summary>
+/// Balance: الرصيد الذي يُقاس عليه الحد (F7.5): رصيد الـ ERP + غير المنعكس فيه، أو الذمة المحلية؛ PendingCredit: الآجل المعلّق؛
+/// Available: الحد − كليهما (F7.4). CreditSource: Live (لحظي) أو Cached (آخر مسحوب، CreditAsOfUtc وقته) أو Local أو Unavailable
+/// (لا لحظي ولا مسحوب خلال 24 ساعة: الآجل ممنوع فـ Available صفر، وBalance الذمة المحلية للعرض).
+/// </summary>
 public sealed record SellCustomer(
     Guid Id, string Code, string Name, string Segment, string? Phone, string? Address, decimal CreditLimit, int PaymentTermDays,
     decimal Balance, decimal Available, decimal Overdue, int OpenInvoices, string? PriceListName, bool CreditHold = false, string? CreditHoldReason = null,
-    decimal PendingCredit = 0);
+    decimal PendingCredit = 0, string CreditSource = "Local", DateTime? CreditAsOfUtc = null);
 
 public sealed record SellCatalog(SellCustomer Customer, decimal RepMaxDiscount, bool HasOpenTrip, bool VisitMatches, DateTime? VisitStartedAtUtc, IReadOnlyList<SellItem> Items);
 
@@ -31,7 +35,7 @@ public sealed record GetSellCatalogQuery(Guid CustomerId) : IQuery<SellCatalog>;
 
 internal sealed class GetSellCatalogHandler(
     ISalesDbContext db, SalesAccess access, SalesClock clock, CustomerProfiles customers, ICatalogDirectory catalog, IVanStock van, IFieldDirectory field,
-    IPolicyProvider policies) : IQueryHandler<GetSellCatalogQuery, SellCatalog>
+    IPolicyProvider policies, CreditPositions credits) : IQueryHandler<GetSellCatalogQuery, SellCatalog>
 {
     public async Task<Result<SellCatalog>> Handle(GetSellCatalogQuery query, CancellationToken cancellationToken)
     {
@@ -49,7 +53,11 @@ internal sealed class GetSellCatalogHandler(
         var pendingCredit = await SalesCommitments.PendingCreditAsync(db, p.Id, cancellationToken);
 
         var open = await Receivables.OpenInvoices(db, p.Id).Select(i => new { i.Balance, i.DueDate }).ToListAsync(cancellationToken);
-        var balance = await Receivables.BalanceAsync(db, p.Id, cancellationToken);
+        var basis = await credits.GetBaseAsync(p, cancellationToken);
+        var balance = basis.IsSuccess
+            ? await credits.BalanceAsync(p.Id, basis.Value, cancellationToken)
+            : await Receivables.BalanceAsync(db, p.Id, cancellationToken);
+        var creditSource = basis.IsSuccess ? basis.Value.Source.ToString() : "Unavailable";
         var overdue = open.Where(i => i.DueDate < clock.Today).Sum(i => i.Balance);
 
         var items = prices
@@ -72,8 +80,9 @@ internal sealed class GetSellCatalogHandler(
 
         var visit = await field.GetOpenVisitAsync(access.UserId, cancellationToken);
         var customer = new SellCustomer(
-            p.Id, p.Code, p.Name, p.Segment, p.Phone, p.Address, p.CreditLimit, p.PaymentTermDays, balance, Math.Max(0, p.CreditLimit - balance - pendingCredit),
-            overdue, open.Count, list?.Name, p.CreditHold, p.CreditHoldReason, pendingCredit);
+            p.Id, p.Code, p.Name, p.Segment, p.Phone, p.Address, p.CreditLimit, p.PaymentTermDays, balance,
+            basis.IsSuccess ? Math.Max(0, p.CreditLimit - balance - pendingCredit) : 0,
+            overdue, open.Count, list?.Name, p.CreditHold, p.CreditHoldReason, pendingCredit, creditSource, basis.IsSuccess ? basis.Value.AsOfUtc : null);
 
         return new SellCatalog(
             customer,

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using SmartRep.CompanySimulator.Contract;
 
 namespace SmartRep.CompanySimulator.Systems.Accounting;
@@ -104,7 +105,7 @@ public sealed class AccountingStore
     }
 }
 
-/// <summary>مسارات مجال المحاسبة: <c>/accounting/v1/company</c> و<c>/accounting/v1/branches</c> بترقيم «ما تغيّر».</summary>
+/// <summary>مسارات مجال المحاسبة: الشركة والفروع وأرصدة الذمم بترقيم «ما تغيّر»، والرصيد اللحظي لعميل.</summary>
 public static class AccountingArea
 {
     public static void Map(RouteGroupBuilder accounting, RouteGroupBuilder control)
@@ -120,6 +121,24 @@ public static class AccountingArea
             .WithName("GetBranches")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithSummary("الفروع برموز مراكز تكلفتها");
+
+        accounting.MapGet("receivables", (DateTime? changedSince, string? cursor, int? limit, ReceivablesStore store) =>
+                ChangeFeed.Respond(store.All, r => r.ModifiedAtUtc, r => r.ExternalId, changedSince, cursor, limit))
+            .WithName("GetReceivables")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .WithSummary("أرصدة ذمم العملاء (ما تغيّر): المعرّف معرّف العميل، والرصيد يشمل ما رُحّل حتى asOfUtc");
+
+        accounting.MapGet("customer-balances/{customerExternalId}", Results<Ok<CustomerBalanceDto>, ProblemHttpResult> (string customerExternalId, ReceivablesStore store) =>
+                store.Live(customerExternalId) is { } balance
+                    ? TypedResults.Ok(balance)
+                    : TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "خادم المحاسبة لا يجيب",
+                        detail: "تعذّر حساب الرصيد الآن؛ أعد المحاولة لاحقاً."))
+            .WithName("GetCustomerBalance")
+            .WithSummary("الرصيد اللحظي لعميل: يشمل كل ما رُحّل حتى asOfUtc (الآن)");
+
+        control.MapPut("accounting/receivables/{customerExternalId}", (string customerExternalId, ReceivableChange change, ReceivablesStore store) =>
+                Results.Ok(store.Change(customerExternalId, change)))
+            .WithSummary("محاكاة تعديل ذمة عميل (رصيد جديد) أو تعطّل الاستعلام اللحظي عنه");
 
         control.MapPut("accounting/company", (CompanyChange change, AccountingStore store) =>
                 Results.Ok(store.ChangeCompany(change.Code, change.Name, change.TaxNumber)))

@@ -28,6 +28,10 @@ public sealed class CompanySystemsRouter(
     public Task<SystemHealth> CheckAsync(string system, CancellationToken cancellationToken) =>
         Adapter(system).CheckAsync(system, cancellationToken);
 
+    public Task<TResponse> GetAsync<TResponse>(string system, string path, CancellationToken cancellationToken)
+        where TResponse : class =>
+        Adapter(system).GetAsync<TResponse>(system, path, cancellationToken);
+
     /// <summary>اسم المحوّل المسجَّل لنظام. النظام غير المذكور في الإعداد على المحوّل الافتراضي.</summary>
     public string ProviderOf(string system)
     {

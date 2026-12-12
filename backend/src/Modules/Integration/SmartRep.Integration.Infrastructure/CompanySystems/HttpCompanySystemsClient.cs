@@ -19,6 +19,7 @@ namespace SmartRep.Integration.Infrastructure.CompanySystems;
 /// صيغة العقد:
 ///  - الجلب:  GET {resource}?limit=&amp;changedSince=&amp;cursor=  ←  { "items": [...], "nextCursor": "..." | null }
 ///  - الإرسال: POST {path} بالرأس Idempotency-Key  ←  2xx { "reference": "..." }، والرفض ProblemDetails بحالة 4xx
+///  - قراءة سجل: GET {path}  ←  2xx بجسم السجل (F7.5: الرصيد اللحظي)
 ///  - الفحص:  GET ping
 /// </summary>
 public sealed class HttpCompanySystemsClient(IHttpClientFactory httpClients, IOptions<CompanySystemsOptions> options) : ICompanySystemsClient
@@ -74,6 +75,36 @@ public sealed class HttpCompanySystemsClient(IHttpClientFactory httpClients, IOp
             throw;
         }
 #pragma warning disable CA1031 // كل فشل في النقل أو الصيغة يُوحَّد في استثناء واحد يسجله المنسّق ولا يُسقط المهمة
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            throw new CompanySystemException(system, ex.GetBaseException().Message, ex);
+        }
+    }
+
+    public async Task<TResponse> GetAsync<TResponse>(string system, string path, CancellationToken cancellationToken)
+        where TResponse : class
+    {
+        try
+        {
+            using var response = await Client(system).GetAsync(new Uri(path, UriKind.Relative), cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new CompanySystemException(system, $"رد {(int)response.StatusCode} على {path}: {await ReasonAsync(response, cancellationToken)}");
+            }
+
+            return await response.Content.ReadFromJsonAsync<TResponse>(Json, cancellationToken)
+                ?? throw new CompanySystemException(system, $"رد فارغ على {path}");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (CompanySystemException)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // كل فشل في النقل أو الصيغة يُوحَّد في استثناء واحد
         catch (Exception ex)
 #pragma warning restore CA1031
         {

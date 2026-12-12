@@ -17,7 +17,7 @@ namespace SmartRep.Sales.Application.Invoices;
 /// والرفض أو الإعادة يلغيها دون أثر. يُنفَّذ بعد حفظ القرار وآمن للتكرار (F2.2).
 /// </summary>
 public sealed class InvoiceApprovalEffect(
-    ISalesDbContext db, ISalesUnitOfWork uow, SalesClock clock, IVanStock van, ICustomerDirectory customers) : IApprovalEffect
+    ISalesDbContext db, ISalesUnitOfWork uow, SalesClock clock, IVanStock van, ICustomerDirectory customers, CreditPositions credits) : IApprovalEffect
 {
     public string Type => ApprovalTypes.SalesInvoice;
 
@@ -46,6 +46,22 @@ public sealed class InvoiceApprovalEffect(
             return rejected;
         }
 
+        // D7.3 (F7.5): رصيد الآجل يُحسم قبل المعاملة كما عند البيع. تعذّر ← «فشل التنفيذ» بلا أثر، فلا يُعتمد على رصيد لا يُعرف
+        var basis = CreditBase.Local;
+        var header = await db.Invoices.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+            .Where(i => i.Id == outcome.SourceId).Select(i => new { i.CustomerId, i.PaymentType, i.Status }).FirstOrDefaultAsync(cancellationToken);
+        if (header is { PaymentType: PaymentType.Credit, Status: InvoiceStatus.PendingApproval }
+            && await customers.GetSalesProfileForDecisionAsync(header.CustomerId, cancellationToken) is { } profile)
+        {
+            var found = await credits.GetBaseAsync(profile, cancellationToken);
+            if (found.IsFailure)
+            {
+                return Result.Failure(found.Error);
+            }
+
+            basis = found.Value;
+        }
+
         var posted = await uow.InTransactionAsync(async transaction =>
         {
             var invoice = await db.Invoices.IgnoreQueryFilters([QueryFilters.DataScope]).Include(i => i.Lines).FirstOrDefaultAsync(i => i.Id == outcome.SourceId, cancellationToken);
@@ -61,7 +77,7 @@ public sealed class InvoiceApprovalEffect(
 
             // F7.4: القرار سليم لكن الواقع تغيّر منذ طلبه؛ يُعاد الفحص تحت قفلي البيع نفسيهما قبل أي أثر
             await SalesLocks.AcquireAsync(uow, invoice.CustomerId, invoice.RepId, invoice.PaymentType, cancellationToken);
-            var still = await RecheckAsync(invoice, transaction, cancellationToken);
+            var still = await RecheckAsync(invoice, basis, transaction, cancellationToken);
             if (still.IsFailure)
             {
                 return still.Error;
@@ -84,7 +100,7 @@ public sealed class InvoiceApprovalEffect(
     /// (صفر إن لم يكن الحد سبباً في الطلب)، والمتاح في السيارة بعد حجز المعلّقات الأخرى يكفي. أي فشل يُسجَّل «فشل التنفيذ»
     /// في محرك الاعتماد وتبقى الفاتورة معلّقة بلا رقم ولا حركة ولا ذمة.
     /// </summary>
-    private async Task<Result> RecheckAsync(Invoice invoice, DbTransaction transaction, CancellationToken cancellationToken)
+    private async Task<Result> RecheckAsync(Invoice invoice, CreditBase basis, DbTransaction transaction, CancellationToken cancellationToken)
     {
         var customer = await customers.GetSalesProfileForDecisionAsync(invoice.CustomerId, cancellationToken);
         if (customer is not { IsActive: true })
@@ -104,7 +120,7 @@ public sealed class InvoiceApprovalEffect(
                 : 0;
             // يُقاس على المرحّل وحده لا على المعلّقات الأخرى: كل معلّقة أُنشئت بعدها قيست وهي داخلة فيها، فلو عُدّت هنا لتعطّلت
             // الاثنتان. والترحيل المباشر عند البيع يقيس المرحّل + المعلّق، فالمرحّل لا يتجاوز الحد إلا بتجاوز معتمَد لفاتورته
-            var excess = await Receivables.BalanceAsync(db, invoice.CustomerId, cancellationToken) + invoice.Total - customer.CreditLimit;
+            var excess = await credits.BalanceAsync(invoice.CustomerId, basis, cancellationToken) + invoice.Total - customer.CreditLimit;
             if (excess > approved)
             {
                 return Result.Failure(SalesErrors.CreditChangedSinceRequest(excess, approved));

@@ -8,7 +8,7 @@
 الجذر بأبنائه: `GET /api/v1/gov/audit-logs?rootEntityType=PriceList&rootEntityId=…`. وما تكتبه المزامنة يُنسب إلى
 `system:erp-sync`، وما يكتبه النظام بلا مستخدم إلى `system`.
 
-## الكيانات (70 مدقق، 21 غير مدقق)
+## الكيانات (70 مدقق، 22 غير مدقق)
 
 | الوحدة | الكيان | التدقيق | الجذر | السبب، أو ما لا يُكتب منه |
 |---|---|---|---|---|
@@ -97,6 +97,7 @@
 | profit | `ProfitPosting` | ⛔ غير مدقق |  | علامة ترحيل مستند إلى دفتر الربحية، يكتبها المحرك |
 | profit | `Recommendation` | ✅ | جذر |  |
 | sales | `CreditNote` | ✅ | جذر |  |
+| sales | `CustomerErpBalance` | ⛔ غير مدقق |  | نسخة من رصيد الـ ERP تُحدَّث مع كل استعلام ومزامنة؛ القرار الائتماني نفسه محفوظ على الفاتورة |
 | sales | `Invoice` | ✅ | جذر |  |
 | sales | `InvoiceLine` | ✅ | `Invoice` |  |
 | sales | `Receipt` | ✅ | جذر |  |

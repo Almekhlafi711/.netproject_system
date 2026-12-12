@@ -30,6 +30,8 @@ public sealed class SalesModule : IModule
         services.AddScoped<SalesAccess>();
         services.AddScoped<CustomerProfiles>();
         services.AddScoped<InvoicePricer>();
+        services.AddScoped<CreditPositions>();
+        services.AddScoped<SmartRep.Application.Abstractions.Integration.IReplicaApplier<SmartRep.Application.Abstractions.Integration.Contracts.ReceivableRecord>, Application.Sync.ReceivableReplica>();
         services.AddScoped<SalesSeeder>();
         services.AddScoped<SmartRep.Application.Abstractions.Directory.ISalesDirectory, SalesDirectory>();
 

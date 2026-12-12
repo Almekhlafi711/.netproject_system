@@ -168,6 +168,113 @@
           }
         }
       }
+    },
+    "/accounting/v1/receivables": {
+      "get": {
+        "tags": [
+          "accounting"
+        ],
+        "summary": "أرصدة ذمم العملاء (ما تغيّر): المعرّف معرّف العميل، والرصيد يشمل ما رُحّل حتى asOfUtc",
+        "operationId": "GetReceivables",
+        "parameters": [
+          {
+            "name": "changedSince",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePageOfReceivableDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounting/v1/customer-balances/{customerExternalId}": {
+      "get": {
+        "tags": [
+          "accounting"
+        ],
+        "summary": "الرصيد اللحظي لعميل: يشمل كل ما رُحّل حتى asOfUtc (الآن)",
+        "operationId": "GetCustomerBalance",
+        "parameters": [
+          {
+            "name": "customerExternalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerBalanceDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -273,6 +380,28 @@
         },
         "description": "صفحة تغييرات بصيغة العقد: `{ \"items\": [...], \"nextCursor\": \"...\" | null }`."
       },
+      "ChangePageOfReceivableDto": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivableDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "صفحة تغييرات بصيغة العقد: `{ \"items\": [...], \"nextCursor\": \"...\" | null }`."
+      },
       "CompanyDto": {
         "required": [
           "externalId",
@@ -308,6 +437,28 @@
           }
         },
         "description": "ملف الشركة بصيغة العقد v1."
+      },
+      "CustomerBalanceDto": {
+        "required": [
+          "customerExternalId",
+          "balance",
+          "asOfUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "customerExternalId": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
+          },
+          "asOfUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "الرصيد اللحظي لعميل بصيغة العقد v1 (`customer-balances/{customerExternalId}`)."
       },
       "PingResponse": {
         "required": [
@@ -365,6 +516,37 @@
             ]
           }
         }
+      },
+      "ReceivableDto": {
+        "required": [
+          "externalId",
+          "balance",
+          "asOfUtc",
+          "isActive",
+          "modifiedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "number",
+            "format": "double"
+          },
+          "asOfUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "modifiedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "رصيد ذمة عميل بصيغة العقد v1 (`receivables`): المعرّف هو معرّف العميل في مجال العملاء."
       }
     },
     "securitySchemes": {

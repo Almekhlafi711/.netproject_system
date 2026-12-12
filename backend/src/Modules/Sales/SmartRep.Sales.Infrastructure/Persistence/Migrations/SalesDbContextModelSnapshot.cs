@@ -133,6 +133,37 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxMessages", "sales");
                 });
 
+            modelBuilder.Entity("SmartRep.Sales.Domain.Credit.CustomerErpBalance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AsOfUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Balance")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("PulledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique();
+
+                    b.ToTable("CustomerErpBalances", "sales");
+                });
+
             modelBuilder.Entity("SmartRep.Sales.Domain.Invoices.Invoice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -161,9 +192,17 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("CreditBalanceAsOfUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal>("CreditLimitAtSale")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("CreditSource")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
 
                     b.Property<decimal>("CreditedAmount")
                         .HasPrecision(18, 4)
@@ -211,6 +250,9 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
 
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("ErpPostedAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<decimal>("GrossAmount")
                         .HasPrecision(18, 4)
@@ -333,6 +375,8 @@ namespace SmartRep.Sales.Infrastructure.Persistence.Migrations
                     b.ToTable("Invoices", "sales", t =>
                         {
                             t.HasCheckConstraint("CK_Invoices_Amounts", "[GrossAmount] >= 0 AND [DiscountAmount] >= 0 AND [NetAmount] >= 0 AND [TaxAmount] >= 0 AND [Total] >= 0");
+
+                            t.HasCheckConstraint("CK_Invoices_CreditSource", "[CreditSource] IN (N'None', N'Live', N'Cached', N'Local')");
 
                             t.HasCheckConstraint("CK_Invoices_PaidAmount", "[PaidAmount] >= 0");
 

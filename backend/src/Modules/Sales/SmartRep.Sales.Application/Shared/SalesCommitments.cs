@@ -34,10 +34,6 @@ public static class SalesCommitments
             .Where(i => i.CustomerId == customerId && i.Status == InvoiceStatus.PendingApproval && i.PaymentType == PaymentType.Credit)
             .SumAsync(i => (decimal?)i.Total, cancellationToken) ?? 0;
 
-    /// <summary>تعرّض العميل الائتماني المحلي: الذمة المرحّلة − الأرصدة الدائنة + الآجل المعلّق.</summary>
-    public static async Task<decimal> ExposureAsync(ISalesDbContext db, Guid customerId, CancellationToken cancellationToken) =>
-        await Receivables.BalanceAsync(db, customerId, cancellationToken) + await PendingCreditAsync(db, customerId, cancellationToken);
-
     /// <summary>المتاح للبيع لكل صنف بعد الحجز.</summary>
     public static decimal Available(IReadOnlyDictionary<Guid, decimal> balances, IReadOnlyDictionary<Guid, decimal> reserved, Guid productId) =>
         Math.Max(0, balances.GetValueOrDefault(productId) - reserved.GetValueOrDefault(productId));

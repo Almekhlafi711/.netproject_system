@@ -21,5 +21,7 @@ public sealed class CompanySimulatorFactory : WebApplicationFactory<AccountingSt
     /// <summary>بيانات مجال المحاسبة في المحاكي.</summary>
     public AccountingStore Accounting => Services.GetRequiredService<AccountingStore>();
 
+    public ReceivablesStore Receivables => Services.GetRequiredService<ReceivablesStore>();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseSetting("ApiKey", ApiKey);
 }

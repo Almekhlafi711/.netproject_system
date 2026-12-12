@@ -3,6 +3,7 @@ using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Customers.Domain.Customers;
 using SmartRep.Customers.Infrastructure.Persistence;
+using SmartRep.SharedKernel.Integration;
 
 namespace SmartRep.Customers.Infrastructure;
 
@@ -23,7 +24,7 @@ internal sealed class CustomerDirectory(CustomersDbContext db) : ICustomerDirect
                 .Select(c => new DirectorySalesProfile(
                     c.Id, c.Code, c.Name, c.Segment.ToString(), c.CompanyId, c.BranchId, c.PriceListId, c.CreditLimit, c.PaymentTermDays,
                     c.CurrentRepId, c.CurrentRepName, c.CurrentTeamId, c.Status == CustomerStatus.Active, c.Phone, c.Address, c.TaxNumber,
-                    c.CreditHold, c.CreditHoldReason))
+                    c.CreditHold, c.CreditHoldReason, c.ExternalId))
                 .ToListAsync(cancellationToken);
 
     public Task<DirectorySalesProfile?> GetSalesProfileForDecisionAsync(Guid id, CancellationToken cancellationToken) =>
@@ -31,8 +32,16 @@ internal sealed class CustomerDirectory(CustomersDbContext db) : ICustomerDirect
             .Select(c => new DirectorySalesProfile(
                 c.Id, c.Code, c.Name, c.Segment.ToString(), c.CompanyId, c.BranchId, c.PriceListId, c.CreditLimit, c.PaymentTermDays,
                 c.CurrentRepId, c.CurrentRepName, c.CurrentTeamId, c.Status == CustomerStatus.Active, c.Phone, c.Address, c.TaxNumber,
-                c.CreditHold, c.CreditHoldReason))
+                c.CreditHold, c.CreditHoldReason, c.ExternalId))
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<string, Guid>> GetIdsByExternalIdAsync(
+        Guid companyId, IReadOnlyCollection<string> externalIds, CancellationToken cancellationToken) =>
+        externalIds.Count == 0
+            ? new Dictionary<string, Guid>(StringComparer.Ordinal)
+            : await db.Customers.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking()
+                .Where(c => c.CompanyId == companyId && c.SourceSystem == SourceSystems.Crm && externalIds.Contains(c.ExternalId!))
+                .ToDictionaryAsync(c => c.ExternalId!, c => c.Id, StringComparer.Ordinal, cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, Guid?>> GetTerritoriesAsync(IReadOnlyCollection<Guid> customerIds, CancellationToken cancellationToken) =>
         customerIds.Count == 0
