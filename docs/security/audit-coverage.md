@@ -121,4 +121,5 @@
 | `src/Modules/Inventory/SmartRep.Inventory.Infrastructure/Persistence/SqlDocumentNumbers.cs` | 1 | كيان غير مدقق | `DocumentSequence` | رقم مستند المخزون التالي |
 | `src/Modules/Inventory/SmartRep.Inventory.Infrastructure/Persistence/ToleranceLock.cs` | 1 | لا صفوف بيانات | — | قفل السقف اليومي للتسوية الآلية (sp_getapplock) في معاملة الاستلام، لا يكتب صفاً |
 | `src/Modules/Notifications/SmartRep.Notifications.Application/Messaging/MessagingCommands.cs` | 1 | كيان غير مدقق | `ConversationParticipant` | وقت آخر قراءة للمشارك في المراسلة |
+| `src/Modules/Sales/SmartRep.Sales.Infrastructure/Persistence/SalesUnitOfWork.cs` | 1 | لا صفوف بيانات | — | قفلا ائتمان العميل وسيارة المندوب (sp_getapplock) في معاملة البيع والاعتماد (F7.4)، لا يكتب صفاً |
 | `src/Modules/Sales/SmartRep.Sales.Infrastructure/SalesSeeder.cs` | 2 | كيان غير مدقق | `DocumentSequence` | بيانات العرض: تحريك عدّاد الترقيم بعد آخر رقم مزروع، وقراءته |

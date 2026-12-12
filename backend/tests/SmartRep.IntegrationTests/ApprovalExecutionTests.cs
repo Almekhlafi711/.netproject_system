@@ -39,7 +39,7 @@ public sealed class ApprovalExecutionTests(SmartRepApiFactory factory)
     private sealed record Closing(string Status);
 
     [Fact]
-    public async Task ApprovedInvoice_WhoseStockRanOut_IsExecutionFailed_WithTheDecisionKeptAndAudited()
+    public async Task ApprovedInvoice_WhoseCustomerWasSuspended_IsExecutionFailed_WithTheDecisionKeptAndAudited()
     {
         var ct = TestContext.Current.CancellationToken;
         var rep = await factory.CreateClientForAsync("rep2");
@@ -55,8 +55,18 @@ public sealed class ApprovalExecutionTests(SmartRepApiFactory factory)
         pending.Status.ShouldBe("PendingApproval");
         await ApprovalExecution.OpenedAsync(supervisor, pending.Id, ct);
 
-        // قبل القرار تُباع وحدة من الصنف نفسه نقداً، فلا يكفي الرصيد حين يُنفَّذ الاعتماد
-        (await SellAsync(rep, customer.Id, item.ProductId, 1, 0, ct)).Status.ShouldBe("Posted");
+        // D7.2 (F7.3): الكمية محجوزة للمعلّقة، فلا تُباع منها وحدة قبل القرار (كان هذا البيع ينجح ثم يتعذر الاعتماد)
+        using (var refused = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sales/invoices")
+        {
+            Content = JsonContent.Create(new { documentId = Guid.NewGuid(), customerId = customer.Id, paymentType = "Cash", lines = new[] { new { productId = item.ProductId, quantity = 1m, discountPercent = 0m } } }),
+        })
+        {
+            refused.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            (await rep.SendAsync(refused, ct)).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        }
+
+        // وقبل القرار يُوقَف العميل، فيعيد الاعتماد فحصه حين يُنفَّذ (F7.4)
+        await ScalarAsync($"UPDATE crm.Customers SET Status = N'Suspended' WHERE Id = '{customer.Id}'; SELECT 1", ct);
 
         // القرار يُحفظ ويُرد فوراً، وتنفيذه يليه (كان المحرك يرفض القرار نفسه ويُبقي الطلب معلّقاً)
         var response = await supervisor.PostAsJsonAsync($"/api/v1/sales/invoices/{pending.Id}/approve", new { note = "عميل استراتيجي" }, ct);
@@ -71,12 +81,13 @@ public sealed class ApprovalExecutionTests(SmartRepApiFactory factory)
         request.Id.ShouldBe(decision.RequestId);
         request.Status.ShouldBe("Approved");
         request.Execution.ShouldBe("Failed");
-        request.ExecutionError.ShouldNotBeNull().ShouldContain(item.Name);
+        request.ExecutionError.ShouldNotBeNull().ShouldContain("موقوف");
+        await ScalarAsync($"UPDATE crm.Customers SET Status = N'Active' WHERE Id = '{customer.Id}'; SELECT 1", ct);
         request.Steps.Select(s => s.Action).ShouldBe(["Submitted", "Approved", "ExecutionFailed"]);
         var invoice = (await rep.GetFromJsonAsync<Invoice>($"/api/v1/sales/invoices/{pending.Id}", ct))!;
         invoice.Status.ShouldBe("PendingApproval");
         invoice.Number.ShouldBeNull();
-        (await VanQtyAsync(rep, item.ProductId, ct)).ShouldBe(item.VanQuantity - 1);
+        (await VanQtyAsync(rep, item.ProductId, ct)).ShouldBe(item.VanQuantity);
 
         // القرار مُدقَّق باسم المعتمِد، والتعذر مُدقَّق بالنظام
         (await ScalarAsync(

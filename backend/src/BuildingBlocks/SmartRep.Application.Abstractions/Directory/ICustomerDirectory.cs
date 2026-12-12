@@ -80,6 +80,12 @@ public interface ICustomerDirectory
     Task<IReadOnlyList<DirectorySalesProfile>> GetSalesProfilesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     /// <summary>
+    /// البيانات التجارية لعميل واحد <b>بلا مرشح نطاق</b>: يحتاجها تنفيذ قرار الاعتماد (F7.4) ليعيد فحص حالة العميل وحده الائتماني
+    /// لحظة الترحيل، والمنفّذ قد يكون معتمِداً أعلى أو مهمة خلفية لا نطاق لها. لا تُعرض لمستخدم.
+    /// </summary>
+    Task<DirectorySalesProfile?> GetSalesProfileForDecisionAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
     /// المنطقة البيعية لكل عميل (بلا مرشح نطاق ولا بيانات حساسة): يحتاجها محرك الربحية في الخلفية
     /// لتجميع الربح حسب المنطقة (FR-25)، حيث لا يوجد مستخدم حالي.
     /// </summary>

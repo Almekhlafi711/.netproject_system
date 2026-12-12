@@ -42,6 +42,19 @@ internal sealed class SalesUnitOfWork(SalesDbContext db, IOrganizationDirectory 
             cancellationToken,
             [StockBalanceIndex, .. SalesDocuments.UniqueIndexes]);
 
+    public async Task LockAsync(string resource, CancellationToken cancellationToken)
+    {
+        var result = await db.Database.SqlQuery<int>($"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 30000;
+            SELECT @result AS [Value];
+            """).ToListAsync(cancellationToken);
+        if (result is not [>= 0])
+        {
+            throw new TimeoutException($"تعذّر أخذ القفل {resource}.");
+        }
+    }
+
     public async Task<string> NextNumberAsync(string documentType, Guid branchId, CancellationToken cancellationToken)
     {
         if (!_branchCodes.TryGetValue(branchId, out var code))

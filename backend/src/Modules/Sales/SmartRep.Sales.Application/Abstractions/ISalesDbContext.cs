@@ -39,4 +39,9 @@ public interface ISalesUnitOfWork
 
     /// <summary>الرقم الرسمي التالي (INV-HQ-2026-000123) داخل المعاملة الجارية.</summary>
     Task<string> NextNumberAsync(string documentType, Guid branchId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// قفل تطبيق حصري باسم <paramref name="resource"/> مملوك للمعاملة الجارية، يُفلت بالتزامها أو إلغائها (F7.4).
+    /// </summary>
+    Task LockAsync(string resource, CancellationToken cancellationToken);
 }

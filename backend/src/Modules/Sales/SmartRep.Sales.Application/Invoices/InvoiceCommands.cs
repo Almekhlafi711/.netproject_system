@@ -163,15 +163,14 @@ internal sealed class CreateInvoiceHandler(
             return priced.Error;
         }
 
-        // فحص مبكر برسالة واضحة؛ والترحيل يعيد الفحص داخل المعاملة (قد تتغير الأرصدة بين اللحظتين)
-        var stock = await van.GetBalancesAsync(access.UserId, cancellationToken);
-        foreach (var line in priced.Value.Lines)
+        // فحص مبكر برسالة واضحة: المتاح = رصيد السيارة − المحجوز لفواتيرها المعلّقة (D7.2). ويُعاد داخل المعاملة تحت القفل
+        var saleLines = priced.Value.Lines.Select(l => (l.Product.ProductId, l.Product.Name, l.Quantity)).ToList();
+        var early = SalesCommitments.CheckStock(
+            saleLines, await van.GetBalancesAsync(access.UserId, cancellationToken),
+            await SalesCommitments.ReservedAsync(db, access.UserId, null, cancellationToken));
+        if (early.IsFailure)
         {
-            var available = stock.GetValueOrDefault(line.Product.ProductId);
-            if (line.Quantity > available)
-            {
-                return SalesErrors.InsufficientVanStock(line.Product.Name, available, line.Quantity);
-            }
+            return early.Error;
         }
 
         var maxDiscount = await policies.GetDecimalAsync(PolicyKeys.RepMaxDiscountPercent, 5, cancellationToken);
@@ -186,7 +185,18 @@ internal sealed class CreateInvoiceHandler(
                 return raced;
             }
 
-            var openBalance = await Receivables.BalanceAsync(db, snapshot.Id, cancellationToken);
+            // F7.4: قفل ائتمان العميل (للآجل) ثم قفل السيارة، فلا يقرأ بيعان متزامنان أو بيع واعتماد التعرّضَ والمتاحَ نفسيهما
+            await SalesLocks.AcquireAsync(uow, snapshot.Id, access.UserId, command.PaymentType, cancellationToken);
+            var inStock = SalesCommitments.CheckStock(
+                saleLines, await van.GetBalancesAsync(access.UserId, transaction, cancellationToken),
+                await SalesCommitments.ReservedAsync(db, access.UserId, null, cancellationToken));
+            if (inStock.IsFailure)
+            {
+                return inStock.Error;
+            }
+
+            // التعرّض = الذمة المرحّلة − الأرصدة الدائنة + الآجل المعلّق: الحد يُقاس على كل ما التُزم به لا على المرحّل وحده
+            var openBalance = await SalesCommitments.ExposureAsync(db, snapshot.Id, cancellationToken);
             var created = Invoice.Create(
                 snapshot, access.Seller, command.PaymentType, priced.Value.Lines, (list.Id, list.Name), openBalance, maxDiscount,
                 visit.VisitId, visit.TripId, clock.Today, command.Notes, identity);

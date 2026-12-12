@@ -26,6 +26,14 @@ internal sealed class CustomerDirectory(CustomersDbContext db) : ICustomerDirect
                     c.CreditHold, c.CreditHoldReason))
                 .ToListAsync(cancellationToken);
 
+    public Task<DirectorySalesProfile?> GetSalesProfileForDecisionAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Customers.IgnoreQueryFilters([QueryFilters.DataScope]).AsNoTracking().Where(c => c.Id == id)
+            .Select(c => new DirectorySalesProfile(
+                c.Id, c.Code, c.Name, c.Segment.ToString(), c.CompanyId, c.BranchId, c.PriceListId, c.CreditLimit, c.PaymentTermDays,
+                c.CurrentRepId, c.CurrentRepName, c.CurrentTeamId, c.Status == CustomerStatus.Active, c.Phone, c.Address, c.TaxNumber,
+                c.CreditHold, c.CreditHoldReason))
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, Guid?>> GetTerritoriesAsync(IReadOnlyCollection<Guid> customerIds, CancellationToken cancellationToken) =>
         customerIds.Count == 0
             ? new Dictionary<Guid, Guid?>()

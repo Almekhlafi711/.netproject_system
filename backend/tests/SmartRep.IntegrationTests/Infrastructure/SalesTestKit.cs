@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 
 namespace SmartRep.IntegrationTests.Infrastructure;
@@ -37,12 +38,30 @@ public static class SalesTestKit
         {
             await work(customer.Id, visitId);
         }
-        finally
+        catch
         {
-            await rep.PostAsJsonAsync($"/api/v1/field/me/visits/{visitId}/checkout", new { outcome = "Sale" }, ct);
-            var preview = await rep.GetFromJsonAsync<ClosingPreview>("/api/v1/field/me/closing", ct);
-            (await rep.PostAsJsonAsync("/api/v1/field/me/closing", new { actualCash = preview!.ExpectedCash }, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+            // فشل الاختبار: تُلغى فواتيره المعلّقة وتُغلق رحلته دون تأكيد، فيظهر سبب الفشل الأصلي ولا تبقى رحلة مفتوحة لغيره
+            await CloseAsync(rep, visitId, cancelPending: true, ct);
+            throw;
         }
+
+        (await CloseAsync(rep, visitId, cancelPending: false, ct)).ShouldBe(HttpStatusCode.OK);
+    }
+
+    private static async Task<HttpStatusCode> CloseAsync(HttpClient rep, Guid visitId, bool cancelPending, CancellationToken ct)
+    {
+        if (cancelPending)
+        {
+            using var pending = await rep.GetFromJsonAsync<JsonDocument>("/api/v1/sales/invoices?status=PendingApproval&pageSize=100", ct);
+            foreach (var invoice in pending!.RootElement.GetProperty("items").EnumerateArray())
+            {
+                await rep.PostAsync($"/api/v1/sales/invoices/{invoice.GetProperty("id").GetGuid()}/cancel", null, ct);
+            }
+        }
+
+        await rep.PostAsJsonAsync($"/api/v1/field/me/visits/{visitId}/checkout", new { outcome = "Sale" }, ct);
+        var preview = await rep.GetFromJsonAsync<ClosingPreview>("/api/v1/field/me/closing", ct);
+        return (await rep.PostAsJsonAsync("/api/v1/field/me/closing", new { actualCash = preview!.ExpectedCash }, ct)).StatusCode;
     }
 
     /// <summary>بيع نقدي أو آجل بسطر واحد، بمعرّف مستند يولّده الجهاز.</summary>

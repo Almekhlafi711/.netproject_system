@@ -14,13 +14,16 @@ namespace SmartRep.Sales.Application.Invoices;
 
 public sealed record SellRule(string Name, decimal MinQuantity, decimal Percent);
 
+/// <summary>VanQuantity: المتاح للبيع بعد حجز الفواتير المعلّقة (D7.2)؛ ReservedQuantity: المحجوز منها، فالرصيد الفعلي مجموعهما.</summary>
 public sealed record SellItem(
     Guid ProductId, string Code, string Name, string Category, string Unit, int PackSize, decimal Price, decimal MinPrice, decimal TaxRate,
-    decimal VanQuantity, decimal MaxDiscountPercent, IReadOnlyList<SellRule> Rules);
+    decimal VanQuantity, decimal MaxDiscountPercent, IReadOnlyList<SellRule> Rules, decimal ReservedQuantity = 0);
 
+/// <summary>Balance: الذمة المرحّلة؛ PendingCredit: الآجل المعلّق؛ Available: الحد − كليهما (F7.4).</summary>
 public sealed record SellCustomer(
     Guid Id, string Code, string Name, string Segment, string? Phone, string? Address, decimal CreditLimit, int PaymentTermDays,
-    decimal Balance, decimal Available, decimal Overdue, int OpenInvoices, string? PriceListName, bool CreditHold = false, string? CreditHoldReason = null);
+    decimal Balance, decimal Available, decimal Overdue, int OpenInvoices, string? PriceListName, bool CreditHold = false, string? CreditHoldReason = null,
+    decimal PendingCredit = 0);
 
 public sealed record SellCatalog(SellCustomer Customer, decimal RepMaxDiscount, bool HasOpenTrip, bool VisitMatches, DateTime? VisitStartedAtUtc, IReadOnlyList<SellItem> Items);
 
@@ -42,6 +45,8 @@ internal sealed class GetSellCatalogHandler(
         var (list, prices) = await catalog.GetPricesAsync(p.PriceListId, null, clock.Today, cancellationToken);
         var rules = await catalog.GetDiscountRulesAsync(clock.Today, cancellationToken);
         var stock = await van.GetBalancesAsync(access.UserId, cancellationToken);
+        var reserved = await SalesCommitments.ReservedAsync(db, access.UserId, null, cancellationToken);
+        var pendingCredit = await SalesCommitments.PendingCreditAsync(db, p.Id, cancellationToken);
 
         var open = await Receivables.OpenInvoices(db, p.Id).Select(i => new { i.Balance, i.DueDate }).ToListAsync(cancellationToken);
         var balance = await Receivables.BalanceAsync(db, p.Id, cancellationToken);
@@ -58,7 +63,7 @@ internal sealed class GetSellCatalogHandler(
                     .ToList();
                 var maxDiscount = info.ListPrice <= 0 ? 0 : Math.Round((1 - (info.MinPrice / info.ListPrice)) * 100, 2);
                 return new SellItem(x.ProductId, x.Code, x.Name, x.Category, x.Unit, x.PackSize, x.Price, x.MinPrice, x.TaxRate,
-                    stock.GetValueOrDefault(x.ProductId), maxDiscount, applicable);
+                    SalesCommitments.Available(stock, reserved, x.ProductId), maxDiscount, applicable, reserved.GetValueOrDefault(x.ProductId));
             })
             .OrderByDescending(i => i.VanQuantity > 0)
             .ThenBy(i => i.Category, StringComparer.Ordinal)
@@ -67,8 +72,8 @@ internal sealed class GetSellCatalogHandler(
 
         var visit = await field.GetOpenVisitAsync(access.UserId, cancellationToken);
         var customer = new SellCustomer(
-            p.Id, p.Code, p.Name, p.Segment, p.Phone, p.Address, p.CreditLimit, p.PaymentTermDays, balance, Math.Max(0, p.CreditLimit - balance), overdue,
-            open.Count, list?.Name, p.CreditHold, p.CreditHoldReason);
+            p.Id, p.Code, p.Name, p.Segment, p.Phone, p.Address, p.CreditLimit, p.PaymentTermDays, balance, Math.Max(0, p.CreditLimit - balance - pendingCredit),
+            overdue, open.Count, list?.Name, p.CreditHold, p.CreditHoldReason, pendingCredit);
 
         return new SellCatalog(
             customer,

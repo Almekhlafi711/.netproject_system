@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using SmartRep.Application.Abstractions.Data;
 using SmartRep.Application.Abstractions.Directory;
 using SmartRep.Inventory.Application.Shared;
@@ -33,16 +34,15 @@ internal sealed class VanStock(InventoryDbContext db, TimeProvider time) : IVanS
             .ToDictionaryAsync(b => b.ProductId, b => b.Quantity, cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, decimal>> GetBalancesAsync(Guid repId, DbTransaction transaction, CancellationToken cancellationToken)
+    {
+        await EnlistAsync(transaction, cancellationToken);
+        return await GetBalancesAsync(repId, cancellationToken);
+    }
+
     public async Task<Result> PostAsync(VanStockPosting posting, DbTransaction transaction, CancellationToken cancellationToken)
     {
-        // إعادة المحاولة عند خطأ عابر تعيد تنفيذ العملية كاملة، فنبدأ دائماً بمتتبع نظيف
-        db.ChangeTracker.Clear();
-        if (db.Database.GetDbConnection() != transaction.Connection)
-        {
-            db.Database.SetDbConnection(transaction.Connection, contextOwnsConnection: false);
-        }
-
-        await db.Database.UseTransactionAsync(transaction, cancellationToken);
+        await EnlistAsync(transaction, cancellationToken);
 
         var van = await VanOf(posting.RepId).FirstOrDefaultAsync(cancellationToken);
         if (van is null)
@@ -69,6 +69,33 @@ internal sealed class VanStock(InventoryDbContext db, TimeProvider time) : IVanS
 
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// يربط سياق المخزون باتصال معاملة المبيعات ومعاملتها. إعادة المحاولة عند تعارض أو خطأ عابر تفتح معاملة جديدة
+    /// على الاتصال نفسه، فنعيد الربط في كل استدعاء ونبدأ بمتتبع نظيف.
+    /// </summary>
+    private async Task EnlistAsync(DbTransaction transaction, CancellationToken cancellationToken)
+    {
+        db.ChangeTracker.Clear();
+        if (db.Database.GetDbConnection() != transaction.Connection)
+        {
+            db.Database.SetDbConnection(transaction.Connection, contextOwnsConnection: false);
+        }
+
+        var current = db.Database.CurrentTransaction?.GetDbTransaction();
+        if (current == transaction)
+        {
+            return;
+        }
+
+        if (current is not null)
+        {
+            // معاملة محاولة سابقة انتهت: نفكّ ارتباط السياق بها دون التخلص منها (تملكها وحدة المبيعات)
+            await db.Database.UseTransactionAsync(null, cancellationToken);
+        }
+
+        await db.Database.UseTransactionAsync(transaction, cancellationToken);
     }
 
     private IQueryable<StockLocation> VanOf(Guid repId) =>

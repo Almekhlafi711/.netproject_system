@@ -17012,6 +17012,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "pendingCredit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
           }
         }
       },
@@ -25897,6 +25906,15 @@
               "null",
               "string"
             ]
+          },
+          "pendingCredit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
           }
         }
       },
@@ -25986,6 +26004,15 @@
             "items": {
               "$ref": "#/components/schemas/SellRule"
             }
+          },
+          "reservedQuantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double",
+            "default": 0
           }
         }
       },

@@ -38,6 +38,11 @@ public static class SalesErrors
     public static Error BelowMinPrice(string product, decimal minPrice) => Error.BusinessRule(
         "BR-05.BelowMinPrice", $"سعر «{product}» بعد الخصم أقل من الحد الأدنى ({minPrice:N0}). خفّض الخصم.");
 
+    /// <summary>F7.4: لحظة تنفيذ الاعتماد صار تعرّض العميل يتجاوز ما اعتُمد تجاوزه (حُدّث الحد أو رُحّلت عليه فواتير أخرى).</summary>
+    public static Error CreditChangedSinceRequest(decimal excess, decimal approved) => Error.BusinessRule(
+        "BR-06.CreditChangedSinceRequest",
+        $"تغيّر الموقف الائتماني للعميل منذ طلب الاعتماد: التجاوز الآن {excess:N0} فوق الحد الائتماني، والمعتمَد {approved:N0} فقط. أعد البيع بعد مراجعة الحد.");
+
     public static Error InsufficientVanStock(string product, decimal available, decimal requested) => Error.BusinessRule(
         "BR-05.InsufficientVanStock", $"رصيد «{product}» في سيارتك {available:0.##} فقط، والمطلوب {requested:0.##}.");
 

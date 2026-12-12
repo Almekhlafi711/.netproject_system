@@ -27,6 +27,12 @@ public interface IVanStock
     /// <summary>رصيد سيارة المندوب لكل صنف (يتجاهل نطاق المستخدم: المعتمِد يرى سيارة المندوب الذي يعتمد له).</summary>
     Task<IReadOnlyDictionary<Guid, decimal>> GetBalancesAsync(Guid repId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// الرصيد نفسه مقروءاً داخل <paramref name="transaction"/> القائمة: يستعمله فحص البيع والاعتماد تحت قفل السيارة،
+    /// فيرى ما رحّلته المعاملة ولا يستعمل اتصالاً بقي مربوطاً بمعاملة محاولة سابقة أُعيدت.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, decimal>> GetBalancesAsync(Guid repId, DbTransaction transaction, CancellationToken cancellationToken);
+
     /// <summary>يرحّل الحركات ضمن <paramref name="transaction"/> القائمة. يفشل كاملاً إن نقص رصيد أي صنف.</summary>
     Task<Result> PostAsync(VanStockPosting posting, DbTransaction transaction, CancellationToken cancellationToken);
 }

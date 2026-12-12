@@ -76,6 +76,8 @@ public static partial class AuditCoverage
             1, BulkWriteKind.NoRows, null, "سياق الجلسة لعزل الصفوف (sp_set_session_context) عند فتح الاتصال"),
         ["backend/src/Modules/Inventory/SmartRep.Inventory.Infrastructure/Persistence/ToleranceLock.cs"] = new(
             1, BulkWriteKind.NoRows, null, "قفل السقف اليومي للتسوية الآلية (sp_getapplock) في معاملة الاستلام، لا يكتب صفاً"),
+        ["backend/src/Modules/Sales/SmartRep.Sales.Infrastructure/Persistence/SalesUnitOfWork.cs"] = new(
+            1, BulkWriteKind.NoRows, null, "قفلا ائتمان العميل وسيارة المندوب (sp_getapplock) في معاملة البيع والاعتماد (F7.4)، لا يكتب صفاً"),
     };
 
     /// <summary>حكم كل كيان في Domain، مرة لكل نوع، مرتباً بالوحدة ثم الاسم.</summary>
